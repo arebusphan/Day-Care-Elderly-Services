@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from "react";
 import elderlyService from "../../services/elderlyService";
 import type { ElderlyProfileDto, CreateElderlyProfileDto } from "../../types/elderly";
+import VnDateInput from "../../components/VnDateInput";
+
+/** "yyyy-mm-dd" → "dd/mm/yyyy" */
+const formatVnDate = (iso?: string | null) => {
+  const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || "";
+};
 
 interface ElderlyProfileViewProps {
   onNavigateToServices?: () => void;
@@ -370,7 +377,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
                   <span className="text-[11px] text-slate-400 font-medium block">Ngày sinh:</span>
                   <span className="font-bold text-slate-800 text-sm mt-0.5 block">
-                    {current.dateOfBirth || "Chưa cập nhật"}
+                    {formatVnDate(current.dateOfBirth) || "Chưa cập nhật"}
                   </span>
                 </div>
 
@@ -575,14 +582,15 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                     <label className="block font-semibold text-slate-700 mb-1">
                       Ngày sinh <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="date"
-                      name="dateOfBirth"
+                    {/* Lịch kiểu VN: luôn hiện dd/mm/yyyy, không phụ thuộc ngôn ngữ trình duyệt */}
+                    <VnDateInput
+                      id="dateOfBirth"
                       value={formData.dateOfBirth}
-                      onChange={handleInputChange}
-                      className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition ${
-                        formErrors.dateOfBirth ? "border-rose-400 bg-rose-50/30" : "border-slate-300 focus:border-blue-500"
-                      }`}
+                      invalid={!!formErrors.dateOfBirth}
+                      onChange={(iso) => {
+                        setFormData((prev) => ({ ...prev, dateOfBirth: iso }));
+                        if (formErrors.dateOfBirth) setFormErrors((prev) => ({ ...prev, dateOfBirth: "" }));
+                      }}
                     />
                     {formErrors.dateOfBirth && <p className="text-rose-500 text-[11px] mt-1">{formErrors.dateOfBirth}</p>}
                   </div>
