@@ -17,7 +17,10 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Database Context
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        // Azure SQL serverless tự tạm dừng khi rảnh; lần nối đầu báo lỗi tạm thời (40613) trong ~1 phút
+        // lúc DB khởi động lại → tự thử lại thay vì trả lỗi cho người dùng.
+        sql => sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(15), errorNumbersToAdd: null)
     )
 );
 
