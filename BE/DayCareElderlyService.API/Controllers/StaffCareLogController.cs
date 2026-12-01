@@ -112,6 +112,41 @@ public class StaffCareLogController : ControllerBase
     }
 
     /// <summary>
+    /// Đính kèm 1 video ngắn cho mục care log hôm nay (mp4/mov/webm, tối đa 50MB, 60 giây, 1 video/mục) để gửi gia đình xem.
+    /// Video lưu trên Cloudinary; xoá bằng API xoá ảnh (care-logs/photos/{id}).
+    /// </summary>
+    [HttpPost("care-logs/entries/{careLogId:int}/videos")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(55 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 55 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UploadVideo(int careLogId, IFormFile? file)
+    {
+        if (file == null)
+        {
+            return BadRequest(ApiResponse<CareLogPhotoDto>.Fail("Vui lòng chọn video."));
+        }
+
+        var upload = new PhotoUploadFile
+        {
+            Content = file.OpenReadStream(),
+            FileName = file.FileName,
+            ContentType = file.ContentType ?? string.Empty,
+            Length = file.Length
+        };
+
+        try
+        {
+            return await RunAsync(userId => _careLogService.AddVideoAsync(userId, careLogId, upload), "tải video");
+        }
+        finally
+        {
+            upload.Content.Dispose();
+        }
+    }
+
+    /// <summary>
     /// Xoá 1 ảnh của care log hôm nay (chưa chốt). Xoá cả trên Cloudinary.
     /// </summary>
     [HttpDelete("care-logs/photos/{photoId:int}")]

@@ -5,7 +5,18 @@ export interface CareLogPhoto {
   careLogId: number;
   url: string;
   uploadedAt: string;
+  /** "Image" | "Video" (video care log) */
+  mediaType?: "Image" | "Video";
+  /** Thời lượng video (giây) */
+  durationSec?: number | null;
 }
+
+/** Giới hạn video care log, khớp với BE (CareLogService.MaxVideo*) */
+export const VIDEO_LIMITS = {
+  maxBytes: 50 * 1024 * 1024,
+  maxSeconds: 60,
+  types: ["video/mp4", "video/quicktime", "video/webm", "video/x-m4v"],
+} as const;
 
 export interface CareLogEntry {
   careLogId: number;
@@ -142,6 +153,18 @@ const careLogService = {
     const response = await api.post<ApiResponse<CareLogPhoto[]>>(`/api/staff/care-logs/entries/${careLogId}/photos`, form, { headers: { "Content-Type": "multipart/form-data" } });
     return response.data.data ?? [];
   },
+  /** Tải 1 video ngắn cho mục care log (≤ 60 giây, ≤ 50MB); onProgress nhận % đã tải */
+  async uploadVideo(careLogId: number, file: File, onProgress?: (percent: number) => void): Promise<CareLogPhoto> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await api.post<ApiResponse<CareLogPhoto>>(`/api/staff/care-logs/entries/${careLogId}/videos`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 5 * 60 * 1000,
+      onUploadProgress: (event) => { if (onProgress && event.total) onProgress(Math.round((event.loaded / event.total) * 100)); },
+    });
+    return response.data.data;
+  },
+  /** Xoá ảnh hoặc video của mục care log */
   async deletePhoto(photoId: number): Promise<void> {
     await api.delete(`/api/staff/care-logs/photos/${photoId}`);
   },

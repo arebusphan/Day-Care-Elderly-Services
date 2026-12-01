@@ -114,6 +114,17 @@ public static class CareLogSchema
                         EXEC('UPDATE MedicationRecords SET AdministeredTime = CAST(ScheduledAt AS time) WHERE AdministeredTime IS NULL');
                 END
 
+                -- Video trong care log: dùng chung bảng CareLogPhotos (MediaType Image | Video)
+                IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'CareLogPhotos')
+                BEGIN
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'CareLogPhotos' AND COLUMN_NAME = 'MediaType')
+                        ALTER TABLE CareLogPhotos ADD MediaType NVARCHAR(10) NOT NULL CONSTRAINT DF_CareLogPhotos_MediaType DEFAULT N'Image';
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'CareLogPhotos' AND COLUMN_NAME = 'DurationSec')
+                        ALTER TABLE CareLogPhotos ADD DurationSec INT NULL;
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'CareLogPhotos' AND COLUMN_NAME = 'PublicId')
+                        ALTER TABLE CareLogPhotos ADD PublicId NVARCHAR(300) NULL;
+                END
+
                 IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'IncidentReports')
                 BEGIN
                     IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'IncidentReports' AND COLUMN_NAME = 'IncidentType')

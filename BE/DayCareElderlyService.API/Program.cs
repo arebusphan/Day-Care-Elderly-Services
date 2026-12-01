@@ -79,6 +79,8 @@ builder.Services.AddScoped<AiShiftSuggestionService>();
 builder.Services.AddScoped<IMedicalSupplyService, MedicalSupplyService>();
 builder.Services.AddScoped<IMedicalSupplyAnalyticsService, MedicalSupplyAnalyticsService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<IHomeHandoverService, HomeHandoverService>();
+builder.Services.AddHostedService<HomeHandoverAutoConfirmHostedService>();
 
 // 4. CORS
 builder.Services.AddCors(options =>

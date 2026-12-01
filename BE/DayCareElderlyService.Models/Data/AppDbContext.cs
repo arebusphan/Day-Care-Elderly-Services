@@ -164,6 +164,8 @@ public partial class AppDbContext : DbContext
         {
             entity.Property(e => e.CareLogPhotoId);
             entity.Property(e => e.FileUrl).HasMaxLength(1000);
+            entity.Property(e => e.MediaType).HasMaxLength(10).HasDefaultValue("Image");
+            entity.Property(e => e.PublicId).HasMaxLength(300);
             entity.Property(e => e.UploadedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysdatetime())");

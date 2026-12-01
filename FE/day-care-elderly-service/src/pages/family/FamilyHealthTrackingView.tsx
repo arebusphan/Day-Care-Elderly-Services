@@ -5,6 +5,7 @@ import type { CareLogDay, CareLogEntry } from "../../services/careLogService";
 import type { DoseRecord, FamilyIncident, HealthHistory } from "../../services/familyCareLogService";
 import type { ElderlyProfileDto } from "../../types/elderly";
 import CareLogDataDetails from "../../components/CareLogDataDetails";
+import CareLogMedia from "../../components/CareLogMedia";
 import { careTypeLabels as typeLabels, incidentStatusLabels, incidentTypeLabels, severityLabels } from "../../lib/careLogLabels";
 import scheduleService, { STATUS_LABELS } from "../../services/scheduleService";
 import type { ScheduleDay, ScheduleStatus } from "../../services/scheduleService";
@@ -350,7 +351,7 @@ const TimelineEntry: React.FC<{ entry: CareLogEntry }> = ({ entry }) => (
       <p className="mt-3 whitespace-pre-wrap text-sm font-medium text-slate-800">{entry.description}</p>
       {entry.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{entry.notes}</p>}
       <CareLogDataDetails data={entry.data} />
-      {entry.photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{entry.photos.map((photo) => <a key={photo.photoId} href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt="Ảnh ghi nhận chăm sóc" className="h-20 w-20 rounded-lg object-cover ring-1 ring-slate-200" /></a>)}</div>}
+      <CareLogMedia items={entry.photos} />
       {(entry.activityName || entry.jobTitle) && <p className="mt-3 text-xs text-slate-500">{entry.activityName && <>Hoạt động: {entry.activityName}</>}{entry.activityName && entry.jobTitle && " · "}{entry.jobTitle}</p>}
       <p className="mt-1 text-xs text-slate-400">Nhân viên: {entry.staffName || "Nhân viên chăm sóc"}</p>
     </article>

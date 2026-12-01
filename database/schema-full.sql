@@ -121,12 +121,12 @@ CREATE TABLE [PackageActivities] (
     [EndTime] time(0) NOT NULL,
     [DisplayOrder] int NOT NULL,
     [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
-    [ActivityName] nvarchar(150) NOT NULL DEFAULT N'',
+    [ActivityName] nvarchar(150) NOT NULL,
     [Purpose] nvarchar(500) NULL,
-    [CareType] nvarchar(30) NOT NULL DEFAULT N'ACTIVITY',
+    [CareType] nvarchar(30) NOT NULL,
     [TargetMinutes] int NULL,
-    [PerformerRole] nvarchar(20) NOT NULL DEFAULT N'Any',
-    [IsRequired] bit NOT NULL DEFAULT CAST(1 AS bit),
+    [PerformerRole] nvarchar(20) NOT NULL,
+    [IsRequired] bit NOT NULL,
     [ConditionCode] nvarchar(30) NULL,
     [Source] nvarchar(200) NULL,
     CONSTRAINT [PK_PackageActivities] PRIMARY KEY ([PackageActivityId]),
@@ -188,27 +188,6 @@ CREATE TABLE [AuditLogs] (
 GO
 
 
-CREATE TABLE [CareLogs] (
-    [CareLogId] int NOT NULL IDENTITY,
-    [ElderlyId] int NOT NULL,
-    [StaffId] int NOT NULL,
-    [RecordedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
-    [CareType] nvarchar(50) NOT NULL,
-    [Description] nvarchar(max) NOT NULL,
-    [Notes] nvarchar(max) NULL,
-    [Data] nvarchar(max) NULL,
-    [BloodPressure] nvarchar(20) NULL,
-    [BloodGlucose] decimal(5,2) NULL,
-    [IsInternal] bit NOT NULL,
-    [PackageActivityId] int NULL,
-    CONSTRAINT [PK_CareLogs] PRIMARY KEY ([CareLogId]),
-    CONSTRAINT [FK_CareLogs_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]),
-    CONSTRAINT [FK_CareLogs_PackageActivities] FOREIGN KEY ([PackageActivityId]) REFERENCES [PackageActivities] ([PackageActivityId]),
-    CONSTRAINT [FK_CareLogs_Users] FOREIGN KEY ([StaffId]) REFERENCES [Users] ([UserId])
-);
-GO
-
-
 CREATE TABLE [Conversations] (
     [ConversationId] int NOT NULL IDENTITY,
     [ElderlyId] int NOT NULL,
@@ -250,6 +229,28 @@ CREATE TABLE [FamilyMembers] (
     [EmergencyContact] nvarchar(20) NULL,
     CONSTRAINT [PK_FamilyMembers] PRIMARY KEY ([FamilyMemberId]),
     CONSTRAINT [FK_FamilyMembers_Users] FOREIGN KEY ([UserId]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
+CREATE TABLE [HomeHandovers] (
+    [HandoverId] int NOT NULL IDENTITY,
+    [ElderlyId] int NOT NULL,
+    [HandoverDate] date NOT NULL,
+    [Direction] nvarchar(20) NOT NULL,
+    [HandedAt] datetime2(0) NOT NULL,
+    [HandledBy] int NOT NULL,
+    [Notes] nvarchar(300) NULL,
+    [ConfirmStatus] nvarchar(20) NOT NULL DEFAULT N'Pending',
+    [ConfirmDeadline] datetime2(0) NOT NULL,
+    [ConfirmedAt] datetime2(0) NULL,
+    [ConfirmedBy] int NULL,
+    [DisputeReason] nvarchar(500) NULL,
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    CONSTRAINT [PK_HomeHandovers] PRIMARY KEY ([HandoverId]),
+    CONSTRAINT [FK_HomeHandovers_ConfirmedBy] FOREIGN KEY ([ConfirmedBy]) REFERENCES [Users] ([UserId]),
+    CONSTRAINT [FK_HomeHandovers_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
+    CONSTRAINT [FK_HomeHandovers_HandledBy] FOREIGN KEY ([HandledBy]) REFERENCES [Users] ([UserId])
 );
 GO
 
@@ -359,12 +360,35 @@ CREATE TABLE [MedicationRecords] (
     [MedicationPlanId] int NOT NULL,
     [StaffId] int NULL,
     [ScheduledAt] datetime2(0) NOT NULL,
+    [AdministeredDate] date NOT NULL,
+    [AdministeredTime] time NOT NULL,
     [RecordedAt] datetime2(0) NULL,
     [Status] nvarchar(30) NOT NULL DEFAULT N'Pending',
     [Notes] nvarchar(1000) NULL,
     CONSTRAINT [PK_MedicationRecords] PRIMARY KEY ([MedicationRecordId]),
     CONSTRAINT [FK_MedicationRecords_Plans] FOREIGN KEY ([MedicationPlanId]) REFERENCES [MedicationPlans] ([MedicationPlanId]),
     CONSTRAINT [FK_MedicationRecords_Users] FOREIGN KEY ([StaffId]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
+CREATE TABLE [CareLogs] (
+    [CareLogId] int NOT NULL IDENTITY,
+    [ElderlyId] int NOT NULL,
+    [StaffId] int NOT NULL,
+    [RecordedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [CareType] nvarchar(50) NOT NULL,
+    [Description] nvarchar(max) NOT NULL,
+    [Notes] nvarchar(max) NULL,
+    [Data] nvarchar(max) NULL,
+    [BloodPressure] nvarchar(20) NULL,
+    [BloodGlucose] decimal(5,2) NULL,
+    [IsInternal] bit NOT NULL,
+    [PackageActivityId] int NULL,
+    CONSTRAINT [PK_CareLogs] PRIMARY KEY ([CareLogId]),
+    CONSTRAINT [FK_CareLogs_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]),
+    CONSTRAINT [FK_CareLogs_PackageActivities] FOREIGN KEY ([PackageActivityId]) REFERENCES [PackageActivities] ([PackageActivityId]),
+    CONSTRAINT [FK_CareLogs_Users] FOREIGN KEY ([StaffId]) REFERENCES [Users] ([UserId])
 );
 GO
 
@@ -408,17 +432,6 @@ CREATE TABLE [Invoices] (
     [DueAt] datetime2(0) NULL,
     CONSTRAINT [PK_Invoices] PRIMARY KEY ([InvoiceId]),
     CONSTRAINT [FK_Invoices_ServiceRegistrations] FOREIGN KEY ([RegistrationId]) REFERENCES [ServiceRegistrations] ([RegistrationId])
-);
-GO
-
-
-CREATE TABLE [CareLogPhotos] (
-    [CareLogPhotoId] int NOT NULL IDENTITY,
-    [CareLogId] int NOT NULL,
-    [FileUrl] nvarchar(1000) NOT NULL,
-    [UploadedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
-    CONSTRAINT [PK_CareLogPhotos] PRIMARY KEY ([CareLogPhotoId]),
-    CONSTRAINT [FK_CareLogPhotos_CareLogs] FOREIGN KEY ([CareLogId]) REFERENCES [CareLogs] ([CareLogId])
 );
 GO
 
@@ -512,6 +525,20 @@ CREATE TABLE [SupplyTransactions] (
     CONSTRAINT [FK_SupplyTransactions_IncidentReports] FOREIGN KEY ([IncidentId]) REFERENCES [IncidentReports] ([IncidentId]),
     CONSTRAINT [FK_SupplyTransactions_Supplies] FOREIGN KEY ([SupplyId]) REFERENCES [MedicalSupplies] ([SupplyId]),
     CONSTRAINT [FK_SupplyTransactions_Users] FOREIGN KEY ([RecordedBy]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
+CREATE TABLE [CareLogPhotos] (
+    [CareLogPhotoId] int NOT NULL IDENTITY,
+    [CareLogId] int NOT NULL,
+    [FileUrl] nvarchar(1000) NOT NULL,
+    [UploadedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [MediaType] nvarchar(10) NOT NULL DEFAULT N'Image',
+    [DurationSec] int NULL,
+    [PublicId] nvarchar(300) NULL,
+    CONSTRAINT [PK_CareLogPhotos] PRIMARY KEY ([CareLogPhotoId]),
+    CONSTRAINT [FK_CareLogPhotos_CareLogs] FOREIGN KEY ([CareLogId]) REFERENCES [CareLogs] ([CareLogId])
 );
 GO
 
@@ -612,11 +639,11 @@ CREATE INDEX [IX_CareLogs_ElderlyRecordedAt] ON [CareLogs] ([ElderlyId], [Record
 GO
 
 
-CREATE INDEX [IX_CareLogs_StaffId] ON [CareLogs] ([StaffId]);
+CREATE INDEX [IX_CareLogs_PackageActivityId] ON [CareLogs] ([PackageActivityId]);
 GO
 
 
-CREATE INDEX [IX_CareLogs_PackageActivityId] ON [CareLogs] ([PackageActivityId]);
+CREATE INDEX [IX_CareLogs_StaffId] ON [CareLogs] ([StaffId]);
 GO
 
 
@@ -669,6 +696,22 @@ GO
 
 
 CREATE UNIQUE INDEX [UQ_FamilyMembers_UserId] ON [FamilyMembers] ([UserId]);
+GO
+
+
+CREATE INDEX [IX_HomeHandovers_ConfirmedBy] ON [HomeHandovers] ([ConfirmedBy]);
+GO
+
+
+CREATE INDEX [IX_HomeHandovers_HandledBy] ON [HomeHandovers] ([HandledBy]);
+GO
+
+
+CREATE INDEX [IX_HomeHandovers_Status_Deadline] ON [HomeHandovers] ([ConfirmStatus], [ConfirmDeadline]);
+GO
+
+
+CREATE UNIQUE INDEX [UQ_HomeHandovers_Elderly_Date_Direction] ON [HomeHandovers] ([ElderlyId], [HandoverDate], [Direction]);
 GO
 
 

@@ -81,7 +81,9 @@ public static class CareLogShared
         PhotoId = photo.CareLogPhotoId,
         CareLogId = photo.CareLogId,
         Url = photo.FileUrl,
-        UploadedAt = photo.UploadedAt
+        UploadedAt = photo.UploadedAt,
+        MediaType = photo.MediaType,
+        DurationSec = photo.DurationSec
     };
 
     public static IncidentDto ToIncidentDto(IncidentReport incident) => new()

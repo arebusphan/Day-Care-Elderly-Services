@@ -13,6 +13,7 @@ public partial class AppDbContext
     public virtual DbSet<AuthorizedPickupPerson> AuthorizedPickupPersons { get; set; }
     public virtual DbSet<AbsenceReport> AbsenceReports { get; set; }
     public virtual DbSet<StaffRequest> StaffRequests { get; set; }
+    public virtual DbSet<HomeHandover> HomeHandovers { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -125,6 +126,34 @@ public partial class AppDbContext
                 .HasForeignKey(d => d.ReviewedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StaffRequests_Reviewer");
+        });
+
+        modelBuilder.Entity<HomeHandover>(entity =>
+        {
+            entity.HasKey(e => e.HandoverId);
+            entity.HasIndex(e => new { e.ElderlyId, e.HandoverDate, e.Direction }, "UQ_HomeHandovers_Elderly_Date_Direction").IsUnique();
+            entity.HasIndex(e => new { e.ConfirmStatus, e.ConfirmDeadline }, "IX_HomeHandovers_Status_Deadline");
+            entity.Property(e => e.Direction).HasMaxLength(20);
+            entity.Property(e => e.HandedAt).HasPrecision(0);
+            entity.Property(e => e.Notes).HasMaxLength(300);
+            entity.Property(e => e.ConfirmStatus).HasMaxLength(20).HasDefaultValue("Pending");
+            entity.Property(e => e.ConfirmDeadline).HasPrecision(0);
+            entity.Property(e => e.ConfirmedAt).HasPrecision(0);
+            entity.Property(e => e.DisputeReason).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+
+            entity.HasOne(d => d.Elderly).WithMany()
+                .HasForeignKey(d => d.ElderlyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_HomeHandovers_Elderly");
+            entity.HasOne(d => d.HandledByNavigation).WithMany()
+                .HasForeignKey(d => d.HandledBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_HomeHandovers_HandledBy");
+            entity.HasOne(d => d.ConfirmedByNavigation).WithMany()
+                .HasForeignKey(d => d.ConfirmedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_HomeHandovers_ConfirmedBy");
         });
     }
 }

@@ -28,9 +28,12 @@ export function CheckoutDialog({ person, onClose, onDone }: Props) {
   const [override, setOverride] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  // BR-HO-01: giao cho xe đưa đón → không đối chiếu người đón, gia đình xác nhận khi cụ về đến nhà
+  const [toShuttle, setToShuttle] = useState(false);
 
   useEffect(() => {
     if (!person) return;
+    setToShuttle(false);
     setChosen(null);
     setLast4("");
     setOverride(false);
@@ -47,17 +50,21 @@ export function CheckoutDialog({ person, onClose, onDone }: Props) {
   const noList = !loading && list.length === 0;
 
   const submit = async () => {
-    if (!noList && !override && (chosen === null || !/^\d{4}$/.test(last4))) {
+    if (!toShuttle && !noList && !override && (chosen === null || !/^\d{4}$/.test(last4))) {
       return toast.error("Chọn người đón và nhập đúng 4 số cuối CCCD.");
     }
-    if (override && !reason.trim()) return toast.error("Nhập lý do giao cho người ngoài danh sách.");
+    if (!toShuttle && override && !reason.trim()) return toast.error("Nhập lý do giao cho người ngoài danh sách.");
     setSaving(true);
     try {
       await attendanceService.checkOut(
         person.elderlyId,
-        noList ? undefined : override ? { overrideReason: reason.trim() } : { pickupPersonId: chosen!, idCardLast4: last4 },
+        toShuttle
+          ? { toShuttle: true }
+          : noList ? undefined : override ? { overrideReason: reason.trim() } : { pickupPersonId: chosen!, idCardLast4: last4 },
       );
-      toast.success(`Đã check-out ${person.fullName}.`);
+      toast.success(toShuttle
+        ? `Đã check-out ${person.fullName}, giao cho xe đưa đón. Bấm "Đã trả về nhà" khi tới nơi.`
+        : `Đã check-out ${person.fullName}.`);
       onDone();
       onClose();
     } catch (err) {
@@ -77,7 +84,16 @@ export function CheckoutDialog({ person, onClose, onDone }: Props) {
           <DialogDescription>Chỉ giao cụ cho người trong danh sách được đón.</DialogDescription>
         </DialogHeader>
 
-        {loading ? (
+        <Label className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 font-normal text-sky-900">
+          <Checkbox checked={toShuttle} onCheckedChange={(v) => setToShuttle(!!v)} />
+          Giao cho xe đưa đón của trung tâm
+        </Label>
+
+        {toShuttle ? (
+          <p className="rounded-md bg-sky-50 p-3 text-sm text-sky-800">
+            Không cần đối chiếu người đón. Khi đưa cụ về đến nhà, bấm "Đã trả về nhà" để gia đình xác nhận đã nhận cụ.
+          </p>
+        ) : loading ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Đang tải danh sách người đón...</p>
         ) : noList ? (
           <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">

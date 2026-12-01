@@ -23,6 +23,13 @@ public class CareLogService : ICareLogService
     private static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
     private static readonly string[] PhotoContentTypes = { "image/jpeg", "image/png", "image/webp" };
 
+    // Video care log: staff quay ngắn gửi gia đình xem
+    public const int MaxVideosPerEntry = 1;
+    public const long MaxVideoBytes = 50 * 1024 * 1024;
+    public const int MaxVideoSeconds = 60;
+    private static readonly string[] VideoExtensions = { ".mp4", ".mov", ".webm", ".m4v" };
+    private static readonly string[] VideoContentTypes = { "video/mp4", "video/quicktime", "video/webm", "video/x-m4v" };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
@@ -309,10 +316,11 @@ public class CareLogService : ICareLogService
             return ApiResponse<List<CareLogPhotoDto>>.Fail(error);
         }
 
-        if (log.CareLogPhotos.Count + files.Count > MaxPhotosPerEntry)
+        var imageCount = log.CareLogPhotos.Count(p => p.MediaType != "Video");
+        if (imageCount + files.Count > MaxPhotosPerEntry)
         {
             return ApiResponse<List<CareLogPhotoDto>>.Fail(
-                $"Mỗi mục tối đa {MaxPhotosPerEntry} ảnh (đã có {log.CareLogPhotos.Count}).");
+                $"Mỗi mục tối đa {MaxPhotosPerEntry} ảnh (đã có {imageCount}).");
         }
 
         if (!_imageStorage.IsConfigured)
@@ -326,13 +334,15 @@ public class CareLogService : ICareLogService
         {
             foreach (var file in files)
             {
-                var photoId = Random.Shared.Next(100000, 999999);
-                var url = await _imageStorage.UploadAsync(file.Content, file.FileName, _imageStorage.CareLogPhotoPublicId(photoId));
+                var publicId = _imageStorage.CareLogPhotoPublicId(Random.Shared.Next(100000, 999999));
+                var url = await _imageStorage.UploadAsync(file.Content, file.FileName, publicId);
                 photos.Add(new CareLogPhoto
                 {
                     CareLogId = log.CareLogId,
                     FileUrl = url,
-                    UploadedAt = VietnamTime.Now
+                    UploadedAt = VietnamTime.Now,
+                    MediaType = "Image",
+                    PublicId = publicId
                 });
             }
         }
@@ -340,7 +350,7 @@ public class CareLogService : ICareLogService
         {
             foreach (var photo in photos)
             {
-                await _imageStorage.DeleteAsync(_imageStorage.CareLogPhotoPublicId(photo.CareLogPhotoId));
+                await _imageStorage.DeleteAsync(photo.PublicId!);
             }
             return ApiResponse<List<CareLogPhotoDto>>.Fail(ex.Message);
         }
@@ -383,9 +393,102 @@ public class CareLogService : ICareLogService
         {
             CareLogId = photo.CareLogId
         });
-        await _imageStorage.DeleteAsync(_imageStorage.CareLogPhotoPublicId(photo.CareLogPhotoId));
+        // Ảnh cũ chưa lưu PublicId thì giữ cách tính cũ
+        var publicId = photo.PublicId ?? _imageStorage.CareLogPhotoPublicId(photo.CareLogPhotoId);
+        if (photo.MediaType == "Video")
+            await _imageStorage.DeleteVideoAsync(publicId);
+        else
+            await _imageStorage.DeleteAsync(publicId);
 
-        return ApiResponse<bool>.Ok(true, "Xoá ảnh thành công.");
+        return ApiResponse<bool>.Ok(true, photo.MediaType == "Video" ? "Xoá video thành công." : "Xoá ảnh thành công.");
+    }
+
+    // ===== Video =====
+
+    public async Task<ApiResponse<CareLogPhotoDto>> AddVideoAsync(int userId, int careLogId, PhotoUploadFile file)
+    {
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!VideoExtensions.Contains(extension) || !VideoContentTypes.Contains(file.ContentType.ToLowerInvariant()))
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail($"Video \"{file.FileName}\" không hợp lệ. Chỉ nhận mp4, mov, webm.");
+        }
+        if (file.Length == 0 || file.Length > MaxVideoBytes)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail($"Video phải lớn hơn 0 và tối đa {MaxVideoBytes / (1024 * 1024)}MB.");
+        }
+
+        await CareLogSchema.EnsureColumnsAsync(_context);
+        var log = await _context.CareLogs
+            .Include(c => c.CareLogPhotos)
+            .FirstOrDefaultAsync(c => c.CareLogId == careLogId);
+        if (log == null)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail("Không tìm thấy mục care log.");
+        }
+
+        if (log.CareType == CareLogTypes.MedicalDone || log.CareType == CareLogTypes.Close)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail("Không đính kèm video cho mục xác nhận / chốt ngày.");
+        }
+
+        if (DateOnly.FromDateTime(log.RecordedAt) != VietnamTime.Today)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail("Chỉ đính kèm video cho mục care log hôm nay.");
+        }
+
+        var (_, _, error) = await GetWritableAsync(userId, log.ElderlyId);
+        if (error != null)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail(error);
+        }
+
+        if (log.CareLogPhotos.Count(p => p.MediaType == "Video") >= MaxVideosPerEntry)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail($"Mỗi mục tối đa {MaxVideosPerEntry} video. Hãy xoá video cũ trước.");
+        }
+
+        if (!_imageStorage.IsConfigured)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail("Máy chủ chưa cấu hình Cloudinary, chưa thể tải video.");
+        }
+
+        var publicId = $"{_imageStorage.CareLogPhotoPublicId(Random.Shared.Next(100000, 999999))}-video";
+        string url;
+        double duration;
+        try
+        {
+            (url, duration) = await _imageStorage.UploadVideoAsync(file.Content, file.FileName, publicId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ApiResponse<CareLogPhotoDto>.Fail(ex.Message);
+        }
+
+        // Thời lượng đọc từ Cloudinary (không tin số liệu từ trình duyệt)
+        if (duration > MaxVideoSeconds + 1)
+        {
+            await _imageStorage.DeleteVideoAsync(publicId);
+            return ApiResponse<CareLogPhotoDto>.Fail($"Video dài {Math.Round(duration)} giây, tối đa {MaxVideoSeconds} giây.");
+        }
+
+        var video = new CareLogPhoto
+        {
+            CareLogId = log.CareLogId,
+            FileUrl = url,
+            UploadedAt = VietnamTime.Now,
+            MediaType = "Video",
+            DurationSec = (int)Math.Round(duration),
+            PublicId = publicId
+        };
+        await _context.CareLogPhotos.AddAsync(video);
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "UPLOAD_CARE_LOG_VIDEO", nameof(CareLog), log.CareLogId.ToString(), new
+        {
+            video.CareLogPhotoId,
+            video.DurationSec
+        });
+
+        return ApiResponse<CareLogPhotoDto>.Ok(CareLogShared.ToPhotoDto(video), "Tải video thành công.");
     }
 
     public async Task<ApiResponse<VitalsResultDto>> RecordVitalsAsync(int userId, int elderlyId, RecordVitalsDto dto)

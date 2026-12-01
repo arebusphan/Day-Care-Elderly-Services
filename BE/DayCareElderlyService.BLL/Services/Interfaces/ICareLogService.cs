@@ -20,6 +20,8 @@ public interface ICareLogService
     Task<ApiResponse<CareLogEntryDto>> UpdateEntryAsync(int userId, int careLogId, UpdateCareLogEntryDto dto);
     Task<ApiResponse<List<CareLogPhotoDto>>> AddPhotosAsync(int userId, int careLogId, List<PhotoUploadFile> files);
     Task<ApiResponse<bool>> DeletePhotoAsync(int userId, int photoId);
+    /// <summary>Đính kèm 1 video ngắn (≤ 60 giây, ≤ 50MB) cho mục care log hôm nay</summary>
+    Task<ApiResponse<CareLogPhotoDto>> AddVideoAsync(int userId, int careLogId, PhotoUploadFile file);
     Task<ApiResponse<VitalsResultDto>> RecordVitalsAsync(int userId, int elderlyId, RecordVitalsDto dto);
     /// <summary>CL-06: xác nhận đã đo chỉ số và xử lý hết liều thuốc tới giờ (MEDICAL_DONE).</summary>
     Task<ApiResponse<CareLogEntryDto>> MarkMedicalDoneAsync(int userId, int elderlyId, CareLogDayActionDto dto);

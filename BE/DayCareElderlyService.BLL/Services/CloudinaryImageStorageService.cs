@@ -49,10 +49,39 @@ public class CloudinaryImageStorageService : IImageStorageService
         return result.SecureUrl.ToString();
     }
 
+    public async Task<(string Url, double DurationSec)> UploadVideoAsync(Stream content, string fileName, string publicId)
+    {
+        if (_cloudinary == null)
+        {
+            throw new InvalidOperationException("Chưa cấu hình Cloudinary.");
+        }
+
+        var result = await _cloudinary.UploadLargeAsync(new VideoUploadParams
+        {
+            File = new FileDescription(fileName, content),
+            PublicId = publicId,
+            Overwrite = false
+        });
+
+        if (result.Error != null || result.SecureUrl == null)
+        {
+            throw new InvalidOperationException($"Upload video lên Cloudinary thất bại: {result.Error?.Message}");
+        }
+
+        return (result.SecureUrl.ToString(), result.Duration);
+    }
+
     public async Task DeleteAsync(string publicId)
     {
         if (_cloudinary == null) return;
 
         await _cloudinary.DestroyAsync(new DeletionParams(publicId) { ResourceType = ResourceType.Image });
+    }
+
+    public async Task DeleteVideoAsync(string publicId)
+    {
+        if (_cloudinary == null) return;
+
+        await _cloudinary.DestroyAsync(new DeletionParams(publicId) { ResourceType = ResourceType.Video });
     }
 }

@@ -37,6 +37,9 @@ public class CheckOutRequestDto
     [StringLength(300)]
     public string? OverrideReason { get; set; }
 
+    /// <summary>BR-HO-01: giao cụ cho xe đưa đón của trung tâm (không đối chiếu người đón; gia đình xác nhận khi cụ về đến nhà)</summary>
+    public bool ToShuttle { get; set; }
+
 }
 
 public class CheckOutResponseDto

@@ -9,4 +9,8 @@ public class CareLogPhotoDto
     public int CareLogId { get; set; }
     public string Url { get; set; } = string.Empty;
     public DateTime UploadedAt { get; set; }
+    /// <summary>"Image" | "Video"</summary>
+    public string MediaType { get; set; } = "Image";
+    /// <summary>Thời lượng video (giây)</summary>
+    public int? DurationSec { get; set; }
 }

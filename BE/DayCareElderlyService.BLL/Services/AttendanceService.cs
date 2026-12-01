@@ -176,7 +176,13 @@ public class AttendanceService : IAttendanceService
             .ToListAsync();
         string? pickupLabel = null;
         var unverifiedOverride = false;
-        if (pickupPersons.Count > 0)
+        if (request.ToShuttle)
+        {
+            // BR-HO-01: giao cho xe đưa đón của trung tâm; gia đình xác nhận khi nhân viên trả cụ về nhà
+            pickupLabel = "xe đưa đón của trung tâm";
+            record.Notes = "Giao cho xe đưa đón của trung tâm.";
+        }
+        else if (pickupPersons.Count > 0)
         {
             var chosen = pickupPersons.FirstOrDefault(p => p.PickupPersonId == request.PickupPersonId);
             if (chosen != null && string.Equals(chosen.IdCardLast4, request.IdCardLast4?.Trim(), StringComparison.Ordinal))
@@ -212,7 +218,8 @@ public class AttendanceService : IAttendanceService
             record.ElderlyId,
             record.AttendanceDate,
             record.PickupPersonId,
-            UnverifiedOverride = unverifiedOverride
+            UnverifiedOverride = unverifiedOverride,
+            request.ToShuttle
         });
 
         // WF-02: báo gia đình khi cụ rời trung tâm (kèm người đón)
@@ -234,7 +241,7 @@ public class AttendanceService : IAttendanceService
         }
 
         // BR-34: đón sau 19:30 → ghi sự cố đón trễ
-        if (TimeOnly.FromDateTime(now) > new TimeOnly(19, 30))
+        if (!request.ToShuttle && TimeOnly.FromDateTime(now) > new TimeOnly(19, 30))
         {
             var late = new IncidentReport
             {

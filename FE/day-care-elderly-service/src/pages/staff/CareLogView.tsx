@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import careLogService from "../../services/careLogService";
 import type { CareLogDay, CareLogEntry, DoseRecord, StaffElderlyToday, StaffIncident } from "../../services/careLogService";
 import CareLogDataDetails from "../../components/CareLogDataDetails";
+import CareLogMedia, { checkVideoFile } from "../../components/CareLogMedia";
 import { careTypeLabels, incidentStatusLabels, incidentTypeLabels, severityLabels } from "../../lib/careLogLabels";
 import scheduleService, { CONDITION_LABELS, ROLE_LABELS, STATUS_LABELS } from "../../services/scheduleService";
 import type { ScheduleDay, ScheduleItem, ScheduleStatus, ScheduleWeek } from "../../services/scheduleService";
@@ -78,6 +79,19 @@ const CareLogView: React.FC = () => {
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const photoPreviews = useMemo(() => pendingPhotos.map((file) => URL.createObjectURL(file)), [pendingPhotos]);
   useEffect(() => () => photoPreviews.forEach((url) => URL.revokeObjectURL(url)), [photoPreviews]);
+  /** Video quay / chọn trong form (tối đa 1 video, 60 giây), tải lên sau khi lưu mục */
+  const [pendingVideo, setPendingVideo] = useState<File | null>(null);
+  const videoPreview = useMemo(() => pendingVideo ? URL.createObjectURL(pendingVideo) : null, [pendingVideo]);
+  useEffect(() => () => { if (videoPreview) URL.revokeObjectURL(videoPreview); }, [videoPreview]);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const pickVideo = async (files: FileList | null, apply: (file: File) => void) => {
+    const file = files?.[0];
+    if (!file) return;
+    const problem = await checkVideoFile(file);
+    if (problem) { setError(problem); return; }
+    setError("");
+    apply(file);
+  };
   /** Mục nhật ký đang sửa tại chỗ */
   const [editing, setEditing] = useState<{ id: number; description: string; notes: string; internal: boolean } | null>(null);
 
@@ -179,7 +193,7 @@ const CareLogView: React.FC = () => {
     return () => { cancelled = true; };
   }, [selectedId, date]);
 
-  useEffect(() => { setLinkActivity(null); setEditing(null); setPendingPhotos([]); void loadSchedule(selectedId); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setLinkActivity(null); setEditing(null); setPendingPhotos([]); setPendingVideo(null); void loadSchedule(selectedId); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = useMemo(() => elderly.find((person) => person.elderlyId === selectedId) ?? null, [elderly, selectedId]);
 
@@ -245,6 +259,20 @@ const CareLogView: React.FC = () => {
           setPendingPhotos([]);
         }
       }
+      if (pendingVideo) {
+        try {
+          setVideoProgress(0);
+          const video = await careLogService.uploadVideo(entry.careLogId, pendingVideo, setVideoProgress);
+          entry = { ...entry, photos: [...entry.photos, video] };
+          photoNote += " kèm video";
+        } catch (err: any) {
+          // Mục đã lưu; video lỗi thì staff thử lại bằng "+ Thêm video" ở mục đó
+          setError(errorMessage(err, "Đã lưu ghi nhận nhưng tải video lỗi, hãy thử lại bằng nút \"+ Thêm video\"."));
+        } finally {
+          setPendingVideo(null);
+          setVideoProgress(null);
+        }
+      }
       const saved = entry;
       setDay((current) => current ? { ...current, entries: [...current.entries, saved].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt)) } : current);
       setNotice(`${linked ? `Đã ghi "${linked.activityName}"` : "Đã lưu ghi nhận chăm sóc"}${photoNote}.`);
@@ -299,9 +327,16 @@ const CareLogView: React.FC = () => {
 
   const removePhoto = async (photoId: number) => {
     setSaving(true); setError("");
-    try { await careLogService.deletePhoto(photoId); await refreshDay(); setNotice("Đã xóa ảnh."); }
-    catch (err: any) { setError(err?.response?.data?.message || "Không xóa được ảnh."); }
+    try { await careLogService.deletePhoto(photoId); await refreshDay(); setNotice("Đã xóa."); }
+    catch (err: any) { setError(err?.response?.data?.message || "Không xóa được."); }
     finally { setSaving(false); }
+  };
+
+  const uploadEntryVideo = async (entry: CareLogEntry, file: File) => {
+    setSaving(true); setError(""); setNotice(""); setVideoProgress(0);
+    try { await careLogService.uploadVideo(entry.careLogId, file, setVideoProgress); await refreshDay(); setNotice("Đã tải video lên, gia đình xem được trong nhật ký chăm sóc."); }
+    catch (err: any) { setError(err?.response?.data?.message || "Không tải được video."); }
+    finally { setSaving(false); setVideoProgress(null); }
   };
 
   return (
@@ -383,6 +418,15 @@ const CareLogView: React.FC = () => {
                 </div>
                 {pendingPhotos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{photoPreviews.map((url, i) => <div key={url} className="relative"><img src={url} alt={`Ảnh chọn ${i + 1}`} className="h-20 w-20 rounded-lg object-cover ring-1 ring-slate-200" /><button type="button" onClick={() => setPendingPhotos((current) => current.filter((_, j) => j !== i))} disabled={saving} className="absolute -right-2 -top-2 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs text-white" aria-label="Bỏ ảnh">×</button></div>)}</div>}
               </div>
+              <div className="md:col-span-2">
+                <p className="text-sm font-medium text-slate-700">Video gửi gia đình (không bắt buộc, 1 video, tối đa 60 giây)</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">🎥 Quay video<input type="file" accept="video/*" capture="environment" className="hidden" disabled={saving} onChange={(event) => { void pickVideo(event.target.files, setPendingVideo); event.currentTarget.value = ""; }} /></label>
+                  <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">🎞 Chọn video<input type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" disabled={saving} onChange={(event) => { void pickVideo(event.target.files, setPendingVideo); event.currentTarget.value = ""; }} /></label>
+                  {pendingVideo && <span className="text-xs text-slate-500">Video sẽ tải lên khi lưu{videoProgress != null ? ` · ${videoProgress}%` : ""}</span>}
+                </div>
+                {videoPreview && <div className="relative mt-2 w-full max-w-sm"><video src={videoPreview} controls playsInline className="w-full rounded-lg bg-black ring-1 ring-slate-200" /><button type="button" onClick={() => setPendingVideo(null)} disabled={saving} className="absolute -right-2 -top-2 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs text-white" aria-label="Bỏ video">×</button></div>}
+              </div>
               <label className="flex items-center gap-2 text-sm text-slate-600 md:col-span-2"><input type="checkbox" checked={internal} onChange={(event) => setInternal(event.target.checked)} className="rounded border-slate-300 text-teal-600" />Ghi chú nội bộ, gia đình không xem được</label>
               <div className="md:col-span-2"><button type="submit" disabled={!selectedId || !description.trim() || saving || loadingDay} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Đang lưu..." : "Lưu ghi nhận"}</button></div>
             </form>}
@@ -396,7 +440,7 @@ const CareLogView: React.FC = () => {
                 <label className="block text-xs font-medium text-slate-600">Ghi chú thêm<textarea maxLength={1000} rows={2} value={editing.notes} onChange={(event) => setEditing({ ...editing, notes: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" /></label>
                 <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={editing.internal} onChange={(event) => setEditing({ ...editing, internal: event.target.checked })} />Ghi chú nội bộ, gia đình không xem được</label>
                 <div className="flex gap-2"><button type="submit" disabled={saving || !editing.description.trim()} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Lưu sửa"}</button><button type="button" disabled={saving} onClick={() => setEditing(null)} className="rounded-lg border px-3 py-1.5 text-xs">Hủy</button></div>
-              </form> : <><p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{entry.description}</p>{entry.notes && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{entry.notes}</p>}</>}<CareLogDataDetails data={entry.data} /><p className="mt-2 text-xs text-slate-400">Ghi bởi {entry.staffName || "Nhân viên"}</p>{entry.photos?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{entry.photos.map((photo) => <div key={photo.photoId} className="relative"><a href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt="Ảnh ghi nhận chăm sóc" className="h-20 w-20 rounded-lg object-cover" /></a>{date === localDate() && <button type="button" onClick={() => void removePhoto(photo.photoId)} disabled={saving} className="absolute -right-2 -top-2 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs text-white" aria-label="Xóa ảnh">×</button>}</div>)}</div>}{date === localDate() && <label className="mt-3 inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">+ Thêm ảnh<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={saving} onChange={(event) => { void uploadEntryPhotos(entry, event.target.files); event.currentTarget.value = ""; }} /></label>}</li>)}</ol>}
+              </form> : <><p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{entry.description}</p>{entry.notes && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{entry.notes}</p>}</>}<CareLogDataDetails data={entry.data} /><p className="mt-2 text-xs text-slate-400">Ghi bởi {entry.staffName || "Nhân viên"}</p><CareLogMedia items={entry.photos ?? []} disabled={saving} onRemove={date === localDate() ? (id) => void removePhoto(id) : undefined} />{date === localDate() && <div className="mt-3 flex flex-wrap gap-2"><label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">+ Thêm ảnh<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={saving} onChange={(event) => { void uploadEntryPhotos(entry, event.target.files); event.currentTarget.value = ""; }} /></label>{!entry.photos?.some((p) => p.mediaType === "Video") && <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">+ Thêm video<input type="file" accept="video/*" className="hidden" disabled={saving} onChange={(event) => { void pickVideo(event.target.files, (file) => void uploadEntryVideo(entry, file)); event.currentTarget.value = ""; }} /></label>}{saving && videoProgress != null && <span className="self-center text-xs text-slate-500">Đang tải video {videoProgress}%</span>}</div>}</li>)}</ol>}
           </section>
 
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "health" ? "" : "hidden"}`}>
