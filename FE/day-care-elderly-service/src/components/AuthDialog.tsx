@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "../context/AuthContext";
+import { apiErrorMessage } from "../lib/apiError";
+import { PASSWORD_RULE_TEXT, validateLogin, validateRegister } from "../lib/authValidation";
 import {
   Lock,
   Mail,
@@ -67,8 +69,9 @@ export const AuthDialog: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!loginEmail.trim() || !loginPassword.trim()) {
-      setErrorMsg("Vui lòng điền đầy đủ Email và Mật khẩu.");
+    const loginErrors = validateLogin({ email: loginEmail, password: loginPassword });
+    if (loginErrors.length) {
+      setErrorMsg(loginErrors.join(" "));
       return;
     }
 
@@ -87,13 +90,8 @@ export const AuthDialog: React.FC = () => {
         closeAuthModal();
         navigate(targetPath);
       }, 700);
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.join("; ") ||
-        err?.message ||
-        "Đăng nhập không thành công. Vui lòng kiểm tra lại tài khoản & mật khẩu.";
-      setErrorMsg(msg);
+    } catch (err: unknown) {
+      setErrorMsg(apiErrorMessage(err, "Đăng nhập không thành công. Vui lòng kiểm tra lại tài khoản & mật khẩu."));
     } finally {
       setLoading(false);
     }
@@ -104,18 +102,16 @@ export const AuthDialog: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!regFullName.trim() || !regEmail.trim() || !regPassword.trim()) {
-      setErrorMsg("Vui lòng điền họ tên, email và mật khẩu.");
-      return;
-    }
-
-    if (regPassword !== regConfirmPassword) {
-      setErrorMsg("Mật khẩu xác nhận không khớp.");
-      return;
-    }
-
-    if (regPassword.length < 6) {
-      setErrorMsg("Mật khẩu cần tối thiểu 6 ký tự.");
+    // Cùng quy tắc với BE (RegisterRequestDto)
+    const regErrors = validateRegister({
+      fullName: regFullName,
+      email: regEmail,
+      phoneNumber: regPhone,
+      password: regPassword,
+      confirmPassword: regConfirmPassword,
+    });
+    if (regErrors.length) {
+      setErrorMsg(regErrors.join(" "));
       return;
     }
 
@@ -135,13 +131,8 @@ export const AuthDialog: React.FC = () => {
         closeAuthModal();
         navigate(targetPath);
       }, 700);
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.join("; ") ||
-        err?.message ||
-        "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.";
-      setErrorMsg(msg);
+    } catch (err: unknown) {
+      setErrorMsg(apiErrorMessage(err, "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin."));
     } finally {
       setLoading(false);
     }
@@ -347,7 +338,8 @@ export const AuthDialog: React.FC = () => {
                   <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     type="password"
-                    placeholder="••••••"
+                    placeholder="••••••••"
+                    autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
@@ -364,7 +356,8 @@ export const AuthDialog: React.FC = () => {
                   <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     type="password"
-                    placeholder="••••••"
+                    placeholder="••••••••"
+                    autoComplete="new-password"
                     value={regConfirmPassword}
                     onChange={(e) => setRegConfirmPassword(e.target.value)}
                     className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
@@ -374,6 +367,7 @@ export const AuthDialog: React.FC = () => {
               </div>
             </div>
 
+            <p className="text-xs text-slate-500">Mật khẩu: {PASSWORD_RULE_TEXT}</p>
             <p className="text-xs text-slate-400">
               * Mặc định tài khoản đăng ký mới sẽ có vai trò Người thân (FamilyMember).
             </p>

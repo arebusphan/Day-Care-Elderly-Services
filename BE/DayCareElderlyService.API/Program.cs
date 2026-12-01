@@ -101,7 +101,22 @@ builder.Services.AddCors(options =>
 });
 
 // 5. Controllers
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Dữ liệu sai (DataAnnotations) → trả cùng dạng ApiResponse như mọi API khác:
+        // { success: false, message, errors: ["...", ...] } thay cho ProblemDetails mặc định (errors là object).
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                .Distinct()
+                .ToList();
+            return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(
+                DayCareElderlyService.BLL.Common.ApiResponse<object>.Fail("Dữ liệu không hợp lệ.", errors));
+        };
+    });
 builder.Services.AddEndpointsApiExplorer();
 
 // 6. Swagger with JWT Bearer support

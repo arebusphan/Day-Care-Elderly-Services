@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authService } from "../services/authService";
+import { apiErrorMessage } from "../lib/apiError";
+import { PASSWORD_RULE_TEXT, validateChangePassword } from "../lib/authValidation";
 
 interface Props {
   open: boolean;
@@ -36,11 +38,8 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: string[] = [];
-    if (!form.currentPassword) errs.push("Nhập mật khẩu hiện tại.");
-    if (form.newPassword.length < 6) errs.push("Mật khẩu mới phải có ít nhất 6 ký tự.");
-    if (form.newPassword !== form.confirmNewPassword) errs.push("Xác nhận mật khẩu mới không khớp.");
-    if (form.newPassword && form.newPassword === form.currentPassword) errs.push("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    // Cùng quy tắc với BE (ChangePasswordDto)
+    const errs = validateChangePassword(form);
     setErrors(errs);
     if (errs.length) return;
 
@@ -54,8 +53,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
         setErrors(res.errors?.length ? res.errors : [res.message || "Không đổi được mật khẩu."]);
       }
     } catch (err) {
-      const data = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
-      setErrors(data?.errors?.length ? data.errors : [data?.message || "Không đổi được mật khẩu."]);
+      setErrors([apiErrorMessage(err, "Không đổi được mật khẩu.")]);
     } finally {
       setSaving(false);
     }
@@ -79,7 +77,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Đổi mật khẩu</DialogTitle>
-          <DialogDescription>Mật khẩu mới tối thiểu 6 ký tự.</DialogDescription>
+          <DialogDescription>Mật khẩu mới: {PASSWORD_RULE_TEXT}</DialogDescription>
         </DialogHeader>
         <form id="change-pw-form" onSubmit={submit} className="grid gap-3">
           {errors.length > 0 && (
