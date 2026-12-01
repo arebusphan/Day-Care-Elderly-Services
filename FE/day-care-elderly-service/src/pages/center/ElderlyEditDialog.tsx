@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import centerProfileService from "../../services/centerProfileService";
 import type { ElderlyDetail, UpdateElderlyDto } from "../../services/centerProfileService";
+import VnDateInput from "../../components/VnDateInput";
+import { ELDERLY_MIN_BIRTH_YEAR, elderlyAgeMessage, latestElderlyBirthDate } from "../../lib/elderlyRules";
 
 interface Props {
   elderlyId: number | null;
@@ -62,6 +64,7 @@ export function ElderlyEditDialog({ elderlyId, onClose, onChanged }: Props) {
   const [conditions, setConditions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [dobError, setDobError] = useState("");
 
   useEffect(() => {
     if (elderlyId === null) return;
@@ -85,6 +88,8 @@ export function ElderlyEditDialog({ elderlyId, onClose, onChanged }: Props) {
     e.preventDefault();
     if (!form || elderlyId === null) return;
     if (!form.fullName.trim()) return toast.error("Nhập họ tên.");
+    // Ngày sinh gõ sai thì không lưu (tránh lưu thành trống)
+    if (dobError) return toast.error(dobError);
     setSaving(true);
     try {
       const payload = {
@@ -160,7 +165,15 @@ export function ElderlyEditDialog({ elderlyId, onClose, onChanged }: Props) {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="el-dob">Ngày sinh</Label>
-                  <Input id="el-dob" type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth")(e.target.value)} />
+                  <VnDateInput
+                    id="el-dob"
+                    value={form.dateOfBirth}
+                    onChange={(iso) => set("dateOfBirth")(iso)}
+                    onErrorChange={setDobError}
+                    max={latestElderlyBirthDate()}
+                    minYear={ELDERLY_MIN_BIRTH_YEAR}
+                    maxMessage={elderlyAgeMessage()}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Giới tính</Label>

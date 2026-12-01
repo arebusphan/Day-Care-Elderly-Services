@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import elderlyService from "../../services/elderlyService";
 import type { ElderlyProfileDto, CreateElderlyProfileDto } from "../../types/elderly";
 import VnDateInput from "../../components/VnDateInput";
+import { ELDERLY_MIN_BIRTH_YEAR, elderlyAgeMessage, latestElderlyBirthDate } from "../../lib/elderlyRules";
 
 /** "yyyy-mm-dd" → "dd/mm/yyyy" */
 const formatVnDate = (iso?: string | null) => {
@@ -587,6 +588,9 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                       id="dateOfBirth"
                       value={formData.dateOfBirth}
                       invalid={!!formErrors.dateOfBirth}
+                      max={latestElderlyBirthDate()}
+                      minYear={ELDERLY_MIN_BIRTH_YEAR}
+                      maxMessage={elderlyAgeMessage()}
                       onChange={(iso) => {
                         setFormData((prev) => ({ ...prev, dateOfBirth: iso }));
                         if (formErrors.dateOfBirth) setFormErrors((prev) => ({ ...prev, dateOfBirth: "" }));

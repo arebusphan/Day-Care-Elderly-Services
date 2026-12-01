@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DayCareElderlyService.BLL.Common;
 
 namespace DayCareElderlyService.BLL.DTOs.Elderly;
 
@@ -10,6 +11,7 @@ public class CreateElderlyProfileDto
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Ngày sinh không được để trống.")]
+    [ElderlyBirthDate]
     public DateOnly? DateOfBirth { get; set; }
 
     [Required(ErrorMessage = "Vui lòng chọn giới tính.")]

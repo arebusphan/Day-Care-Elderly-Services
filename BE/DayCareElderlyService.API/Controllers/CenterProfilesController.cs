@@ -143,6 +143,7 @@ public class CenterProfilesController : ControllerBase
     {
         [Required(ErrorMessage = "Họ tên không được để trống."), StringLength(150)]
         public string FullName { get; set; } = string.Empty;
+        [ElderlyBirthDate]
         public DateOnly? DateOfBirth { get; set; }
         [StringLength(20)] public string? Gender { get; set; }
         [StringLength(300)] public string? Address { get; set; }

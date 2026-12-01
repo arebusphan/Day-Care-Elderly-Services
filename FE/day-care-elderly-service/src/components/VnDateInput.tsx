@@ -15,6 +15,10 @@ interface Props {
   /** Không cho chọn sau ngày này (mặc định: hôm nay) */
   max?: Date;
   minYear?: number;
+  /** Câu báo lỗi khi chọn sau `max` (mặc định: "Chỉ chọn ngày từ năm … đến …") */
+  maxMessage?: string;
+  /** Báo cho form biết ô đang có lỗi ("" = hợp lệ), để chặn Lưu với ô không bắt buộc */
+  onErrorChange?: (message: string) => void;
   className?: string;
 }
 
@@ -44,16 +48,21 @@ function maskInput(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
-export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900, className }: Props) {
-  const maxDate = useMemo(() => startOfDay(max ?? new Date()), [max]);
+export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900, maxMessage, onErrorChange, className }: Props) {
+  const maxTime = max ? startOfDay(max).getTime() : startOfDay(new Date()).getTime();
+  const maxDate = useMemo(() => new Date(maxTime), [maxTime]);
   const [text, setText] = useState(isoToVn(value));
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const selected = value ? parseVn(isoToVn(value)) : null;
-  const [view, setView] = useState(() => {
-    const base = selected ?? new Date(maxDate.getFullYear() - 70, 0, 1);
-    return { year: base.getFullYear(), month: base.getMonth() };
-  });
+  // Tháng hiện ra khi mở lịch lần đầu: gần mốc tối đa, không vượt khỏi [minYear, max]
+  const defaultView = () => {
+    const y = Math.max(minYear, maxDate.getFullYear() - 10);
+    return { year: y, month: y === maxDate.getFullYear() ? maxDate.getMonth() : 0 };
+  };
+  const [view, setView] = useState(() =>
+    selected ? { year: selected.getFullYear(), month: selected.getMonth() } : defaultView(),
+  );
 
   // Đồng bộ khi form nạp / reset giá trị từ bên ngoài (bỏ qua giá trị do chính ô này vừa phát ra,
   // để không xoá chữ người dùng đang gõ dở)
@@ -64,6 +73,10 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
     setText(isoToVn(value));
     setError("");
   }, [value]);
+
+  useEffect(() => {
+    onErrorChange?.(error);
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emit = (iso: string) => {
     lastEmitted.current = iso;
@@ -81,8 +94,13 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
       emit("");
       return;
     }
-    if (d.getFullYear() < minYear || d > maxDate) {
-      setError(`Chỉ chọn ngày từ năm ${minYear} đến ${isoToVn(toIso(maxDate))}.`);
+    if (d.getFullYear() < minYear) {
+      setError(`Chỉ chọn ngày từ năm ${minYear} trở về sau.`);
+      emit("");
+      return;
+    }
+    if (d > maxDate) {
+      setError(maxMessage ?? `Chỉ chọn ngày từ năm ${minYear} đến ${isoToVn(toIso(maxDate))}.`);
       emit("");
       return;
     }
@@ -96,19 +114,26 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
     setOpen(false);
   };
 
+  // Giữ tháng đang xem trong khoảng [01/minYear, tháng của max]
+  const clampView = (year: number, month: number) => {
+    const idx = Math.min(
+      Math.max(year * 12 + month, minYear * 12),
+      maxDate.getFullYear() * 12 + maxDate.getMonth(),
+    );
+    return { year: Math.floor(idx / 12), month: idx % 12 };
+  };
+  const atStart = view.year * 12 + view.month <= minYear * 12;
+  const atEnd = view.year * 12 + view.month >= maxDate.getFullYear() * 12 + maxDate.getMonth();
+
   const openCalendar = (next: boolean) => {
     if (next) {
-      const base = selected ?? parseVn(text) ?? new Date(maxDate.getFullYear() - 70, 0, 1);
-      setView({ year: base.getFullYear(), month: base.getMonth() });
+      const base = selected ?? parseVn(text);
+      setView(base ? clampView(base.getFullYear(), base.getMonth()) : defaultView());
     }
     setOpen(next);
   };
 
-  const shiftMonth = (delta: number) =>
-    setView((v) => {
-      const d = new Date(v.year, v.month + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
-    });
+  const shiftMonth = (delta: number) => setView((v) => clampView(v.year, v.month + delta));
 
   // Lưới ngày: tuần bắt đầu từ Thứ 2
   const first = new Date(view.year, view.month, 1);
@@ -154,24 +179,26 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 bg-white p-3 text-slate-800">
             <div className="flex items-center justify-between gap-1">
-              <button type="button" aria-label="Tháng trước" onClick={() => shiftMonth(-1)} className="rounded-md p-1 hover:bg-slate-100">
+              <button type="button" aria-label="Tháng trước" disabled={atStart} onClick={() => shiftMonth(-1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <div className="flex gap-1">
                 <select
                   aria-label="Tháng"
                   value={view.month}
-                  onChange={(e) => setView((v) => ({ ...v, month: Number(e.target.value) }))}
+                  onChange={(e) => setView((v) => clampView(v.year, Number(e.target.value)))}
                   className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs"
                 >
                   {Array.from({ length: 12 }, (_, i) => (
-                    <option key={i} value={i}>Tháng {i + 1}</option>
+                    <option key={i} value={i} disabled={view.year === maxDate.getFullYear() && i > maxDate.getMonth()}>
+                      Tháng {i + 1}
+                    </option>
                   ))}
                 </select>
                 <select
                   aria-label="Năm"
                   value={view.year}
-                  onChange={(e) => setView((v) => ({ ...v, year: Number(e.target.value) }))}
+                  onChange={(e) => setView((v) => clampView(Number(e.target.value), v.month))}
                   className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs"
                 >
                   {years.map((y) => (
@@ -179,7 +206,7 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
                   ))}
                 </select>
               </div>
-              <button type="button" aria-label="Tháng sau" onClick={() => shiftMonth(1)} className="rounded-md p-1 hover:bg-slate-100">
+              <button type="button" aria-label="Tháng sau" disabled={atEnd} onClick={() => shiftMonth(1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
