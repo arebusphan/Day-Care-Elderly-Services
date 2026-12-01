@@ -48,7 +48,9 @@
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: light dark;
+  /* App chỉ có giao diện sáng: ép ô nhập gốc của trình duyệt (select, lịch chọn ngày) cũng vẽ màu sáng,
+     tránh chữ tối trên nền tối / biểu tượng lịch trắng trên nền trắng khi Windows bật chế độ tối */
+  color-scheme: light;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
