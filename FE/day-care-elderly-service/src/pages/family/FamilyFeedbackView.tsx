@@ -222,17 +222,17 @@ const FamilyFeedbackView: React.FC = () => {
                 {s.questions.map((q, i) => {
                   const v = form.answers[q.key];
                   return (
-                    <li key={q.key} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                      <p className="text-sm text-slate-700">
+                    <li key={q.key} className="flex flex-col gap-2 py-3 xl:flex-row xl:items-center xl:justify-between">
+                      <p className="min-w-0 flex-1 text-sm text-slate-700">
                         <span className="mr-1 text-slate-400">{s.key}{i + 1}.</span>{q.text} <span className="text-rose-500">*</span>
                       </p>
-                      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3">
                         <StarRating value={v && v > 0 ? v : 0} onChange={editable ? (n) => setAnswer(q.key, n) : undefined} readOnly={!editable} label={q.text} />
                         <button type="button" disabled={!editable} onClick={() => setAnswer(q.key, 0)} aria-pressed={v === 0}
                           className={`rounded-full border px-2.5 py-0.5 text-xs ${v === 0 ? "border-slate-600 bg-slate-600 text-white" : "border-slate-300 text-slate-500 hover:border-slate-500"}`}>
                           Không áp dụng
                         </button>
-                        <span className={`w-28 text-xs ${v === undefined ? "text-slate-300" : v <= 2 && v > 0 ? "font-medium text-rose-600" : "text-slate-500"}`}>
+                        <span className={`min-w-24 text-xs ${v === undefined ? "text-slate-300" : v <= 2 && v > 0 ? "font-medium text-rose-600" : "text-slate-500"}`}>
                           {v === undefined ? "Chưa chọn" : SATISFACTION_LABELS[v]}
                         </span>
                       </div>
