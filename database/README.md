@@ -1,6 +1,6 @@
 # Database
 
-- `schema-full.sql` — script tạo **toàn bộ** schema (34 bảng) sinh từ EF model hiện tại:
+- `schema-full.sql` — script tạo **toàn bộ** schema (37 bảng) sinh từ EF model hiện tại:
   `dotnet ef dbcontext script -p BE/DayCareElderlyService.Models -s BE/DayCareElderlyService.API -o database/schema-full.sql`.
   Dùng cho DB mới (chạy trên database rỗng). Đã kiểm tra chạy sạch trên SQL Server Express và Azure SQL.
 - `seed-reference-data.sql` — dữ liệu gốc **sạch** cho DB mới, chạy sau `schema-full.sql`:
