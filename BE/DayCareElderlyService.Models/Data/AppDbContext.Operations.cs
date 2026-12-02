@@ -17,6 +17,7 @@ public partial class AppDbContext
     public virtual DbSet<ServiceFeedback> ServiceFeedbacks { get; set; }
     public virtual DbSet<ServiceFeedbackStaffRating> ServiceFeedbackStaffRatings { get; set; }
     public virtual DbSet<ShuttleRegistration> ShuttleRegistrations { get; set; }
+    public virtual DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -219,6 +220,21 @@ public partial class AppDbContext
                 .HasForeignKey(d => d.ReviewedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ShuttleRegistrations_ReviewedBy");
+        });
+
+        modelBuilder.Entity<PasswordResetCode>(entity =>
+        {
+            entity.HasKey(e => e.ResetId);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "IX_PasswordResetCodes_User_Created");
+            entity.Property(e => e.CodeHash).HasMaxLength(64);
+            entity.Property(e => e.ExpiresAt).HasPrecision(0);
+            entity.Property(e => e.UsedAt).HasPrecision(0);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_PasswordResetCodes_User");
         });
     }
 }

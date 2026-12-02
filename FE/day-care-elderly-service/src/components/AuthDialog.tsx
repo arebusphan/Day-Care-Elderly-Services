@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/apiError";
 import { PASSWORD_RULE_TEXT, validateLogin, validateRegister } from "../lib/authValidation";
+import ForgotPasswordForm from "./ForgotPasswordForm";
 import {
   Lock,
   Mail,
@@ -43,6 +44,7 @@ export const AuthDialog: React.FC = () => {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   // Register form state
   const [regFullName, setRegFullName] = useState("");
@@ -206,8 +208,23 @@ export const AuthDialog: React.FC = () => {
           </div>
         )}
 
+        {/* QUÊN MẬT KHẨU: nhận mã qua email rồi đặt mật khẩu mới */}
+        {authModalMode === "login" && forgot && (
+          <ForgotPasswordForm
+            initialEmail={loginEmail}
+            onCancel={() => setForgot(false)}
+            onDone={(email) => {
+              setForgot(false);
+              setLoginEmail(email);
+              setLoginPassword("");
+              setErrorMsg(null);
+              setSuccessMsg("Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.");
+            }}
+          />
+        )}
+
         {/* LOGIN FORM */}
-        {authModalMode === "login" && (
+        {authModalMode === "login" && !forgot && (
           <form onSubmit={handleLoginSubmit} className="space-y-4 pt-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
@@ -233,7 +250,7 @@ export const AuthDialog: React.FC = () => {
                 </Label>
                 <button
                   type="button"
-                  onClick={() => alert("Vui lòng liên hệ Admin để đặt lại mật khẩu.")}
+                  onClick={() => { setErrorMsg(null); setSuccessMsg(null); setForgot(true); }}
                   className="text-xs text-blue-600 hover:underline"
                 >
                   Quên mật khẩu?

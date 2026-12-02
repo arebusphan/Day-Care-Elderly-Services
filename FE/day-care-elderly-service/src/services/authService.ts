@@ -17,6 +17,18 @@ export const authService = {
     return response.data;
   },
 
+  /** Quên mật khẩu bước 1: gửi mã 6 số tới email (luôn trả cùng một câu) */
+  async forgotPassword(email: string): Promise<ApiResponse<null>> {
+    const response = await api.post<ApiResponse<null>>("/api/auth/forgot-password", { email });
+    return response.data;
+  },
+
+  /** Quên mật khẩu bước 2: mã + mật khẩu mới */
+  async resetPassword(payload: { email: string; code: string; newPassword: string; confirmNewPassword: string }): Promise<ApiResponse<null>> {
+    const response = await api.post<ApiResponse<null>>("/api/auth/reset-password", payload);
+    return response.data;
+  },
+
   async changePassword(payload: {
     currentPassword: string;
     newPassword: string;

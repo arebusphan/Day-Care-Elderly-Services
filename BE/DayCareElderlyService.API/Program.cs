@@ -97,6 +97,14 @@ builder.Services.AddScoped<IMedicalSupplyService, MedicalSupplyService>();
 builder.Services.AddScoped<IMedicalSupplyAnalyticsService, MedicalSupplyAnalyticsService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IHomeHandoverService, HomeHandoverService>();
+
+// Quên mật khẩu: gửi mã qua Brevo nếu có Email:BrevoApiKey; chưa có thì chỉ ghi log (Development in cả mã để test)
+builder.Services.AddScoped<PasswordResetService>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:BrevoApiKey"]))
+    builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
+else
+    builder.Services.AddSingleton<IEmailSender>(sp => new LoggingEmailSender(
+        sp.GetRequiredService<ILogger<LoggingEmailSender>>(), builder.Environment.IsDevelopment()));
 builder.Services.AddHostedService<HomeHandoverAutoConfirmHostedService>();
 
 // 4. CORS
