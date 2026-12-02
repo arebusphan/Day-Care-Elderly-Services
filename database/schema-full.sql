@@ -299,6 +299,20 @@ CREATE TABLE [Notifications] (
 GO
 
 
+CREATE TABLE [PasswordResetCodes] (
+    [ResetId] int NOT NULL IDENTITY,
+    [UserId] int NOT NULL,
+    [CodeHash] nvarchar(64) NOT NULL,
+    [ExpiresAt] datetime2(0) NOT NULL,
+    [Attempts] int NOT NULL,
+    [UsedAt] datetime2(0) NULL,
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    CONSTRAINT [PK_PasswordResetCodes] PRIMARY KEY ([ResetId]),
+    CONSTRAINT [FK_PasswordResetCodes_User] FOREIGN KEY ([UserId]) REFERENCES [Users] ([UserId]) ON DELETE CASCADE
+);
+GO
+
+
 CREATE TABLE [ServiceFeedbacks] (
     [FeedbackId] int NOT NULL IDENTITY,
     [ElderlyId] int NOT NULL,
@@ -817,6 +831,10 @@ GO
 
 
 CREATE INDEX [IX_PackageActivities_PackageId] ON [PackageActivities] ([PackageId]);
+GO
+
+
+CREATE INDEX [IX_PasswordResetCodes_User_Created] ON [PasswordResetCodes] ([UserId], [CreatedAt]);
 GO
 
 
