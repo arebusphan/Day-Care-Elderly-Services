@@ -14,6 +14,8 @@ public partial class AppDbContext
     public virtual DbSet<AbsenceReport> AbsenceReports { get; set; }
     public virtual DbSet<StaffRequest> StaffRequests { get; set; }
     public virtual DbSet<HomeHandover> HomeHandovers { get; set; }
+    public virtual DbSet<ServiceFeedback> ServiceFeedbacks { get; set; }
+    public virtual DbSet<ServiceFeedbackStaffRating> ServiceFeedbackStaffRatings { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -154,6 +156,42 @@ public partial class AppDbContext
                 .HasForeignKey(d => d.ConfirmedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_HomeHandovers_ConfirmedBy");
+        });
+
+        modelBuilder.Entity<ServiceFeedback>(entity =>
+        {
+            entity.HasKey(e => e.FeedbackId);
+            entity.HasIndex(e => new { e.ElderlyId, e.FamilyUserId, e.Month }, "UQ_ServiceFeedbacks_Elderly_Family_Month").IsUnique();
+            entity.HasIndex(e => e.Month, "IX_ServiceFeedbacks_Month");
+            entity.Property(e => e.Comment).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.UpdatedAt).HasPrecision(0);
+
+            entity.HasOne(d => d.Elderly).WithMany()
+                .HasForeignKey(d => d.ElderlyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ServiceFeedbacks_Elderly");
+            entity.HasOne(d => d.FamilyUser).WithMany()
+                .HasForeignKey(d => d.FamilyUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ServiceFeedbacks_FamilyUser");
+        });
+
+        modelBuilder.Entity<ServiceFeedbackStaffRating>(entity =>
+        {
+            entity.HasKey(e => e.RatingId);
+            entity.HasIndex(e => new { e.FeedbackId, e.StaffId }, "UQ_ServiceFeedbackStaffRatings_Feedback_Staff").IsUnique();
+            entity.HasIndex(e => e.StaffId, "IX_ServiceFeedbackStaffRatings_StaffId");
+            entity.Property(e => e.Comment).HasMaxLength(500);
+
+            entity.HasOne(d => d.Feedback).WithMany(p => p.StaffRatings)
+                .HasForeignKey(d => d.FeedbackId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ServiceFeedbackStaffRatings_Feedback");
+            entity.HasOne(d => d.Staff).WithMany()
+                .HasForeignKey(d => d.StaffId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ServiceFeedbackStaffRatings_Staff");
         });
     }
 }

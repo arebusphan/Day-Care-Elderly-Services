@@ -10,6 +10,7 @@ import FamilyAttendanceView from "./FamilyAttendanceView";
 import FamilyHealthTrackingView from "./FamilyHealthTrackingView";
 import FamilyOverviewView from "./FamilyOverviewView";
 import FamilyMessagesView from "./FamilyMessagesView";
+import FamilyFeedbackView from "./FamilyFeedbackView";
 
 export const FamilyDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -21,6 +22,7 @@ export const FamilyDashboard: React.FC = () => {
     { id: "attendence", label: "Điểm danh" },
     { id: "health_tracking", label: "Theo Dõi Sức Khỏe" },
     { id: "messages", label: "Tin Nhắn" },
+    { id: "feedback", label: "Đánh Giá Dịch Vụ" },
 
     { id: "services", label: "Gói Dịch Vụ Đã Đăng Ký" },
     { id: "billing", label: "Hóa Đơn & Chi Phí" },
@@ -119,6 +121,8 @@ export const FamilyDashboard: React.FC = () => {
             <FamilyHealthTrackingView />
           ) : activeTab === "messages" ? (
             <FamilyMessagesView />
+          ) : activeTab === "feedback" ? (
+            <FamilyFeedbackView />
           ) : activeTab === "overview" ? (
             <FamilyOverviewView onNavigate={setActiveTab} />
           ) : (
