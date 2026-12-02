@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, MessageSquare, Plus, Send } from "lucide-react";
+import { Loader2, MessageSquare, Plus, Send, Video } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import messageService from "../services/messageService";
-import type { ChatMessage, Conversation } from "../services/messageService";
+import type { CallInfo, ChatMessage, Conversation } from "../services/messageService";
+import { isChatConnected, onChatMessage } from "../services/chatHub";
+import { useAuth } from "../context/AuthContext";
 import { formatDateTimeVN } from "../lib/date";
 
 interface Props {
@@ -17,7 +19,8 @@ interface Props {
   elderlyOptions?: { elderlyId: number; fullName: string }[];
 }
 
-const POLL_MS = 15_000;
+/** Tin mới đến ngay qua SignalR; hỏi lại định kỳ chỉ để dự phòng khi mất kết nối */
+const POLL_MS = 60_000;
 const errMsg = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
 
@@ -29,7 +32,12 @@ export function MessagesView({ mode, elderlyOptions = [] }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [startFor, setStartFor] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const [callInfo, setCallInfo] = useState<CallInfo | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<number | null>(null);
+  activeRef.current = active;
+  const { user } = useAuth();
 
   const loadConvs = useCallback(async () => {
     try {
@@ -62,6 +70,44 @@ export function MessagesView({ mode, elderlyOptions = [] }: Props) {
     const t = window.setInterval(() => loadMessages(active), POLL_MS);
     return () => window.clearInterval(t);
   }, [active, loadMessages]);
+
+  // Chat thời gian thực: tin mới của cuộc đang mở → tải lại (đồng thời đánh dấu đã xem); cuộc khác → cập nhật danh sách
+  useEffect(() => {
+    const off = onChatMessage((e) => {
+      if (e.conversationId === activeRef.current) {
+        if (e.message.senderUserId !== user?.userId) {
+          setMessages((m) => (m.some((x) => x.messageId === e.message.messageId) ? m : [...m, e.message]));
+          void loadMessages(e.conversationId);
+        }
+      }
+      void loadConvs();
+    });
+    const t = window.setInterval(() => setLive(isChatConnected()), 2000);
+    return () => {
+      off();
+      window.clearInterval(t);
+    };
+  }, [loadConvs, loadMessages, user?.userId]);
+
+  // Lấy sẵn số Zalo của bên kia khi đổi cuộc trò chuyện (để bấm là mở ngay, không bị chặn popup)
+  useEffect(() => {
+    setCallInfo(null);
+    if (active === null) return;
+    messageService.callInfo(active).then((res) => setCallInfo(res.data ?? null)).catch(() => setCallInfo(null));
+  }, [active]);
+
+  const callZalo = () => {
+    if (!callInfo?.zaloUrl || active === null) {
+      toast.error(callInfo ? `${callInfo.name} chưa có số điện thoại để gọi Zalo.` : "Chưa lấy được số để gọi.");
+      return;
+    }
+    window.open(callInfo.zaloUrl, "_blank", "noopener");
+    // Báo trong khung chat để bên kia biết mở Zalo nghe máy
+    messageService
+      .send(active, `📹 Đang gọi video qua Zalo cho ${callInfo.name} — vui lòng mở Zalo để nhận cuộc gọi.`)
+      .then((res) => { if (res.data) setMessages((m) => [...m, res.data!]); })
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -152,10 +198,30 @@ export function MessagesView({ mode, elderlyOptions = [] }: Props) {
         {current ? (
           <>
             <CardHeader>
-              <CardTitle className="text-sm">{current.elderlyName}</CardTitle>
-              <CardDescription>
-                {mode === "family" ? `Nhân viên phụ trách: ${current.staffName}` : `Gia đình: ${current.familyName} · đang giao cho ${current.staffName}`}
-              </CardDescription>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    {current.elderlyName}
+                    <span
+                      className={`inline-block size-2 rounded-full ${live ? "bg-emerald-500" : "bg-slate-300"}`}
+                      title={live ? "Tin nhắn đến ngay (trực tiếp)" : "Đang cập nhật định kỳ"}
+                    />
+                  </CardTitle>
+                  <CardDescription>
+                    {mode === "family" ? `Nhân viên phụ trách: ${current.staffName}` : `Gia đình: ${current.familyName} · đang giao cho ${current.staffName}`}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={callZalo}
+                  disabled={!callInfo?.zaloUrl}
+                  title={callInfo?.zaloUrl ? `Gọi video Zalo: ${callInfo.name} (${callInfo.role}) · ${callInfo.phone}` : callInfo ? `${callInfo.name} chưa có số điện thoại` : "Đang lấy số..."}
+                >
+                  <Video /> Gọi video Zalo
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-3">
               <div className="max-h-[380px] min-h-[240px] flex-1 space-y-2 overflow-y-auto rounded-lg border bg-muted/30 p-3">

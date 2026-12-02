@@ -24,6 +24,14 @@ export interface ChatMessage {
   readAt: string | null;
 }
 
+/** Người bên kia để gọi video qua Zalo */
+export interface CallInfo {
+  name: string;
+  role: string;
+  phone: string | null;
+  zaloUrl: string | null;
+}
+
 /** SR-38: nhắn tin gia đình ↔ nhân viên phụ trách */
 export const messageService = {
   async conversations(): Promise<ApiResponse<Conversation[]>> {
@@ -37,6 +45,9 @@ export const messageService = {
   },
   async send(conversationId: number, content: string): Promise<ApiResponse<ChatMessage>> {
     return (await api.post(`/api/messages/conversations/${conversationId}/messages`, { content })).data;
+  },
+  async callInfo(conversationId: number): Promise<ApiResponse<CallInfo>> {
+    return (await api.get(`/api/messages/conversations/${conversationId}/call-info`)).data;
   },
 };
 

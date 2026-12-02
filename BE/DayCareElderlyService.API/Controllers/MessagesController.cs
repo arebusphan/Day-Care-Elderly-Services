@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using DayCareElderlyService.API.Hubs;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.Services;
 using DayCareElderlyService.Models.Data;
 using DayCareElderlyService.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace DayCareElderlyService.API.Controllers;
@@ -21,10 +23,33 @@ namespace DayCareElderlyService.API.Controllers;
 public class MessagesController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly IHubContext<ChatHub> _hub;
+    private readonly ILogger<MessagesController> _logger;
 
-    public MessagesController(AppDbContext context)
+    public MessagesController(AppDbContext context, IHubContext<ChatHub> hub, ILogger<MessagesController> logger)
     {
         _context = context;
+        _hub = hub;
+        _logger = logger;
+    }
+
+    /// <summary>Người bên kia để gọi video qua Zalo</summary>
+    public class CallInfoDto
+    {
+        public string Name { get; set; } = string.Empty;
+        /// <summary>"Nhân viên phụ trách" | "Quản lý trung tâm" | "Người nhà"</summary>
+        public string Role { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        /// <summary>https://zalo.me/{số}; null khi chưa có số</summary>
+        public string? ZaloUrl { get; set; }
+    }
+
+    /// <summary>Sự kiện SignalR "messageReceived"</summary>
+    public class MessageEventDto
+    {
+        public int ConversationId { get; set; }
+        public int ElderlyId { get; set; }
+        public MessageDto Message { get; set; } = new();
     }
 
     public class ConversationDto
@@ -200,13 +225,101 @@ public class MessagesController : ControllerBase
             $"{me.FullName}: {preview}", "Message", nameof(Conversation), conv.ConversationId);
         await _context.SaveChangesAsync();
 
-        return Ok(ApiResponse<MessageDto>.Ok(new MessageDto
+        var sent = new MessageDto
         {
             MessageId = msg.MessageId, SenderUserId = me.UserId, SenderName = me.FullName, IsMine = true, Content = msg.Content, SentAt = msg.SentAt
-        }, "Đã gửi."));
+        };
+        await PushRealtimeAsync(conv, sent);
+        return Ok(ApiResponse<MessageDto>.Ok(sent, "Đã gửi."));
+    }
+
+    /// <summary>
+    /// Gọi video qua Zalo: trả về tên + số điện thoại của bên kia.
+    /// Gia đình → nhân viên phụ trách cụ hôm nay (không có số thì quản lý có số); trung tâm → người nhà.
+    /// </summary>
+    [HttpGet("conversations/{id:int}/call-info")]
+    public async Task<IActionResult> CallInfo(int id)
+    {
+        var me = await CurrentUserAsync();
+        if (me == null) return Unauthorized(ApiResponse<object>.Fail("Không xác thực được người dùng."));
+        var conv = await _context.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.ConversationId == id);
+        if (conv == null) return NotFound(ApiResponse<CallInfoDto>.Fail("Không tìm thấy cuộc trò chuyện."));
+        if (!await CanAccessAsync(me, conv)) return StatusCode(403, ApiResponse<CallInfoDto>.Fail("Bạn không có quyền với cuộc trò chuyện này."));
+
+        CallInfoDto info;
+        if (me.IsFamily)
+        {
+            var staffId = await ResponsibleStaffAsync(conv.ElderlyId) ?? conv.StaffUserId;
+            var staff = await _context.Users.AsNoTracking().Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == staffId);
+            if (staff != null && !string.IsNullOrWhiteSpace(staff.PhoneNumber))
+            {
+                var isManager = staff.Roles.Any(r => r.RoleName is "Center" or "CenterManager" or "Admin");
+                info = new CallInfoDto { Name = staff.FullName, Role = isManager ? "Quản lý trung tâm" : "Nhân viên phụ trách", Phone = staff.PhoneNumber };
+            }
+            else
+            {
+                var manager = await _context.Users.AsNoTracking()
+                    .Where(u => u.IsActive && u.PhoneNumber != null && u.PhoneNumber != ""
+                                && u.Roles.Any(r => r.RoleName == "Center" || r.RoleName == "CenterManager"))
+                    .Select(u => new { u.FullName, u.PhoneNumber })
+                    .FirstOrDefaultAsync();
+                info = manager == null
+                    ? new CallInfoDto { Name = staff?.FullName ?? "Trung tâm", Role = "Nhân viên phụ trách" }
+                    : new CallInfoDto { Name = manager.FullName, Role = "Quản lý trung tâm", Phone = manager.PhoneNumber };
+            }
+        }
+        else
+        {
+            var family = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == conv.FamilyUserId);
+            info = new CallInfoDto { Name = family?.FullName ?? "Người nhà", Role = "Người nhà", Phone = family?.PhoneNumber };
+        }
+
+        info.Phone = string.IsNullOrWhiteSpace(info.Phone) ? null : info.Phone.Trim();
+        info.ZaloUrl = info.Phone == null ? null : $"https://zalo.me/{new string(info.Phone.Where(char.IsDigit).ToArray())}";
+        return Ok(ApiResponse<CallInfoDto>.Ok(info, info.Phone == null
+            ? $"{info.Name} chưa có số điện thoại để gọi Zalo."
+            : "Lấy thông tin gọi video thành công."));
     }
 
     // ───────── helpers ─────────
+
+    /// <summary>
+    /// Đẩy tin mới qua SignalR tới: người nhà, nhân viên đang nhận tin, các nhân viên phụ trách cụ hôm nay,
+    /// và nhóm quản lý. Lỗi đẩy không làm hỏng việc gửi tin (client vẫn tự hỏi lại định kỳ).
+    /// </summary>
+    private async Task PushRealtimeAsync(Conversation conv, MessageDto message)
+    {
+        try
+        {
+            var today = VietnamTime.Today;
+            var assigned = await _context.StaffCareAssignments
+                .Where(a => a.ElderlyId == conv.ElderlyId && a.Plan.PlanDate == today).Select(a => a.StaffId).ToListAsync();
+            var viaGroups = await _context.CareGroupMembers
+                .Where(m => m.ElderlyId == conv.ElderlyId && m.Group.Plan.PlanDate == today && m.Group.StaffId != null)
+                .Select(m => m.Group.StaffId!.Value).ToListAsync();
+            var groups = new[] { conv.FamilyUserId, conv.StaffUserId }
+                .Concat(assigned).Concat(viaGroups).Distinct()
+                .Select(ChatHub.UserGroup)
+                .Append(ChatHub.ManagersGroup)
+                .ToList();
+
+            var payload = new MessageEventDto
+            {
+                ConversationId = conv.ConversationId,
+                ElderlyId = conv.ElderlyId,
+                Message = new MessageDto
+                {
+                    MessageId = message.MessageId, SenderUserId = message.SenderUserId, SenderName = message.SenderName,
+                    IsMine = false, Content = message.Content, SentAt = message.SentAt
+                }
+            };
+            await _hub.Clients.Groups(groups).SendAsync(ChatHub.MessageReceived, payload);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không đẩy được tin nhắn thời gian thực cho cuộc trò chuyện {ConversationId}", conv.ConversationId);
+        }
+    }
 
     private async Task<IActionResult> StartAsStaffAsync(CurrentUser me, int elderlyId)
     {

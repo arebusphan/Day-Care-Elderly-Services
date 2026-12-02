@@ -49,7 +49,21 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+    // SignalR (WebSocket) không gửi được header Authorization → trình duyệt gửi token qua query "access_token"
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var token = context.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                context.Token = token;
+            return Task.CompletedTask;
+        }
+    };
 });
+
+// Chat thời gian thực (SignalR)
+builder.Services.AddSignalR();
 
 builder.Services.AddAuthorization();
 
@@ -179,5 +193,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<DayCareElderlyService.API.Hubs.ChatHub>(DayCareElderlyService.API.Hubs.ChatHub.Path);
 
 app.Run();
