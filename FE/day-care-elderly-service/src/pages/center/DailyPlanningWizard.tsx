@@ -1124,7 +1124,7 @@ const Step4GenerateAssignment: React.FC<{
         {loading ? "Đang phân công tự động..." : "Nhấn để Generate Assignment"}
       </button>
 
-      {/* F-06: AI gợi ý phân nhân viên cho các nhóm (bản nháp, Manager duyệt) */}
+      {/* F-06: gợi ý phân nhân viên cho các nhóm theo quy tắc (bản nháp, Manager duyệt) */}
       <AiShiftSuggestPanel planId={planId} onApplied={onAssigned} />
 
       {/* Assignment Output */}

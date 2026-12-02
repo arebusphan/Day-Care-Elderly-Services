@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,7 +28,7 @@ interface SuggestionResult {
 }
 
 /**
- * F-06: gợi ý phân ca bằng AI (Claude, dữ liệu ẩn danh — BR-51) hoặc theo luật khi chưa có key.
+ * F-06: gợi ý phân ca tự động theo quy tắc (không dùng AI — góp ý GVHD).
  * Gợi ý chỉ là bản nháp (BR-50): Manager xem và bấm áp dụng từng nhóm hoặc tất cả.
  */
 export function AiShiftSuggestPanel({ planId, onApplied }: { planId: number; onApplied: () => void }) {
@@ -75,14 +75,15 @@ export function AiShiftSuggestPanel({ planId, onApplied }: { planId: number; onA
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 text-sm font-bold text-violet-900">
-            <Sparkles className="size-4" /> Gợi ý phân ca bằng AI
+            <Wand2 className="size-4" /> Gợi ý phân ca tự động (theo quy tắc)
           </p>
           <p className="text-xs text-violet-800/80">
-            Cân bằng khối lượng 14 ngày gần nhất, rải đều nhóm cần hỗ trợ. Dữ liệu gửi AI đã ẩn danh; bạn duyệt trước khi áp dụng.
+            Nhóm cần hỗ trợ và nhóm đông được xếp trước; giao cho nhân viên ít ngày làm nhất trong 14 ngày gần nhất,
+            rải đều ca nhóm cần hỗ trợ. Bạn duyệt trước khi áp dụng.
           </p>
         </div>
         <Button variant="outline" onClick={suggest} disabled={loading}>
-          {loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {loading ? <Loader2 className="animate-spin" /> : <Wand2 />}
           {result ? "Gợi ý lại" : "Lấy gợi ý"}
         </Button>
       </div>
@@ -90,9 +91,7 @@ export function AiShiftSuggestPanel({ planId, onApplied }: { planId: number; onA
       {result && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant={result.source === "claude" ? "secondary" : "outline"}>
-              {result.source === "claude" ? `AI · ${result.model}` : "Thuật toán theo luật"}
-            </Badge>
+            <Badge variant="outline">Thuật toán theo quy tắc</Badge>
             {result.notes.map((n) => <span key={n} className="text-amber-700">{n}</span>)}
           </div>
           <Table>

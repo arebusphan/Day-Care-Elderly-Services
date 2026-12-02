@@ -18,7 +18,7 @@
 | `Cors__AllowedOrigins__0` | `https://<tên-app>.vercel.app` (không có `/` ở cuối) |
 | `Cloudinary__CloudName` / `Cloudinary__ApiKey` / `Cloudinary__ApiSecret` | lấy ở Cloudinary dashboard (đang lưu trong user-secrets máy dev) |
 | `PayOS__ClientId` / `PayOS__ApiKey` / `PayOS__ChecksumKey` | lấy ở PayOS dashboard (nên tạo key mới vì key cũ đã nằm trong git) |
-| `Anthropic__ApiKey` | (tuỳ chọn) nếu dùng gợi ý AI |
+| `Anthropic__ApiKey` | chưa dùng (phân ca đã bỏ AI); để dành cho chatbox AI sau này |
 | `Logging__LogLevel__Default` | `Warning` — mặc định API in mọi câu SQL ra log, rất nhiều và chậm |
 
 - Kiểm tra sau deploy: mở `https://<tên>.onrender.com/api/family/packages` → trả JSON (401 khi chưa đăng nhập
