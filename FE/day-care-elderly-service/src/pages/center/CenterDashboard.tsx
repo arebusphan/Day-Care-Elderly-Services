@@ -3,8 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
-import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star } from "lucide-react";
+import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus } from "lucide-react";
 import CenterFeedbackView from "./CenterFeedbackView";
+import CenterShuttleView from "./CenterShuttleView";
 import PackageScheduleView from "./PackageScheduleView";
 import ShiftCalendarView from "./ShiftCalendarView";
 import CenterStaffView from "./CenterStaffView";
@@ -95,6 +96,12 @@ export const CenterDashboard: React.FC = () => {
       label: "Tin Nhắn",
       subLabel: "Trao đổi với gia đình",
       icon: MessageSquare,
+    },
+    {
+      id: "shuttle",
+      label: "Đưa Đón",
+      subLabel: "Duyệt đăng ký & danh sách hôm nay",
+      icon: Bus,
     },
     {
       id: "feedback",
@@ -240,6 +247,8 @@ export const CenterDashboard: React.FC = () => {
             <PackageScheduleView />
           ) : activeTab === "feedback" ? (
             <CenterFeedbackView />
+          ) : activeTab === "shuttle" ? (
+            <CenterShuttleView />
           ) : null}
         </div>
       </main>

@@ -12,6 +12,8 @@ import type { PickupPerson } from "../../services/attendanceService";
 
 interface Props {
   person: { elderlyId: number; fullName: string } | null;
+  /** Cụ có đăng ký đưa đón chiều về đã duyệt → mặc định "giao cho xe đưa đón" */
+  defaultToShuttle?: boolean;
   onClose: () => void;
   onDone: () => void;
 }
@@ -20,7 +22,7 @@ const errMsg = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
 
 /** BR-30: check-out phải đối chiếu người đón trong danh sách + 4 số cuối CCCD */
-export function CheckoutDialog({ person, onClose, onDone }: Props) {
+export function CheckoutDialog({ person, defaultToShuttle = false, onClose, onDone }: Props) {
   const [list, setList] = useState<PickupPerson[]>([]);
   const [loading, setLoading] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -33,7 +35,7 @@ export function CheckoutDialog({ person, onClose, onDone }: Props) {
 
   useEffect(() => {
     if (!person) return;
-    setToShuttle(false);
+    setToShuttle(defaultToShuttle);
     setChosen(null);
     setLast4("");
     setOverride(false);

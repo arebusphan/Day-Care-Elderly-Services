@@ -53,6 +53,17 @@ public class HomeHandoverService : IHomeHandoverService
         var now = VietnamTime.Now;
         var isPickup = request.Direction == Pickup;
 
+        // Chỉ cụ có đăng ký đưa đón đã duyệt, đúng chiều (đón sáng / trả chiều / cả hai)
+        var shuttleDirection = await _context.ShuttleRegistrations
+            .Where(s => s.ElderlyId == elderly.ElderlyId && s.Status == "Approved")
+            .Select(s => s.Direction).FirstOrDefaultAsync();
+        if (shuttleDirection == null)
+            return Fail<HomeHandoverDto>(400, "Cụ chưa có đăng ký đưa đón được duyệt.");
+        if (shuttleDirection != "Both" && shuttleDirection != request.Direction)
+            return Fail<HomeHandoverDto>(400, isPickup
+                ? "Đăng ký đưa đón của cụ không gồm đón buổi sáng."
+                : "Đăng ký đưa đón của cụ không gồm trả buổi chiều.");
+
         if (await _context.AbsenceReports.AnyAsync(a => a.ElderlyId == elderly.ElderlyId && a.AbsenceDate == today))
             return Fail<HomeHandoverDto>(400, "Gia đình đã báo vắng hôm nay, không ghi nhận đón / trả được.");
 

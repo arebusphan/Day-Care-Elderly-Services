@@ -5,6 +5,7 @@ import attendanceService from "../../services/attendanceService";
 import { HANDOVER_DIRECTION_LABEL, HANDOVER_STATUS } from "../../services/attendanceService";
 import type { AttendanceItem, HomeHandover } from "../../services/attendanceService";
 import PickupAbsencePanel from "./PickupAbsencePanel";
+import FamilyShuttlePanel from "./FamilyShuttlePanel";
 
 /** BR-HO-02..05: gia đình xác nhận đã giao / đã nhận cụ; quá hạn hệ thống tự xác nhận, vẫn báo sai được trong ngày */
 const HandoverCard: React.FC<{ handover: HomeHandover; onChanged: (message: string) => void; onError: (message: string) => void }> = ({ handover, onChanged, onError }) => {
@@ -136,6 +137,8 @@ const FamilyAttendanceView: React.FC = () => {
       </section>
 
       {/* BR-30 người được đón + SR-32 báo vắng */}
+      {!loading && <FamilyShuttlePanel elderly={profiles.map((p) => ({ elderlyId: p.elderlyId, fullName: p.fullName, address: p.address }))} />}
+
       {!loading && <PickupAbsencePanel elderly={profiles.map((p) => ({ elderlyId: p.elderlyId, fullName: p.fullName }))} />}
     </div>
   );

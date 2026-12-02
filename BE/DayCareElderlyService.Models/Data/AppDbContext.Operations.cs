@@ -16,6 +16,7 @@ public partial class AppDbContext
     public virtual DbSet<HomeHandover> HomeHandovers { get; set; }
     public virtual DbSet<ServiceFeedback> ServiceFeedbacks { get; set; }
     public virtual DbSet<ServiceFeedbackStaffRating> ServiceFeedbackStaffRatings { get; set; }
+    public virtual DbSet<ShuttleRegistration> ShuttleRegistrations { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -192,6 +193,32 @@ public partial class AppDbContext
                 .HasForeignKey(d => d.StaffId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ServiceFeedbackStaffRatings_Staff");
+        });
+
+        modelBuilder.Entity<ShuttleRegistration>(entity =>
+        {
+            entity.HasKey(e => e.RegistrationId);
+            entity.HasIndex(e => new { e.ElderlyId, e.Status }, "IX_ShuttleRegistrations_Elderly_Status");
+            entity.Property(e => e.PickupAddress).HasMaxLength(300);
+            entity.Property(e => e.Direction).HasMaxLength(10).HasDefaultValue("Both");
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Pending");
+            entity.Property(e => e.ReviewedAt).HasPrecision(0);
+            entity.Property(e => e.ReviewNote).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+
+            entity.HasOne(d => d.Elderly).WithMany()
+                .HasForeignKey(d => d.ElderlyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ShuttleRegistrations_Elderly");
+            entity.HasOne(d => d.RequestedByNavigation).WithMany()
+                .HasForeignKey(d => d.RequestedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ShuttleRegistrations_RequestedBy");
+            entity.HasOne(d => d.ReviewedByNavigation).WithMany()
+                .HasForeignKey(d => d.ReviewedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ShuttleRegistrations_ReviewedBy");
         });
     }
 }
