@@ -299,6 +299,46 @@ CREATE TABLE [Notifications] (
 GO
 
 
+CREATE TABLE [ServiceFeedbacks] (
+    [FeedbackId] int NOT NULL IDENTITY,
+    [ElderlyId] int NOT NULL,
+    [FamilyUserId] int NOT NULL,
+    [Month] date NOT NULL,
+    [OverallRating] int NOT NULL,
+    [CareRating] int NOT NULL,
+    [MealRating] int NOT NULL,
+    [AttitudeRating] int NOT NULL,
+    [HygieneRating] int NOT NULL,
+    [Comment] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [UpdatedAt] datetime2(0) NULL,
+    CONSTRAINT [PK_ServiceFeedbacks] PRIMARY KEY ([FeedbackId]),
+    CONSTRAINT [FK_ServiceFeedbacks_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
+    CONSTRAINT [FK_ServiceFeedbacks_FamilyUser] FOREIGN KEY ([FamilyUserId]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
+CREATE TABLE [ShuttleRegistrations] (
+    [RegistrationId] int NOT NULL IDENTITY,
+    [ElderlyId] int NOT NULL,
+    [RequestedBy] int NOT NULL,
+    [PickupAddress] nvarchar(300) NOT NULL,
+    [Direction] nvarchar(10) NOT NULL DEFAULT N'Both',
+    [Notes] nvarchar(500) NULL,
+    [Status] nvarchar(20) NOT NULL DEFAULT N'Pending',
+    [ReviewedBy] int NULL,
+    [ReviewedAt] datetime2(0) NULL,
+    [ReviewNote] nvarchar(500) NULL,
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    CONSTRAINT [PK_ShuttleRegistrations] PRIMARY KEY ([RegistrationId]),
+    CONSTRAINT [FK_ShuttleRegistrations_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
+    CONSTRAINT [FK_ShuttleRegistrations_RequestedBy] FOREIGN KEY ([RequestedBy]) REFERENCES [Users] ([UserId]),
+    CONSTRAINT [FK_ShuttleRegistrations_ReviewedBy] FOREIGN KEY ([ReviewedBy]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
 CREATE TABLE [StaffProfiles] (
     [UserId] int NOT NULL,
     [Position] nvarchar(100) NULL,
@@ -525,6 +565,19 @@ CREATE TABLE [SupplyTransactions] (
     CONSTRAINT [FK_SupplyTransactions_IncidentReports] FOREIGN KEY ([IncidentId]) REFERENCES [IncidentReports] ([IncidentId]),
     CONSTRAINT [FK_SupplyTransactions_Supplies] FOREIGN KEY ([SupplyId]) REFERENCES [MedicalSupplies] ([SupplyId]),
     CONSTRAINT [FK_SupplyTransactions_Users] FOREIGN KEY ([RecordedBy]) REFERENCES [Users] ([UserId])
+);
+GO
+
+
+CREATE TABLE [ServiceFeedbackStaffRatings] (
+    [RatingId] int NOT NULL IDENTITY,
+    [FeedbackId] int NOT NULL,
+    [StaffId] int NOT NULL,
+    [Stars] int NOT NULL,
+    [Comment] nvarchar(500) NULL,
+    CONSTRAINT [PK_ServiceFeedbackStaffRatings] PRIMARY KEY ([RatingId]),
+    CONSTRAINT [FK_ServiceFeedbackStaffRatings_Feedback] FOREIGN KEY ([FeedbackId]) REFERENCES [ServiceFeedbacks] ([FeedbackId]) ON DELETE CASCADE,
+    CONSTRAINT [FK_ServiceFeedbackStaffRatings_Staff] FOREIGN KEY ([StaffId]) REFERENCES [Users] ([UserId])
 );
 GO
 
@@ -779,11 +832,43 @@ CREATE UNIQUE INDEX [UQ_Roles_RoleName] ON [Roles] ([RoleName]);
 GO
 
 
+CREATE INDEX [IX_ServiceFeedbacks_FamilyUserId] ON [ServiceFeedbacks] ([FamilyUserId]);
+GO
+
+
+CREATE INDEX [IX_ServiceFeedbacks_Month] ON [ServiceFeedbacks] ([Month]);
+GO
+
+
+CREATE UNIQUE INDEX [UQ_ServiceFeedbacks_Elderly_Family_Month] ON [ServiceFeedbacks] ([ElderlyId], [FamilyUserId], [Month]);
+GO
+
+
+CREATE INDEX [IX_ServiceFeedbackStaffRatings_StaffId] ON [ServiceFeedbackStaffRatings] ([StaffId]);
+GO
+
+
+CREATE UNIQUE INDEX [UQ_ServiceFeedbackStaffRatings_Feedback_Staff] ON [ServiceFeedbackStaffRatings] ([FeedbackId], [StaffId]);
+GO
+
+
 CREATE INDEX [IX_ServiceRegistrations_ElderlyId] ON [ServiceRegistrations] ([ElderlyId]);
 GO
 
 
 CREATE INDEX [IX_ServiceRegistrations_PackageId] ON [ServiceRegistrations] ([PackageId]);
+GO
+
+
+CREATE INDEX [IX_ShuttleRegistrations_Elderly_Status] ON [ShuttleRegistrations] ([ElderlyId], [Status]);
+GO
+
+
+CREATE INDEX [IX_ShuttleRegistrations_RequestedBy] ON [ShuttleRegistrations] ([RequestedBy]);
+GO
+
+
+CREATE INDEX [IX_ShuttleRegistrations_ReviewedBy] ON [ShuttleRegistrations] ([ReviewedBy]);
 GO
 
 
