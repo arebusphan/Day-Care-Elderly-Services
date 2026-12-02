@@ -21,6 +21,20 @@ public class ServiceFeedback
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 
+    // ── Phiếu v2 (tham khảo mẫu BYT 3869 + CAHPS Nursing Home Family) ──
+    /// <summary>JSON {"a1":5,"a2":0,...}: điểm 1–5 từng câu, 0 = không áp dụng. Null = phiếu kiểu cũ.</summary>
+    public string? AnswersJson { get; set; }
+    /// <summary>Chấm chung cho trung tâm 0–10</summary>
+    public int? OverallScore { get; set; }
+    /// <summary>Dịch vụ đáp ứng bao nhiêu % mong đợi (0–100)</summary>
+    public int? ExpectationPercent { get; set; }
+    /// <summary>Có giới thiệu trung tâm cho người quen: Yes | Maybe | No</summary>
+    public string? Recommend { get; set; }
+    public string? BestThing { get; set; }
+    public string? ImproveThing { get; set; }
+    /// <summary>Quan hệ người đánh giá với cụ (lấy từ hồ sơ lúc gửi)</summary>
+    public string? RespondentRelation { get; set; }
+
     public virtual ElderlyMember Elderly { get; set; } = null!;
     public virtual User FamilyUser { get; set; } = null!;
     public virtual ICollection<ServiceFeedbackStaffRating> StaffRatings { get; set; } = new List<ServiceFeedbackStaffRating>();
@@ -34,6 +48,8 @@ public class ServiceFeedbackStaffRating
     public int StaffId { get; set; }
     public int Stars { get; set; }
     public string? Comment { get; set; }
+    /// <summary>Thẻ khen, phân cách bằng dấu phẩy (vd "Ân cần,Đúng giờ")</summary>
+    public string? Tags { get; set; }
 
     public virtual ServiceFeedback Feedback { get; set; } = null!;
     public virtual User Staff { get; set; } = null!;

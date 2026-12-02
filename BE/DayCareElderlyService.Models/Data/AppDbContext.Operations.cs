@@ -168,6 +168,11 @@ public partial class AppDbContext
             entity.Property(e => e.Comment).HasMaxLength(1000);
             entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
             entity.Property(e => e.UpdatedAt).HasPrecision(0);
+            entity.Property(e => e.AnswersJson).HasMaxLength(2000);
+            entity.Property(e => e.Recommend).HasMaxLength(10);
+            entity.Property(e => e.BestThing).HasMaxLength(1000);
+            entity.Property(e => e.ImproveThing).HasMaxLength(1000);
+            entity.Property(e => e.RespondentRelation).HasMaxLength(50);
 
             entity.HasOne(d => d.Elderly).WithMany()
                 .HasForeignKey(d => d.ElderlyId)
@@ -185,6 +190,7 @@ public partial class AppDbContext
             entity.HasIndex(e => new { e.FeedbackId, e.StaffId }, "UQ_ServiceFeedbackStaffRatings_Feedback_Staff").IsUnique();
             entity.HasIndex(e => e.StaffId, "IX_ServiceFeedbackStaffRatings_StaffId");
             entity.Property(e => e.Comment).HasMaxLength(500);
+            entity.Property(e => e.Tags).HasMaxLength(200);
 
             entity.HasOne(d => d.Feedback).WithMany(p => p.StaffRatings)
                 .HasForeignKey(d => d.FeedbackId)

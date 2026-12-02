@@ -326,6 +326,13 @@ CREATE TABLE [ServiceFeedbacks] (
     [Comment] nvarchar(1000) NULL,
     [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
     [UpdatedAt] datetime2(0) NULL,
+    [AnswersJson] nvarchar(2000) NULL,
+    [OverallScore] int NULL,
+    [ExpectationPercent] int NULL,
+    [Recommend] nvarchar(10) NULL,
+    [BestThing] nvarchar(1000) NULL,
+    [ImproveThing] nvarchar(1000) NULL,
+    [RespondentRelation] nvarchar(50) NULL,
     CONSTRAINT [PK_ServiceFeedbacks] PRIMARY KEY ([FeedbackId]),
     CONSTRAINT [FK_ServiceFeedbacks_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
     CONSTRAINT [FK_ServiceFeedbacks_FamilyUser] FOREIGN KEY ([FamilyUserId]) REFERENCES [Users] ([UserId])
@@ -589,6 +596,7 @@ CREATE TABLE [ServiceFeedbackStaffRatings] (
     [StaffId] int NOT NULL,
     [Stars] int NOT NULL,
     [Comment] nvarchar(500) NULL,
+    [Tags] nvarchar(200) NULL,
     CONSTRAINT [PK_ServiceFeedbackStaffRatings] PRIMARY KEY ([RatingId]),
     CONSTRAINT [FK_ServiceFeedbackStaffRatings_Feedback] FOREIGN KEY ([FeedbackId]) REFERENCES [ServiceFeedbacks] ([FeedbackId]) ON DELETE CASCADE,
     CONSTRAINT [FK_ServiceFeedbackStaffRatings_Staff] FOREIGN KEY ([StaffId]) REFERENCES [Users] ([UserId])

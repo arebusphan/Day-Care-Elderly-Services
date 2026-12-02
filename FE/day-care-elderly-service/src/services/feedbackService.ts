@@ -1,7 +1,23 @@
 import api from "./api";
 import type { ApiResponse } from "../types/common";
 
-/** Gia đình đánh giá dịch vụ theo tháng (BE: ServiceFeedbackController) */
+/**
+ * Gia đình đánh giá dịch vụ theo tháng (BE: ServiceFeedbackController).
+ * Phiếu v2 tham khảo mẫu BYT 3869 + CAHPS Nursing Home Family: 6 nhóm câu 1–5 (0 = không áp dụng),
+ * điểm chung 0–10, % đáp ứng mong đợi, có giới thiệu không, 2 câu ý kiến, chấm sao + thẻ khen nhân viên.
+ */
+export interface FeedbackQuestion {
+  key: string;
+  text: string;
+}
+
+export interface FeedbackSection {
+  key: string;
+  title: string;
+  hint: string | null;
+  questions: FeedbackQuestion[];
+}
+
 export interface StaffCandidate {
   staffId: number;
   fullName: string;
@@ -13,20 +29,27 @@ export interface StaffRating {
   staffName: string;
   stars: number;
   comment: string | null;
+  tags: string[];
 }
+
+export type Recommend = "Yes" | "Maybe" | "No";
 
 export interface Feedback {
   feedbackId: number;
   elderlyId: number;
   elderlyName: string;
   familyName: string;
+  respondentRelation: string | null;
   month: string;
-  overallRating: number;
-  careRating: number;
-  mealRating: number;
-  attitudeRating: number;
-  hygieneRating: number;
+  isLegacy: boolean;
+  answers: Record<string, number>;
+  overallScore: number;
+  expectationPercent: number | null;
+  recommend: Recommend | null;
+  bestThing: string | null;
+  improveThing: string | null;
   comment: string | null;
+  isLow: boolean;
   createdAt: string;
   updatedAt: string | null;
   staffRatings: StaffRating[];
@@ -35,43 +58,65 @@ export interface Feedback {
 export interface FamilyFeedbackPage {
   month: string;
   editable: boolean;
+  elderlyName: string;
+  relation: string | null;
+  daysAttended: number;
+  sections: FeedbackSection[];
+  staffTags: string[];
   feedback: Feedback | null;
   staffCandidates: StaffCandidate[];
 }
 
 export interface SaveFeedbackInput {
   elderlyId: number;
-  overallRating: number;
-  careRating: number;
-  mealRating: number;
-  attitudeRating: number;
-  hygieneRating: number;
-  comment?: string;
-  staffRatings: { staffId: number; stars: number; comment?: string }[];
+  answers: Record<string, number>;
+  overallScore: number;
+  expectationPercent: number;
+  recommend: Recommend;
+  bestThing?: string;
+  improveThing?: string;
+  staffRatings: { staffId: number; stars: number; comment?: string; tags: string[] }[];
 }
 
 export interface FeedbackSummary {
   month: string;
   feedbackCount: number;
-  averageOverall: number | null;
-  averageCare: number | null;
-  averageMeal: number | null;
-  averageAttitude: number | null;
-  averageHygiene: number | null;
-  overallDistribution: number[];
-  lowRatingCount: number;
-  staff: { staffId: number; staffName: string; position: string | null; averageStars: number; ratingCount: number }[];
+  averageScore: number | null;
+  /** [0–6 chưa hài lòng, 7–8 khá, 9–10 rất hài lòng] */
+  scoreGroups: number[];
+  averageExpectation: number | null;
+  recommendYes: number;
+  recommendMaybe: number;
+  recommendNo: number;
+  recommendPercent: number | null;
+  lowCount: number;
+  sections: {
+    key: string;
+    title: string;
+    average: number | null;
+    questions: { key: string; text: string; average: number | null; count: number }[];
+  }[];
+  staff: {
+    staffId: number;
+    staffName: string;
+    position: string | null;
+    averageStars: number;
+    ratingCount: number;
+    tagCounts: Record<string, number>;
+  }[];
 }
 
-/** 4 tiêu chí chấm điểm, dùng chung cho form gia đình và trang quản lý */
-export const FEEDBACK_CRITERIA = [
-  { key: "careRating", label: "Chăm sóc" },
-  { key: "mealRating", label: "Ăn uống" },
-  { key: "attitudeRating", label: "Thái độ phục vụ" },
-  { key: "hygieneRating", label: "Vệ sinh" },
-] as const;
+/** Thang 1–5 theo mẫu khảo sát hài lòng của Bộ Y tế */
+export const SATISFACTION_LABELS = ["Không áp dụng", "Rất không hài lòng", "Không hài lòng", "Bình thường", "Hài lòng", "Rất hài lòng"];
 
-export const SATISFACTION_LABELS = ["", "Rất không hài lòng", "Không hài lòng", "Bình thường", "Hài lòng", "Rất hài lòng"];
+export const RECOMMEND_OPTIONS: { value: Recommend; label: string }[] = [
+  { value: "Yes", label: "Chắc chắn có" },
+  { value: "Maybe", label: "Có thể" },
+  { value: "No", label: "Không" },
+];
+
+export const scoreLabel = (s: number) =>
+  s <= 4 ? "Rất chưa hài lòng" : s <= 6 ? "Chưa hài lòng" : s <= 8 ? "Hài lòng" : "Rất hài lòng";
 
 const feedbackService = {
   async getMine(elderlyId: number, month?: string): Promise<ApiResponse<FamilyFeedbackPage>> {
@@ -85,6 +130,9 @@ const feedbackService = {
   },
   async list(month?: string): Promise<ApiResponse<Feedback[]>> {
     return (await api.get("/api/center/feedback", { params: { month } })).data;
+  },
+  async questions(): Promise<ApiResponse<FeedbackSection[]>> {
+    return (await api.get("/api/center/feedback/questions")).data;
   },
 };
 

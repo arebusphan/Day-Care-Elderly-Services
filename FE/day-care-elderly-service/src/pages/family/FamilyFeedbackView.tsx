@@ -1,24 +1,25 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import elderlyService from "../../services/elderlyService";
 import type { ElderlyProfileDto } from "../../types/elderly";
-import feedbackService, { FEEDBACK_CRITERIA, SATISFACTION_LABELS } from "../../services/feedbackService";
-import type { FamilyFeedbackPage } from "../../services/feedbackService";
+import feedbackService, { RECOMMEND_OPTIONS, SATISFACTION_LABELS, scoreLabel } from "../../services/feedbackService";
+import type { FamilyFeedbackPage, Recommend } from "../../services/feedbackService";
 import StarRating from "../../components/StarRating";
 import { apiErrorMessage } from "../../lib/apiError";
 
-type Criteria = (typeof FEEDBACK_CRITERIA)[number]["key"];
+interface StaffInput { stars: number; comment: string; tags: string[] }
 interface FormState {
-  overallRating: number;
-  careRating: number;
-  mealRating: number;
-  attitudeRating: number;
-  hygieneRating: number;
-  comment: string;
-  staff: Record<number, { stars: number; comment: string }>;
+  /** Mã câu → 1..5, 0 = không áp dụng; chưa có khóa = chưa trả lời */
+  answers: Record<string, number>;
+  overallScore: number | null;
+  expectationPercent: number | null;
+  recommend: Recommend | null;
+  bestThing: string;
+  improveThing: string;
+  staff: Record<number, StaffInput>;
 }
 
 const emptyForm = (): FormState => ({
-  overallRating: 0, careRating: 0, mealRating: 0, attitudeRating: 0, hygieneRating: 0, comment: "", staff: {},
+  answers: {}, overallScore: null, expectationPercent: null, recommend: null, bestThing: "", improveThing: "", staff: {},
 });
 
 const monthLabel = (m: string) => {
@@ -26,7 +27,32 @@ const monthLabel = (m: string) => {
   return `${mo}/${y}`;
 };
 
-/** Gia đình đánh giá mức độ hài lòng về dịch vụ và nhân viên chăm cụ (mỗi tháng 1 phiếu, sửa được trong tháng) */
+const scoreColor = (s: number, on: boolean) =>
+  !on ? "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+    : s <= 6 ? "border-rose-500 bg-rose-500 text-white"
+    : s <= 8 ? "border-amber-500 bg-amber-500 text-white"
+    : "border-emerald-600 bg-emerald-600 text-white";
+
+const Card: React.FC<{ letter: string; title: string; hint?: string | null; children: React.ReactNode; right?: React.ReactNode }> = ({ letter, title, hint, children, right }) => (
+  <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start gap-3">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-teal-600 text-sm font-bold text-white">{letter}</span>
+        <div>
+          <h3 className="font-semibold text-slate-800">{title}</h3>
+          {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        </div>
+      </div>
+      {right}
+    </div>
+    <div className="mt-4">{children}</div>
+  </section>
+);
+
+/**
+ * Phiếu đánh giá dịch vụ theo tháng (mỗi tháng 1 phiếu, sửa được trong tháng).
+ * Tham khảo mẫu khảo sát hài lòng của Bộ Y tế (QĐ 3869) và CAHPS Nursing Home Family Survey.
+ */
 const FamilyFeedbackView: React.FC = () => {
   const [profiles, setProfiles] = useState<ElderlyProfileDto[]>([]);
   const [elderlyId, setElderlyId] = useState<number | null>(null);
@@ -51,18 +77,22 @@ const FamilyFeedbackView: React.FC = () => {
   const load = useCallback(async (id: number) => {
     setLoading(true);
     setError("");
-    setNotice("");
     try {
       const res = await feedbackService.getMine(id);
       const data = res.data;
       if (!data) throw new Error(res.message);
       setPage(data);
       const fb = data.feedback;
-      setForm(fb
+      // Phiếu kiểu cũ: không nạp lại câu trả lời quy đổi, gia đình chấm lại theo phiếu mới
+      setForm(fb && !fb.isLegacy
         ? {
-            overallRating: fb.overallRating, careRating: fb.careRating, mealRating: fb.mealRating,
-            attitudeRating: fb.attitudeRating, hygieneRating: fb.hygieneRating, comment: fb.comment ?? "",
-            staff: Object.fromEntries(fb.staffRatings.map((s) => [s.staffId, { stars: s.stars, comment: s.comment ?? "" }])),
+            answers: { ...fb.answers },
+            overallScore: fb.overallScore,
+            expectationPercent: fb.expectationPercent,
+            recommend: fb.recommend,
+            bestThing: fb.bestThing ?? "",
+            improveThing: fb.improveThing ?? "",
+            staff: Object.fromEntries(fb.staffRatings.map((s) => [s.staffId, { stars: s.stars, comment: s.comment ?? "", tags: s.tags }])),
           }
         : emptyForm());
     } catch (err) {
@@ -74,40 +104,55 @@ const FamilyFeedbackView: React.FC = () => {
 
   useEffect(() => { if (elderlyId) void load(elderlyId); }, [elderlyId, load]);
 
-  const setCriteria = (k: Criteria | "overallRating", v: number) => setForm((f) => ({ ...f, [k]: v }));
-  const setStaff = (staffId: number, patch: Partial<{ stars: number; comment: string }>) =>
-    setForm((f) => ({ ...f, staff: { ...f.staff, [staffId]: { ...(f.staff[staffId] ?? { stars: 0, comment: "" }), ...patch } } }));
+  const editable = !!page?.editable;
+  const sections = useMemo(() => page?.sections ?? [], [page]);
+  const allKeys = useMemo(() => sections.flatMap((s) => s.questions.map((q) => q.key)), [sections]);
+  const answered = allKeys.filter((k) => form.answers[k] !== undefined).length
+    + (form.overallScore != null ? 1 : 0) + (form.expectationPercent != null ? 1 : 0) + (form.recommend ? 1 : 0);
+  const total = allKeys.length + 3;
+
+  const setAnswer = (key: string, v: number) => setForm((f) => ({ ...f, answers: { ...f.answers, [key]: v } }));
+  const setStaff = (staffId: number, patch: Partial<StaffInput>) =>
+    setForm((f) => ({ ...f, staff: { ...f.staff, [staffId]: { ...(f.staff[staffId] ?? { stars: 0, comment: "", tags: [] }), ...patch } } }));
+  const toggleTag = (staffId: number, tag: string) => {
+    const cur = form.staff[staffId]?.tags ?? [];
+    setStaff(staffId, { tags: cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag] });
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!elderlyId) return;
+    if (!elderlyId || !page) return;
     setError("");
     setNotice("");
-    // Cùng quy tắc với BE: bắt buộc chấm đủ 1–5 sao cho mức hài lòng chung và 4 tiêu chí
+    // Cùng quy tắc với BE: đủ mọi câu (sao hoặc Không áp dụng) + điểm chung + % mong đợi + giới thiệu
+    const missingQ = sections.flatMap((s) => s.questions.filter((q) => form.answers[q.key] === undefined).map((q) => `${s.key}. ${q.text}`));
     const missing = [
-      ...(form.overallRating ? [] : ["mức độ hài lòng chung"]),
-      ...FEEDBACK_CRITERIA.filter((c) => !form[c.key]).map((c) => c.label.toLowerCase()),
+      ...missingQ,
+      ...(form.overallScore == null ? ["G. Điểm chung 0–10"] : []),
+      ...(form.expectationPercent == null ? ["G. Mức đáp ứng mong đợi"] : []),
+      ...(form.recommend ? [] : ["G. Có giới thiệu trung tâm không"]),
     ];
-    if (missing.length) return setError(`Vui lòng chấm sao cho: ${missing.join(", ")}.`);
-    if (form.comment.length > 1000) return setError("Nhận xét tối đa 1000 ký tự.");
-
+    if (missing.length) {
+      setError(`Còn ${missing.length} mục chưa trả lời: ${missing.slice(0, 3).join("; ")}${missing.length > 3 ? "…" : ""}`);
+      return;
+    }
     setSaving(true);
     try {
       const res = await feedbackService.save({
         elderlyId,
-        overallRating: form.overallRating,
-        careRating: form.careRating,
-        mealRating: form.mealRating,
-        attitudeRating: form.attitudeRating,
-        hygieneRating: form.hygieneRating,
-        comment: form.comment.trim() || undefined,
+        answers: Object.fromEntries(allKeys.map((k) => [k, form.answers[k]])),
+        overallScore: form.overallScore!,
+        expectationPercent: form.expectationPercent!,
+        recommend: form.recommend!,
+        bestThing: form.bestThing.trim() || undefined,
+        improveThing: form.improveThing.trim() || undefined,
         staffRatings: Object.entries(form.staff)
           .filter(([, s]) => s.stars > 0)
-          .map(([id, s]) => ({ staffId: Number(id), stars: s.stars, comment: s.comment.trim() || undefined })),
+          .map(([id, s]) => ({ staffId: Number(id), stars: s.stars, comment: s.comment.trim() || undefined, tags: s.tags })),
       });
-      setNotice(res.message || "Đã gửi đánh giá.");
       await load(elderlyId);
       setNotice(res.message || "Đã gửi đánh giá.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(apiErrorMessage(err, "Không gửi được đánh giá."));
     } finally {
@@ -115,24 +160,18 @@ const FamilyFeedbackView: React.FC = () => {
     }
   };
 
-  const editable = !!page?.editable;
-
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Đánh giá dịch vụ</h2>
+          <h2 className="text-lg font-bold text-slate-900">Phiếu đánh giá dịch vụ</h2>
           <p className="mt-1 text-sm text-slate-500">
             Ý kiến của gia đình giúp trung tâm chăm sóc người thân tốt hơn. Mỗi tháng một phiếu, sửa được trong tháng.
           </p>
         </div>
         {profiles.length > 1 && (
-          <select
-            aria-label="Chọn người thân"
-            value={elderlyId ?? ""}
-            onChange={(e) => setElderlyId(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
+          <select aria-label="Chọn người thân" value={elderlyId ?? ""} onChange={(e) => setElderlyId(Number(e.target.value))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
             {profiles.map((p) => <option key={p.elderlyId} value={p.elderlyId}>{p.fullName}</option>)}
           </select>
         )}
@@ -144,91 +183,179 @@ const FamilyFeedbackView: React.FC = () => {
       {loading ? (
         <p className="text-sm text-slate-500">Đang tải…</p>
       ) : profiles.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          Bạn chưa có hồ sơ người thân để đánh giá.
-        </p>
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Bạn chưa có hồ sơ người thân để đánh giá.</p>
       ) : page && (
-        <form onSubmit={submit} className="space-y-5">
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-slate-800">Tháng {monthLabel(page.month)}</h3>
-              {page.feedback && (
-                <span className="text-xs text-slate-500">
-                  Đã gửi{page.feedback.updatedAt ? " · đã sửa" : ""} lúc{" "}
-                  {new Date(page.feedback.updatedAt ?? page.feedback.createdAt).toLocaleString("vi-VN")}
-                </span>
-              )}
-            </div>
-
-            <div className="mt-4 rounded-lg bg-amber-50/60 p-4 text-center">
-              <p className="text-sm font-medium text-slate-700">Mức độ hài lòng chung *</p>
-              <div className="mt-1">
-                <StarRating value={form.overallRating} onChange={editable ? (v) => setCriteria("overallRating", v) : undefined} readOnly={!editable} size="lg" label="Mức độ hài lòng chung" />
-              </div>
-              <p className="mt-1 h-5 text-sm font-semibold text-amber-700">{SATISFACTION_LABELS[form.overallRating]}</p>
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {FEEDBACK_CRITERIA.map((c) => (
-                <div key={c.key} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                  <span className="text-sm text-slate-700">{c.label} *</span>
-                  <StarRating value={form[c.key]} onChange={editable ? (v) => setCriteria(c.key, v) : undefined} readOnly={!editable} label={c.label} />
+        <form onSubmit={submit} className="space-y-4">
+          {/* Thông tin chung */}
+          <section className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div><dt className="text-xs text-slate-500">Người cao tuổi</dt><dd className="font-semibold text-slate-800">{page.elderlyName}</dd></div>
+              <div><dt className="text-xs text-slate-500">Tháng đánh giá</dt><dd className="font-semibold text-slate-800">{monthLabel(page.month)}</dd></div>
+              <div><dt className="text-xs text-slate-500">Quan hệ với cụ</dt><dd className="font-semibold text-slate-800">{page.relation || "—"}</dd></div>
+              <div><dt className="text-xs text-slate-500">Số ngày cụ đến trung tâm</dt><dd className="font-semibold text-slate-800">{page.daysAttended} ngày</dd></div>
+            </dl>
+            {page.feedback && (
+              <p className="mt-3 text-xs text-slate-600">
+                {page.feedback.isLegacy ? "Gia đình đã gửi phiếu kiểu cũ tháng này, vui lòng chấm lại theo phiếu mới. " : ""}
+                Đã gửi{page.feedback.updatedAt ? " · đã sửa" : ""} lúc {new Date(page.feedback.updatedAt ?? page.feedback.createdAt).toLocaleString("vi-VN")}
+              </p>
+            )}
+            {editable && (
+              <div className="mt-3">
+                <div className="flex justify-between text-xs text-slate-600"><span>Đã trả lời</span><span>{answered}/{total}</span></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white">
+                  <div className="h-full bg-teal-600 transition-all" style={{ width: `${(answered / total) * 100}%` }} />
                 </div>
-              ))}
-            </div>
-
-            <label className="mt-4 block text-sm font-medium text-slate-700">
-              Nhận xét / góp ý (không bắt buộc)
-              <textarea
-                rows={3}
-                maxLength={1000}
-                disabled={!editable}
-                value={form.comment}
-                onChange={(e) => setForm((f) => ({ ...f, comment: e.target.value }))}
-                placeholder="Điều gia đình hài lòng, hoặc điều trung tâm cần cải thiện…"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal disabled:bg-slate-50"
-              />
-            </label>
+              </div>
+            )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="font-semibold text-slate-800">Đánh giá nhân viên chăm sóc</h3>
-            <p className="mt-1 text-xs text-slate-500">Nhân viên đã chăm người thân của bạn trong 30 ngày qua. Không bắt buộc, chấm người bạn muốn.</p>
-            {page.staffCandidates.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">Chưa có nhân viên nào được phân chăm người thân trong 30 ngày qua.</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-slate-100">
-                {page.staffCandidates.map((s) => {
-                  const r = form.staff[s.staffId] ?? { stars: 0, comment: "" };
+          <p className="text-xs text-slate-500">
+            Thang điểm: 1 Rất không hài lòng · 2 Không hài lòng · 3 Bình thường · 4 Hài lòng · 5 Rất hài lòng.
+            Chọn <b>Không áp dụng</b> nếu mục đó không liên quan tới cụ. Mục có dấu * là bắt buộc.
+          </p>
+
+          {/* A–F: câu hỏi 1–5 */}
+          {sections.map((s) => (
+            <Card key={s.key} letter={s.key} title={s.title} hint={s.hint}>
+              <ul className="divide-y divide-slate-100">
+                {s.questions.map((q, i) => {
+                  const v = form.answers[q.key];
                   return (
-                    <li key={s.staffId} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                      <div>
-                        <p className="text-sm font-medium text-slate-800">{s.fullName}</p>
-                        {s.position && <p className="text-xs text-slate-500">{s.position}</p>}
+                    <li key={q.key} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                      <p className="text-sm text-slate-700">
+                        <span className="mr-1 text-slate-400">{s.key}{i + 1}.</span>{q.text} <span className="text-rose-500">*</span>
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                        <StarRating value={v && v > 0 ? v : 0} onChange={editable ? (n) => setAnswer(q.key, n) : undefined} readOnly={!editable} label={q.text} />
+                        <button type="button" disabled={!editable} onClick={() => setAnswer(q.key, 0)} aria-pressed={v === 0}
+                          className={`rounded-full border px-2.5 py-0.5 text-xs ${v === 0 ? "border-slate-600 bg-slate-600 text-white" : "border-slate-300 text-slate-500 hover:border-slate-500"}`}>
+                          Không áp dụng
+                        </button>
+                        <span className={`w-28 text-xs ${v === undefined ? "text-slate-300" : v <= 2 && v > 0 ? "font-medium text-rose-600" : "text-slate-500"}`}>
+                          {v === undefined ? "Chưa chọn" : SATISFACTION_LABELS[v]}
+                        </span>
                       </div>
-                      <StarRating value={r.stars} onChange={editable ? (v) => setStaff(s.staffId, { stars: v }) : undefined} readOnly={!editable} label={`Đánh giá ${s.fullName}`} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          ))}
+
+          {/* G: đánh giá tổng thể */}
+          <Card letter="G" title="Đánh giá tổng thể">
+            <div className="space-y-5">
+              <div>
+                <p className="text-sm font-medium text-slate-700">Gia đình chấm trung tâm bao nhiêu điểm? <span className="text-rose-500">*</span></p>
+                <p className="text-xs text-slate-500">0 = tệ nhất có thể, 10 = tốt nhất có thể</p>
+                <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Điểm chung 0 đến 10">
+                  {Array.from({ length: 11 }, (_, n) => (
+                    <button key={n} type="button" role="radio" aria-checked={form.overallScore === n} disabled={!editable}
+                      onClick={() => setForm((f) => ({ ...f, overallScore: n }))}
+                      className={`size-9 rounded-lg border text-sm font-semibold transition ${scoreColor(n, form.overallScore === n)}`}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 h-5 text-sm font-semibold text-slate-700">{form.overallScore != null ? scoreLabel(form.overallScore) : ""}</p>
+              </div>
+
+              <div>
+                <p className="text-sm font-medium text-slate-700">Dịch vụ đáp ứng được bao nhiêu % mong đợi của gia đình? <span className="text-rose-500">*</span></p>
+                <div className="mt-2 flex items-center gap-3">
+                  <input type="range" min={0} max={100} step={10} disabled={!editable} aria-label="Phần trăm đáp ứng mong đợi"
+                    value={form.expectationPercent ?? 50}
+                    onChange={(e) => setForm((f) => ({ ...f, expectationPercent: Number(e.target.value) }))}
+                    className={`flex-1 accent-teal-600 ${form.expectationPercent == null ? "opacity-40" : ""}`} />
+                  <span className="w-14 text-right text-lg font-bold text-teal-700">{form.expectationPercent != null ? `${form.expectationPercent}%` : "—"}</span>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-sm font-medium text-slate-700">Gia đình có giới thiệu trung tâm cho người quen không? <span className="text-rose-500">*</span></p>
+                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Giới thiệu trung tâm">
+                  {RECOMMEND_OPTIONS.map((o) => (
+                    <button key={o.value} type="button" role="radio" aria-checked={form.recommend === o.value} disabled={!editable}
+                      onClick={() => setForm((f) => ({ ...f, recommend: o.value }))}
+                      className={`rounded-full border px-4 py-1.5 text-sm ${form.recommend === o.value ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-700 hover:border-teal-500"}`}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* H: nhân viên */}
+          <Card letter="H" title="Đánh giá nhân viên chăm sóc" hint="Nhân viên đã chăm người thân trong 30 ngày qua. Không bắt buộc, chấm người bạn muốn.">
+            {page.staffCandidates.length === 0 ? (
+              <p className="text-sm text-slate-500">Chưa có nhân viên nào được phân chăm người thân trong 30 ngày qua.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {page.staffCandidates.map((s) => {
+                  const r = form.staff[s.staffId] ?? { stars: 0, comment: "", tags: [] };
+                  return (
+                    <li key={s.staffId} className="space-y-2 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-slate-800">{s.fullName}</p>
+                          {s.position && <p className="text-xs text-slate-500">{s.position}</p>}
+                        </div>
+                        <StarRating value={r.stars} onChange={editable ? (v) => setStaff(s.staffId, { stars: v }) : undefined} readOnly={!editable} label={`Đánh giá ${s.fullName}`} />
+                      </div>
                       {r.stars > 0 && (
-                        <input
-                          type="text"
-                          maxLength={500}
-                          disabled={!editable}
-                          value={r.comment}
-                          onChange={(e) => setStaff(s.staffId, { comment: e.target.value })}
-                          placeholder={`Nhận xét về ${s.fullName} (không bắt buộc)`}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm sm:col-span-2 disabled:bg-slate-50"
-                        />
+                        <>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(page.staffTags ?? []).map((t) => {
+                              const on = r.tags.includes(t);
+                              return (
+                                <button key={t} type="button" disabled={!editable} aria-pressed={on} onClick={() => toggleTag(s.staffId, t)}
+                                  className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? "border-amber-500 bg-amber-50 text-amber-800" : "border-slate-200 text-slate-500 hover:border-amber-400"}`}>
+                                  {on ? "✓ " : ""}{t}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <input type="text" maxLength={500} disabled={!editable} value={r.comment}
+                            onChange={(e) => setStaff(s.staffId, { comment: e.target.value })}
+                            placeholder={`Nhận xét về ${s.fullName} (không bắt buộc)`}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50" />
+                        </>
                       )}
                     </li>
                   );
                 })}
               </ul>
             )}
-          </section>
+          </Card>
 
-          {editable && (
-            <button type="submit" disabled={saving} className="rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-              {saving ? "Đang gửi…" : page.feedback ? "Cập nhật đánh giá" : "Gửi đánh giá"}
-            </button>
+          {/* I: ý kiến */}
+          <Card letter="I" title="Ý kiến của gia đình" hint="Không bắt buộc">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ["bestThing", "Điều gia đình hài lòng nhất", "Ví dụ: nhân viên rất kiên nhẫn với cụ…"],
+                ["improveThing", "Điều trung tâm cần cải thiện", "Ví dụ: bữa trưa hơi mặn…"],
+              ] as const).map(([k, label, ph]) => (
+                <label key={k} className="block text-sm font-medium text-slate-700">
+                  {label}
+                  <textarea rows={3} maxLength={1000} disabled={!editable} value={form[k]} placeholder={ph}
+                    onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal disabled:bg-slate-50" />
+                </label>
+              ))}
+            </div>
+          </Card>
+
+          {editable ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={saving} className="rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                {saving ? "Đang gửi…" : page.feedback && !page.feedback.isLegacy ? "Cập nhật đánh giá" : "Gửi đánh giá"}
+              </button>
+              <span className="text-xs text-slate-500">Đã trả lời {answered}/{total} mục bắt buộc</span>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">Phiếu tháng cũ chỉ xem, không sửa được.</p>
           )}
         </form>
       )}
