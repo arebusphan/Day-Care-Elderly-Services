@@ -1,6 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { authService } from "../services/authService";
-import type { LoginRequestDto, RegisterRequestDto, UserDto } from "../types/auth";
+import type {
+  ApiResponse,
+  AuthResponseDto,
+  GoogleLoginRequestDto,
+  LoginRequestDto,
+  RegisterRequestDto,
+  UserDto,
+} from "../types/auth";
 
 export type AuthModalMode = "login" | "register";
 
@@ -13,6 +20,7 @@ interface AuthContextType {
   authModalMode: AuthModalMode;
   login: (payload: LoginRequestDto) => Promise<UserDto>;
   register: (payload: RegisterRequestDto) => Promise<UserDto>;
+  loginWithGoogle: (payload: GoogleLoginRequestDto) => Promise<{ user: UserDto; isNewUser: boolean }>;
   logout: () => void;
   openAuthModal: (mode?: AuthModalMode) => void;
   closeAuthModal: () => void;
@@ -103,36 +111,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthModalMode(mode);
   };
 
-  const login = async (payload: LoginRequestDto): Promise<UserDto> => {
-    const res = await authService.login(payload);
+  const persistAuthResponse = (
+    res: ApiResponse<AuthResponseDto>,
+    fallbackError: string
+  ): { user: UserDto; isNewUser: boolean } => {
     if (!res.success || !res.data) {
-      throw new Error(res.message || "Đăng nhập thất bại. Vui lòng thử lại.");
+      throw new Error(res.message || fallbackError);
     }
 
-    const { token: receivedToken, user: receivedUser } = res.data;
+    const { token: receivedToken, user: receivedUser, isNewUser } = res.data;
     setToken(receivedToken);
     setUser(receivedUser);
     localStorage.setItem("auth_token", receivedToken);
     localStorage.setItem("auth_user", JSON.stringify(receivedUser));
     closeAuthModal();
 
-    return receivedUser;
+    return { user: receivedUser, isNewUser: Boolean(isNewUser) };
+  };
+
+  const login = async (payload: LoginRequestDto): Promise<UserDto> => {
+    const res = await authService.login(payload);
+    return persistAuthResponse(res, "Đăng nhập thất bại. Vui lòng thử lại.").user;
   };
 
   const register = async (payload: RegisterRequestDto): Promise<UserDto> => {
     const res = await authService.register(payload);
-    if (!res.success || !res.data) {
-      throw new Error(res.message || "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.");
-    }
+    return persistAuthResponse(res, "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.").user;
+  };
 
-    const { token: receivedToken, user: receivedUser } = res.data;
-    setToken(receivedToken);
-    setUser(receivedUser);
-    localStorage.setItem("auth_token", receivedToken);
-    localStorage.setItem("auth_user", JSON.stringify(receivedUser));
-    closeAuthModal();
-
-    return receivedUser;
+  const loginWithGoogle = async (
+    payload: GoogleLoginRequestDto
+  ): Promise<{ user: UserDto; isNewUser: boolean }> => {
+    const res = await authService.googleLogin(payload);
+    return persistAuthResponse(res, "Đăng nhập bằng Google thất bại. Vui lòng thử lại.");
   };
 
   const logout = () => {
@@ -153,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authModalMode,
         login,
         register,
+        loginWithGoogle,
         logout,
         openAuthModal,
         closeAuthModal,

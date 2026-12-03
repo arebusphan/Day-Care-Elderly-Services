@@ -74,6 +74,7 @@ builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>(c => c.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IElderlyService, ElderlyService>();
@@ -98,20 +99,71 @@ builder.Services.AddScoped<IMedicalSupplyAnalyticsService, MedicalSupplyAnalytic
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IHomeHandoverService, HomeHandoverService>();
 
-// Quên mật khẩu: gửi mã qua Brevo nếu có Email:BrevoApiKey; chưa có thì chỉ ghi log (Development in cả mã để test)
+// Quên mật khẩu: ưu tiên Brevo HTTPS trên Render/Production (tránh chặn cổng SMTP), Gmail SMTP ở local, fallback tự động
 builder.Services.AddScoped<PasswordResetService>();
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:BrevoApiKey"]))
-    builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
-else
-    builder.Services.AddSingleton<IEmailSender>(sp => new LoggingEmailSender(
-        sp.GetRequiredService<ILogger<LoggingEmailSender>>(), builder.Environment.IsDevelopment()));
+builder.Services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddTransient<SmtpEmailSender>();
+{
+    var emailCfg = builder.Configuration;
+    var emailProvider = (emailCfg["Email:Provider"] ?? "Auto").Trim();
+    var hasSmtp = !string.IsNullOrWhiteSpace(emailCfg["Email:SmtpPassword"])
+        && (!string.IsNullOrWhiteSpace(emailCfg["Email:SmtpUsername"])
+            || !string.IsNullOrWhiteSpace(emailCfg["Email:SenderEmail"]));
+    var hasBrevo = !string.IsNullOrWhiteSpace(emailCfg["Email:BrevoApiKey"])
+        && (!string.IsNullOrWhiteSpace(emailCfg["Email:SenderEmail"])
+            || !string.IsNullOrWhiteSpace(emailCfg["Email:SmtpUsername"]));
+    var preferCloudHttp = builder.Environment.IsProduction()
+        || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RENDER"));
+    var showEmailContentInLogs = builder.Environment.IsDevelopment();
+
+    builder.Services.AddTransient<IEmailSender>(sp =>
+    {
+        var chain = new List<IEmailSender>();
+
+        if (emailProvider.Equals("Brevo", StringComparison.OrdinalIgnoreCase))
+        {
+            if (hasBrevo) chain.Add(sp.GetRequiredService<BrevoEmailSender>());
+        }
+        else if (emailProvider.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
+                 || emailProvider.Equals("Gmail", StringComparison.OrdinalIgnoreCase))
+        {
+            if (hasSmtp) chain.Add(sp.GetRequiredService<SmtpEmailSender>());
+        }
+        else
+        {
+            if (preferCloudHttp)
+            {
+                if (hasBrevo) chain.Add(sp.GetRequiredService<BrevoEmailSender>());
+                if (hasSmtp) chain.Add(sp.GetRequiredService<SmtpEmailSender>());
+            }
+            else
+            {
+                if (hasSmtp) chain.Add(sp.GetRequiredService<SmtpEmailSender>());
+                if (hasBrevo) chain.Add(sp.GetRequiredService<BrevoEmailSender>());
+            }
+        }
+
+        if (chain.Count == 0)
+        {
+            return new LoggingEmailSender(
+                sp.GetRequiredService<ILogger<LoggingEmailSender>>(),
+                showEmailContentInLogs);
+        }
+
+        return chain.Count == 1 ? chain[0] : new FallbackEmailSender(chain);
+    });
+}
 builder.Services.AddHostedService<HomeHandoverAutoConfirmHostedService>();
 
 // 4. CORS
 builder.Services.AddCors(options =>
 {
-    // SR-43: chỉ cho phép origin khai báo trong Cors:AllowedOrigins; để trống = cho phép tất cả (dev).
-    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    // SR-43: chỉ cho phép origin khai báo trong Cors:AllowedOrigins (tự bỏ dấu '/' cuối nếu lỡ nhập dư); để trống = cho phép tất cả (dev).
+    var allowedOrigins = (builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+        .Select(o => (o ?? string.Empty).Trim().TrimEnd('/'))
+        .Where(o => !string.IsNullOrWhiteSpace(o))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
     options.AddPolicy("Frontend", policy =>
     {
         if (allowedOrigins.Length > 0)

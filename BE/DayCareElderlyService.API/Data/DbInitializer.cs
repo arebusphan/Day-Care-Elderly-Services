@@ -318,6 +318,25 @@ public static class DbInitializer
             await context.Database.ExecuteSqlRawAsync(syncIncidentsAndSuppliesSql);
             logger?.LogInformation("Đã đồng bộ IncidentReports (IsSupplyConfirmed, IncidentType, OccurredAt, ReportedAt, ResolutionNotes, ResolvedAt) và MedicalSupplies (QuantityInStock, MinimumStock, IsActive).");
 
+            // 2.8. Đồng bộ bảng PasswordResetCodes (Quên mật khẩu qua email OTP 6 số)
+            var syncPasswordResetSql = @"
+                IF OBJECT_ID(N'dbo.PasswordResetCodes', N'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.PasswordResetCodes (
+                        ResetId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PasswordResetCodes PRIMARY KEY,
+                        UserId INT NOT NULL,
+                        CodeHash NVARCHAR(64) NOT NULL,
+                        ExpiresAt DATETIME2(0) NOT NULL,
+                        Attempts INT NOT NULL CONSTRAINT DF_PasswordResetCodes_Attempts DEFAULT 0,
+                        UsedAt DATETIME2(0) NULL,
+                        CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_PasswordResetCodes_CreatedAt DEFAULT SYSDATETIME(),
+                        CONSTRAINT FK_PasswordResetCodes_User FOREIGN KEY (UserId) REFERENCES dbo.Users (UserId) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IX_PasswordResetCodes_User_Created ON dbo.PasswordResetCodes (UserId, CreatedAt);
+                END
+            ";
+            await context.Database.ExecuteSqlRawAsync(syncPasswordResetSql);
+
             // 3. Seed Roles
             var defaultRoles = new List<Role>
             {

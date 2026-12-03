@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/apiError";
 import { PASSWORD_RULE_TEXT, validateLogin, validateRegister } from "../lib/authValidation";
 import ForgotPasswordForm from "./ForgotPasswordForm";
+import GoogleAuthButton from "./GoogleAuthButton";
 import {
   Lock,
   Mail,
@@ -35,6 +37,7 @@ export const AuthDialog: React.FC = () => {
     switchAuthModalMode,
     login,
     register,
+    loginWithGoogle,
     getDashboardUrl,
   } = useAuth();
 
@@ -60,6 +63,7 @@ export const AuthDialog: React.FC = () => {
 
   const handleClose = (open: boolean) => {
     if (!open) {
+      setForgot(false);
       setErrorMsg(null);
       setSuccessMsg(null);
       closeAuthModal();
@@ -85,13 +89,8 @@ export const AuthDialog: React.FC = () => {
       });
 
       const roleDisplay = loggedUser.roles.join(", ") || "Người dùng";
-      setSuccessMsg(`Đăng nhập thành công với vai trò: ${roleDisplay}! Đang chuyển hướng...`);
-
-      const targetPath = getDashboardUrl(loggedUser);
-      setTimeout(() => {
-        closeAuthModal();
-        navigate(targetPath);
-      }, 700);
+      toast.success(`Đăng nhập thành công với vai trò: ${roleDisplay}`);
+      navigate(getDashboardUrl(loggedUser));
     } catch (err: unknown) {
       setErrorMsg(apiErrorMessage(err, "Đăng nhập không thành công. Vui lòng kiểm tra lại tài khoản & mật khẩu."));
     } finally {
@@ -127,12 +126,8 @@ export const AuthDialog: React.FC = () => {
         confirmPassword: regConfirmPassword,
       });
 
-      setSuccessMsg("Đăng ký thành công! Đang chuyển hướng vào hệ thống...");
-      const targetPath = getDashboardUrl(loggedUser);
-      setTimeout(() => {
-        closeAuthModal();
-        navigate(targetPath);
-      }, 700);
+      toast.success("Đăng ký tài khoản thành công!");
+      navigate(getDashboardUrl(loggedUser));
     } catch (err: unknown) {
       setErrorMsg(apiErrorMessage(err, "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin."));
     } finally {
@@ -140,20 +135,45 @@ export const AuthDialog: React.FC = () => {
     }
   };
 
+  const handleGoogleSuccess = async (idToken: string) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      setLoading(true);
+      const { user, isNewUser } = await loginWithGoogle({ idToken });
+      toast.success(
+        isNewUser
+          ? `Tạo tài khoản bằng Gmail thành công (${user.email})!`
+          : `Đăng nhập bằng Gmail thành công (${user.email})!`
+      );
+      navigate(getDashboardUrl(user));
+    } catch (err: unknown) {
+      setErrorMsg(apiErrorMessage(err, "Đăng nhập bằng Google thất bại. Vui lòng thử lại."));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <Dialog open={isAuthModalOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md w-full bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-7">
+      <DialogContent className="sm:max-w-md w-full max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-7">
         <DialogHeader className="text-center space-y-1.5 pb-2 border-b border-slate-100">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-500/20 mb-1">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <DialogTitle className="text-2xl font-bold tracking-tight text-slate-800">
-            {authModalMode === "login" ? "Chào Mừng Trở Lại" : "Tạo Tài Khoản Mới"}
+            {authModalMode === "login"
+              ? forgot
+                ? "Khôi Phục Mật Khẩu"
+                : "Chào Mừng Trở Lại"
+              : "Tạo Tài Khoản Mới"}
           </DialogTitle>
           <DialogDescription className="text-slate-500 text-sm">
             {authModalMode === "login"
-              ? "Đăng nhập để vào bảng điều khiển vai trò của bạn"
+              ? forgot
+                ? "Nhận mã xác nhận 6 số qua Gmail để đặt lại mật khẩu"
+                : "Đăng nhập để vào bảng điều khiển vai trò của bạn"
               : "Đăng ký để sử dụng các dịch vụ chăm sóc người cao tuổi"}
           </DialogDescription>
 
@@ -162,6 +182,7 @@ export const AuthDialog: React.FC = () => {
             <button
               type="button"
               onClick={() => {
+                setForgot(false);
                 setErrorMsg(null);
                 setSuccessMsg(null);
                 switchAuthModalMode("login");
@@ -177,6 +198,7 @@ export const AuthDialog: React.FC = () => {
             <button
               type="button"
               onClick={() => {
+                setForgot(false);
                 setErrorMsg(null);
                 setSuccessMsg(null);
                 switchAuthModalMode("register");
@@ -208,7 +230,7 @@ export const AuthDialog: React.FC = () => {
           </div>
         )}
 
-        {/* QUÊN MẬT KHẨU: nhận mã qua email rồi đặt mật khẩu mới */}
+        {/* QUÊN MẬT KHẨU: nhận mã qua Gmail rồi đặt mật khẩu mới */}
         {authModalMode === "login" && forgot && (
           <ForgotPasswordForm
             initialEmail={loginEmail}
@@ -225,141 +247,103 @@ export const AuthDialog: React.FC = () => {
 
         {/* LOGIN FORM */}
         {authModalMode === "login" && !forgot && (
-          <form onSubmit={handleLoginSubmit} className="space-y-4 pt-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                Email
-              </Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  type="email"
-                  placeholder="admin@daycare.com"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500/20"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+          <div className="space-y-4 pt-3">
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div className="space-y-1.5">
                 <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                  Mật khẩu
+                  Email / Gmail
                 </Label>
-                <button
-                  type="button"
-                  onClick={() => { setErrorMsg(null); setSuccessMsg(null); setForgot(true); }}
-                  className="text-xs text-blue-600 hover:underline"
-                >
-                  Quên mật khẩu?
-                </button>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type="email"
+                    placeholder="nguyenvana@gmail.com"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500/20"
+                    required
+                  />
+                </div>
               </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="pl-9 pr-10 py-2 text-sm rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500/20"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
 
-            <Button
-              type="submit"
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
+                    Mật khẩu
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                      setForgot(true);
+                    }}
+                    className="text-xs text-blue-600 hover:underline"
+                  >
+                    Quên mật khẩu?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="pl-9 pr-10 py-2 text-sm rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500/20"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full mt-2 h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Đang đăng nhập...
+                  </>
+                ) : (
+                  "Đăng Nhập Ngay"
+                )}
+              </Button>
+            </form>
+
+            <GoogleAuthButton
+              mode="login"
               disabled={loading}
-              className="w-full mt-2 h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang đăng nhập...
-                </>
-              ) : (
-                "Đăng Nhập Ngay"
-              )}
-            </Button>
-          </form>
+              onToken={handleGoogleSuccess}
+              onError={(msg) => setErrorMsg(msg)}
+            />
+          </div>
         )}
 
         {/* REGISTER FORM */}
         {authModalMode === "register" && (
-          <form onSubmit={handleRegisterSubmit} className="space-y-3 pt-2">
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                Họ và Tên
-              </Label>
-              <div className="relative">
-                <UserIcon className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  type="text"
-                  placeholder="Nguyễn Văn A"
-                  value={regFullName}
-                  onChange={(e) => setRegFullName(e.target.value)}
-                  className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                Email
-              </Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  type="email"
-                  placeholder="nguyenvana@gmail.com"
-                  value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
-                  className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                Số Điện Thoại
-              </Label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  type="tel"
-                  placeholder="0912345678"
-                  value={regPhone}
-                  onChange={(e) => setRegPhone(e.target.value)}
-                  className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-3 pt-2">
+            <form onSubmit={handleRegisterSubmit} className="space-y-3">
               <div className="space-y-1">
                 <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                  Mật khẩu
+                  Họ và Tên
                 </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <UserIcon className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
-                    type="password"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
+                    type="text"
+                    placeholder="Nguyễn Văn A"
+                    value={regFullName}
+                    onChange={(e) => setRegFullName(e.target.value)}
+                    className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
                     required
                   />
                 </div>
@@ -367,43 +351,103 @@ export const AuthDialog: React.FC = () => {
 
               <div className="space-y-1">
                 <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                  Xác nhận
+                  Email / Gmail
                 </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
-                    type="password"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                    value={regConfirmPassword}
-                    onChange={(e) => setRegConfirmPassword(e.target.value)}
-                    className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
+                    type="email"
+                    placeholder="nguyenvana@gmail.com"
+                    value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
                     required
                   />
                 </div>
               </div>
-            </div>
 
-            <p className="text-xs text-slate-500">Mật khẩu: {PASSWORD_RULE_TEXT}</p>
-            <p className="text-xs text-slate-400">
-              * Mặc định tài khoản đăng ký mới sẽ có vai trò Người thân (FamilyMember).
-            </p>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
+                  Số Điện Thoại
+                </Label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type="tel"
+                    placeholder="0912345678"
+                    value={regPhone}
+                    onChange={(e) => setRegPhone(e.target.value)}
+                    className="pl-9 pr-3 py-2 text-sm rounded-xl border-slate-200"
+                  />
+                </div>
+              </div>
 
-            <Button
-              type="submit"
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
+                    Mật khẩu
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
+                    Xác nhận
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      value={regConfirmPassword}
+                      onChange={(e) => setRegConfirmPassword(e.target.value)}
+                      className="pl-9 pr-2 py-2 text-sm rounded-xl border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500">Mật khẩu: {PASSWORD_RULE_TEXT}</p>
+              <p className="text-xs text-slate-400">
+                * Mặc định tài khoản đăng ký mới sẽ có vai trò Người thân (FamilyMember).
+              </p>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full mt-2 h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Đang khởi tạo tài khoản...
+                  </>
+                ) : (
+                  "Đăng Ký Tài Khoản"
+                )}
+              </Button>
+            </form>
+
+            <GoogleAuthButton
+              mode="register"
               disabled={loading}
-              className="w-full mt-2 h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang khởi tạo tài khoản...
-                </>
-              ) : (
-                "Đăng Ký Tài Khoản"
-              )}
-            </Button>
-          </form>
+              onToken={handleGoogleSuccess}
+              onError={(msg) => setErrorMsg(msg)}
+            />
+          </div>
         )}
       </DialogContent>
     </Dialog>

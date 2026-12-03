@@ -1,5 +1,13 @@
 import api from "./api";
-import type { ApiResponse, AuthResponseDto, LoginRequestDto, RegisterRequestDto, UserDto } from "../types/auth";
+import type {
+  ApiResponse,
+  AuthResponseDto,
+  GoogleAuthConfigDto,
+  GoogleLoginRequestDto,
+  LoginRequestDto,
+  RegisterRequestDto,
+  UserDto,
+} from "../types/auth";
 
 export const authService = {
   async login(payload: LoginRequestDto): Promise<ApiResponse<AuthResponseDto>> {
@@ -9,6 +17,16 @@ export const authService = {
 
   async register(payload: RegisterRequestDto): Promise<ApiResponse<AuthResponseDto>> {
     const response = await api.post<ApiResponse<AuthResponseDto>>("/api/Auth/register", payload);
+    return response.data;
+  },
+
+  async getGoogleConfig(): Promise<ApiResponse<GoogleAuthConfigDto>> {
+    const response = await api.get<ApiResponse<GoogleAuthConfigDto>>("/api/Auth/google-config");
+    return response.data;
+  },
+
+  async googleLogin(payload: GoogleLoginRequestDto): Promise<ApiResponse<AuthResponseDto>> {
+    const response = await api.post<ApiResponse<AuthResponseDto>>("/api/Auth/google", payload);
     return response.data;
   },
 

@@ -77,7 +77,9 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Đổi mật khẩu</DialogTitle>
-          <DialogDescription>Mật khẩu mới: {PASSWORD_RULE_TEXT}</DialogDescription>
+          <DialogDescription>
+            Mật khẩu mới: {PASSWORD_RULE_TEXT} Nếu đăng ký bằng Google và chưa từng đặt mật khẩu, hãy đăng xuất rồi chọn &ldquo;Quên mật khẩu&rdquo; để nhận mã qua Gmail.
+          </DialogDescription>
         </DialogHeader>
         <form id="change-pw-form" onSubmit={submit} className="grid gap-3">
           {errors.length > 0 && (

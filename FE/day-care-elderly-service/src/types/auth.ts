@@ -13,7 +13,18 @@ export interface AuthResponseDto {
   token: string;
   tokenType: string;
   expiresAt: string;
+  isNewUser?: boolean;
   user: UserDto;
+}
+
+export interface GoogleAuthConfigDto {
+  enabled: boolean;
+  clientId: string;
+}
+
+export interface GoogleLoginRequestDto {
+  idToken?: string;
+  accessToken?: string;
 }
 
 export interface ApiResponse<T = any> {

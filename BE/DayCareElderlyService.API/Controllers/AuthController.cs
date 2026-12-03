@@ -72,6 +72,35 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Lấy cấu hình đăng nhập Google công khai cho Frontend (ClientId)
+    /// </summary>
+    [HttpGet("google-config")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<GoogleAuthConfigDto>), StatusCodes.Status200OK)]
+    public IActionResult GetGoogleConfig()
+    {
+        return Ok(ApiResponse<GoogleAuthConfigDto>.Ok(_authService.GetGoogleAuthConfig()));
+    }
+
+    /// <summary>
+    /// Đăng nhập hoặc tự động tạo tài khoản mới (vai trò FamilyMember) bằng tài khoản Google/Gmail
+    /// </summary>
+    [HttpPost("google")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginRequestDto request, CancellationToken ct)
+    {
+        var result = await _authService.GoogleLoginAsync(request, ct);
+        if (!result.Success)
+        {
+            return BadRequest(result);
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Lấy thông tin tài khoản đang đăng nhập
     /// </summary>
     [HttpGet("me")]

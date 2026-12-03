@@ -7,6 +7,8 @@ public interface IAuthService
 {
     Task<ApiResponse<AuthResponseDto>> RegisterAsync(RegisterRequestDto request);
     Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginRequestDto request);
+    Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginRequestDto request, CancellationToken ct = default);
+    GoogleAuthConfigDto GetGoogleAuthConfig();
     Task<ApiResponse<UserDto>> GetCurrentUserAsync(int userId);
     Task<ApiResponse> ChangePasswordAsync(int userId, ChangePasswordDto request);
 }

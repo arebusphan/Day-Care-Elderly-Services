@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.DTOs.Auth;
 using DayCareElderlyService.BLL.Security;
 using DayCareElderlyService.BLL.Services.Interfaces;
 using DayCareElderlyService.DAL.Repositories.Interfaces;
 using DayCareElderlyService.Models.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace DayCareElderlyService.BLL.Services;
 
@@ -12,37 +15,43 @@ public class AuthService : IAuthService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
+    private readonly IGoogleTokenValidator _googleValidator;
+    private readonly IConfiguration _configuration;
 
     public AuthService(
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IGoogleTokenValidator googleValidator,
+        IConfiguration configuration)
     {
         _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
+        _googleValidator = googleValidator;
+        _configuration = configuration;
+    }
+
+    public GoogleAuthConfigDto GetGoogleAuthConfig()
+    {
+        var clientIds = GetConfiguredGoogleClientIds();
+        return new GoogleAuthConfigDto
+        {
+            Enabled = clientIds.Count > 0,
+            ClientId = clientIds.FirstOrDefault() ?? string.Empty
+        };
     }
 
     public async Task<ApiResponse<AuthResponseDto>> RegisterAsync(RegisterRequestDto request)
     {
-        var email = request.Email.Trim().ToLower();
+        var email = request.Email.Trim().ToLowerInvariant();
 
         if (await _unitOfWork.Users.EmailExistsAsync(email))
         {
             return ApiResponse<AuthResponseDto>.Fail("Email đã được đăng ký trong hệ thống.");
         }
 
-        var defaultRole = await _unitOfWork.Roles.GetByNameAsync("FamilyMember");
-        if (defaultRole == null)
-        {
-            defaultRole = new Role
-            {
-                RoleName = "FamilyMember",
-                Description = "Thành viên gia đình của người cao tuổi"
-            };
-            await _unitOfWork.Roles.AddAsync(defaultRole);
-            await _unitOfWork.SaveChangesAsync();
-        }
+        var defaultRole = await EnsureFamilyMemberRoleAsync();
 
         var user = new User
         {
@@ -58,22 +67,12 @@ public class AuthService : IAuthService
         await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        var (token, expiresAt) = _tokenService.GenerateToken(user);
-
-        var response = new AuthResponseDto
-        {
-            Token = token,
-            TokenType = "Bearer",
-            ExpiresAt = expiresAt,
-            User = MapToUserDto(user)
-        };
-
-        return ApiResponse<AuthResponseDto>.Ok(response, "Đăng ký tài khoản thành công.");
+        return CreateAuthResponse(user, "Đăng ký tài khoản thành công.", isNewUser: true);
     }
 
     public async Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginRequestDto request)
     {
-        var email = request.Email.Trim().ToLower();
+        var email = request.Email.Trim().ToLowerInvariant();
         var user = await _unitOfWork.Users.GetByEmailWithRolesAsync(email);
 
         if (user == null || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
@@ -86,17 +85,92 @@ public class AuthService : IAuthService
             return ApiResponse<AuthResponseDto>.Fail("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
         }
 
-        var (token, expiresAt) = _tokenService.GenerateToken(user);
+        return CreateAuthResponse(user, "Đăng nhập thành công.");
+    }
 
-        var response = new AuthResponseDto
+    public async Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginRequestDto request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.IdToken) && string.IsNullOrWhiteSpace(request.AccessToken))
         {
-            Token = token,
-            TokenType = "Bearer",
-            ExpiresAt = expiresAt,
-            User = MapToUserDto(user)
+            return ApiResponse<AuthResponseDto>.Fail("Thiếu mã xác thực từ Google.");
+        }
+
+        var allowedClientIds = GetConfiguredGoogleClientIds();
+        if (allowedClientIds.Count == 0)
+        {
+            return ApiResponse<AuthResponseDto>.Fail(
+                "Đăng nhập bằng Google chưa được cấu hình trên máy chủ (thiếu Google:ClientId).");
+        }
+
+        var payload = await _googleValidator.ValidateAsync(request.IdToken, request.AccessToken, allowedClientIds, ct);
+        if (payload == null)
+        {
+            return ApiResponse<AuthResponseDto>.Fail("Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.");
+        }
+
+        if (!payload.EmailVerified)
+        {
+            return ApiResponse<AuthResponseDto>.Fail("Tài khoản Gmail của bạn chưa được Google xác minh email.");
+        }
+
+        var email = payload.Email.Trim().ToLowerInvariant();
+        var existingUser = await _unitOfWork.Users.GetByEmailWithRolesAsync(email);
+
+        if (existingUser != null)
+        {
+            if (!existingUser.IsActive)
+            {
+                return ApiResponse<AuthResponseDto>.Fail("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+            }
+
+            if (string.IsNullOrWhiteSpace(existingUser.FullName) && !string.IsNullOrWhiteSpace(payload.Name))
+            {
+                existingUser.FullName = NormalizeFullName(payload.Name, email);
+                existingUser.UpdatedAt = DateTime.UtcNow;
+                _unitOfWork.Users.Update(existingUser);
+                await _unitOfWork.SaveChangesAsync();
+            }
+
+            return CreateAuthResponse(existingUser, "Đăng nhập bằng Google thành công.", isNewUser: false);
+        }
+
+        var defaultRole = await EnsureFamilyMemberRoleAsync();
+        // Tài khoản tạo qua Google dùng mật khẩu ngẫu nhiên 256-bit (không đoán được); user có thể đặt mật khẩu qua Quên mật khẩu nếu muốn.
+        var randomSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+        var newUser = new User
+        {
+            Email = email,
+            PasswordHash = _passwordHasher.HashPassword(randomSecret),
+            FullName = NormalizeFullName(payload.Name, email),
+            PhoneNumber = null,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            Roles = new List<Role> { defaultRole }
         };
 
-        return ApiResponse<AuthResponseDto>.Ok(response, "Đăng nhập thành công.");
+        try
+        {
+            await _unitOfWork.Users.AddAsync(newUser);
+            await _unitOfWork.SaveChangesAsync();
+            return CreateAuthResponse(newUser, "Tạo tài khoản và đăng nhập bằng Google thành công.", isNewUser: true);
+        }
+        catch (DbUpdateException)
+        {
+            // Trường hợp bấm đăng nhập Google 2 lần liên tiếp cùng lúc cho email mới
+            var racedUser = await _unitOfWork.Users.GetByEmailWithRolesAsync(email);
+            if (racedUser != null)
+            {
+                if (!racedUser.IsActive)
+                {
+                    return ApiResponse<AuthResponseDto>.Fail("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+                }
+
+                return CreateAuthResponse(racedUser, "Đăng nhập bằng Google thành công.", isNewUser: false);
+            }
+
+            throw;
+        }
     }
 
     public async Task<ApiResponse<UserDto>> GetCurrentUserAsync(int userId)
@@ -130,6 +204,53 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse.Ok("Đổi mật khẩu thành công.");
+    }
+
+    private List<string> GetConfiguredGoogleClientIds()
+    {
+        var raw = _configuration["Google:ClientId"] ?? string.Empty;
+        var extra = _configuration.GetSection("Google:ClientIds").Get<string[]>() ?? Array.Empty<string>();
+        return raw
+            .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(extra.Select(x => x?.Trim() ?? string.Empty))
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private async Task<Role> EnsureFamilyMemberRoleAsync()
+    {
+        var defaultRole = await _unitOfWork.Roles.GetByNameAsync("FamilyMember");
+        if (defaultRole != null)
+            return defaultRole;
+
+        defaultRole = new Role
+        {
+            RoleName = "FamilyMember",
+            Description = "Thành viên gia đình của người cao tuổi"
+        };
+        await _unitOfWork.Roles.AddAsync(defaultRole);
+        await _unitOfWork.SaveChangesAsync();
+        return defaultRole;
+    }
+
+    private ApiResponse<AuthResponseDto> CreateAuthResponse(User user, string message, bool isNewUser = false)
+    {
+        var (token, expiresAt) = _tokenService.GenerateToken(user);
+        return ApiResponse<AuthResponseDto>.Ok(new AuthResponseDto
+        {
+            Token = token,
+            TokenType = "Bearer",
+            ExpiresAt = expiresAt,
+            IsNewUser = isNewUser,
+            User = MapToUserDto(user)
+        }, message);
+    }
+
+    private static string NormalizeFullName(string? name, string fallbackEmail)
+    {
+        var raw = string.IsNullOrWhiteSpace(name) ? fallbackEmail.Split('@')[0] : name.Trim();
+        return raw.Length > 150 ? raw[..150] : raw;
     }
 
     private static UserDto MapToUserDto(User user)
