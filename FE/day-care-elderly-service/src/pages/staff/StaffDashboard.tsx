@@ -11,6 +11,8 @@ import MedicationDoseHistoryView from "./MedicationDoseHistoryView";
 import StaffOverviewView from "./StaffOverviewView";
 import MessagesView from "../../components/MessagesView";
 import MyScheduleView from "./MyScheduleView";
+import IncidentReportsView from "../center/IncidentReportsView";
+import MedicalSuppliesView from "../center/MedicalSuppliesView";
 
 export const StaffDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -21,6 +23,8 @@ export const StaffDashboard: React.FC = () => {
     { id: "assigned_elderly", label: "Danh Sách Người Cao Tuổi" },
     { id: "attendance", label: "Điểm Danh" },
     { id: "carelog", label: "Carelog" },
+    { id: "incidents", label: "Báo Cáo Sự Cố" },
+    { id: "medical_supplies", label: "Vật Tư Y Tế" },
     { id: "medication", label: "Kế Hoạch Thuốc" },
     { id: "dose_history", label: "Lịch Sử Cho Uống" },
     { id: "messages", label: "Tin Nhắn" },
@@ -109,6 +113,10 @@ export const StaffDashboard: React.FC = () => {
                       <AssignedElderlyView />
                   ) : activeTab === "carelog" ? (
                       <CareLogView />
+                  ) : activeTab === "incidents" ? (
+                      <IncidentReportsView />
+                  ) : activeTab === "medical_supplies" ? (
+                      <MedicalSuppliesView />
                   ) : activeTab === "my_schedule" ? (
                       <MyScheduleView />
                   ) : activeTab === "messages" ? (

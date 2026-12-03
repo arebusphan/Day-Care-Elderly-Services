@@ -4,6 +4,8 @@ export interface UserDto {
   fullName: string;
   phoneNumber?: string | null;
   isActive: boolean;
+  position?: string | null;
+  qualification?: string | null;
   createdAt?: string;
   updatedAt?: string | null;
   roles: string[];

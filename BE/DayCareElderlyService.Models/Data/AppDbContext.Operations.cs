@@ -18,9 +18,25 @@ public partial class AppDbContext
     public virtual DbSet<ServiceFeedbackStaffRating> ServiceFeedbackStaffRatings { get; set; }
     public virtual DbSet<ShuttleRegistration> ShuttleRegistrations { get; set; }
     public virtual DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
+    public virtual DbSet<IncidentDefinition> IncidentDefinitions { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<IncidentDefinition>(entity =>
+        {
+            entity.HasKey(e => e.DefinitionId);
+            entity.HasIndex(e => e.Code, "UQ_IncidentDefinitions_Code").IsUnique();
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.Name).HasMaxLength(150);
+            entity.Property(e => e.Category).HasMaxLength(80);
+            entity.Property(e => e.DefaultSeverity).HasMaxLength(30).HasDefaultValue("Medium");
+            entity.Property(e => e.Criteria).HasMaxLength(1000);
+            entity.Property(e => e.FirstAidGuide).HasMaxLength(1000);
+            entity.Property(e => e.RequiresDoctorDecision).HasDefaultValue(true);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+        });
+
         modelBuilder.Entity<IncidentReport>(entity =>
         {
             entity.Property(e => e.HandlingActions).HasMaxLength(2000);
@@ -28,11 +44,24 @@ public partial class AppDbContext
             entity.Property(e => e.HospitalTransferAt).HasPrecision(0);
             entity.Property(e => e.HospitalEscort).HasMaxLength(200);
             entity.Property(e => e.SupplyChargeAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.MedicalDecision).HasMaxLength(50);
+            entity.Property(e => e.DecisionNotes).HasMaxLength(1500);
+            entity.Property(e => e.DecisionAt).HasPrecision(0);
 
             entity.HasOne(d => d.HandledByNavigation).WithMany()
                 .HasForeignKey(d => d.HandledBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_IncidentReports_HandledBy");
+
+            entity.HasOne(d => d.IncidentDefinition).WithMany(p => p.IncidentReports)
+                .HasForeignKey(d => d.IncidentDefinitionId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_IncidentReports_Definition");
+
+            entity.HasOne(d => d.DecisionByNavigation).WithMany()
+                .HasForeignKey(d => d.DecisionBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_IncidentReports_DecisionBy");
         });
 
         modelBuilder.Entity<SupplyTransaction>(entity =>
@@ -67,7 +96,7 @@ public partial class AppDbContext
             entity.Property(e => e.Qualification).HasMaxLength(300);
             entity.Property(e => e.UpdatedAt).HasPrecision(0);
 
-            entity.HasOne(d => d.User).WithOne()
+            entity.HasOne(d => d.User).WithOne(u => u.StaffProfile)
                 .HasForeignKey<StaffProfile>(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_StaffProfiles_Users");

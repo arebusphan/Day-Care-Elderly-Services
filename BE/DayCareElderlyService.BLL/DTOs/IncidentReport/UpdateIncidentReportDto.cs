@@ -12,6 +12,8 @@ public class UpdateIncidentReportDto
     [Required(ErrorMessage = "Vui lòng chọn mức độ nghiêm trọng.")]
     public string Severity { get; set; } = string.Empty;
 
+    public int? IncidentDefinitionId { get; set; }
+
     [Required(ErrorMessage = "Mô tả sự cố không được để trống.")]
     [StringLength(2000, ErrorMessage = "Mô tả sự cố tối đa 2000 ký tự.")]
     public string Description { get; set; } = string.Empty;

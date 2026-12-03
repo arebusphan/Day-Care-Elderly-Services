@@ -23,6 +23,8 @@ public partial class User
 
     public virtual FamilyMember? FamilyMember { get; set; }
 
+    public virtual StaffProfile? StaffProfile { get; set; }
+
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
     public virtual ICollection<StaffSchedule> StaffSchedules { get; set; } = new List<StaffSchedule>();

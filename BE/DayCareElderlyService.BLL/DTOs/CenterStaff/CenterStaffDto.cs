@@ -12,6 +12,12 @@ public class CenterStaffDto
 
     public string? PhoneNumber { get; set; }
 
+    public string? Position { get; set; }
+
+    public string? Qualification { get; set; }
+
+    public bool IsMedicalStaff { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }

@@ -255,10 +255,29 @@ CREATE TABLE [HomeHandovers] (
 GO
 
 
+CREATE TABLE [IncidentDefinitions] (
+    [DefinitionId] int NOT NULL IDENTITY,
+    [Code] nvarchar(50) NOT NULL,
+    [Name] nvarchar(150) NOT NULL,
+    [Category] nvarchar(80) NOT NULL,
+    [DefaultSeverity] nvarchar(30) NOT NULL DEFAULT N'Medium',
+    [Criteria] nvarchar(1000) NULL,
+    [FirstAidGuide] nvarchar(1000) NULL,
+    [RequiresDoctorDecision] bit NOT NULL DEFAULT CAST(1 AS bit),
+    [DisplayOrder] int NOT NULL DEFAULT 0,
+    [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    CONSTRAINT [PK_IncidentDefinitions] PRIMARY KEY ([DefinitionId]),
+    CONSTRAINT [UQ_IncidentDefinitions_Code] UNIQUE ([Code])
+);
+GO
+
+
 CREATE TABLE [IncidentReports] (
     [IncidentId] int NOT NULL IDENTITY,
     [ElderlyId] int NOT NULL,
     [ReportedBy] int NOT NULL,
+    [IncidentDefinitionId] int NULL,
     [IncidentType] nvarchar(100) NOT NULL,
     [Severity] nvarchar(30) NOT NULL,
     [Description] nvarchar(max) NOT NULL,
@@ -275,9 +294,15 @@ CREATE TABLE [IncidentReports] (
     [HospitalEscort] nvarchar(200) NULL,
     [PhotoUrls] nvarchar(max) NULL,
     [SupplyChargeAmount] decimal(18,2) NOT NULL DEFAULT 0.0,
+    [MedicalDecision] nvarchar(50) NULL,
+    [DecisionBy] int NULL,
+    [DecisionNotes] nvarchar(1500) NULL,
+    [DecisionAt] datetime2(0) NULL,
     CONSTRAINT [PK_IncidentReports] PRIMARY KEY ([IncidentId]),
     CONSTRAINT [FK_IncidentReports_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]),
     CONSTRAINT [FK_IncidentReports_HandledBy] FOREIGN KEY ([HandledBy]) REFERENCES [Users] ([UserId]),
+    CONSTRAINT [FK_IncidentReports_Definition] FOREIGN KEY ([IncidentDefinitionId]) REFERENCES [IncidentDefinitions] ([DefinitionId]) ON DELETE SET NULL,
+    CONSTRAINT [FK_IncidentReports_DecisionBy] FOREIGN KEY ([DecisionBy]) REFERENCES [Users] ([UserId]),
     CONSTRAINT [FK_IncidentReports_Users] FOREIGN KEY ([ReportedBy]) REFERENCES [Users] ([UserId])
 );
 GO

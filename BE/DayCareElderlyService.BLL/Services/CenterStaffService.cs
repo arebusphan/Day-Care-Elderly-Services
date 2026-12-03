@@ -32,6 +32,7 @@ public class CenterStaffService : ICenterStaffService
     {
         var query = _context.Users
             .Include(u => u.Roles)
+            .Include(u => u.StaffProfile)
             .Include(u => u.StaffSchedules)
             .Where(u => u.Roles.Any(r => r.RoleName == "Staff"));
 
@@ -89,6 +90,9 @@ public class CenterStaffService : ICenterStaffService
                 FullName = u.FullName,
                 Email = u.Email,
                 PhoneNumber = u.PhoneNumber,
+                Position = u.StaffProfile?.Position,
+                Qualification = u.StaffProfile?.Qualification,
+                IsMedicalStaff = StaffTitles.IsMedicalDecisionMaker(u.StaffProfile?.Position),
                 IsActive = u.IsActive,
                 CreatedAt = u.CreatedAt,
                 TodayStatus = todayStatus,
@@ -136,6 +140,21 @@ public class CenterStaffService : ICenterStaffService
         await _context.Users.AddAsync(newUser);
         await _context.SaveChangesAsync();
 
+        var position = string.IsNullOrWhiteSpace(dto.Position) ? null : dto.Position.Trim();
+        var qualification = string.IsNullOrWhiteSpace(dto.Qualification) ? null : dto.Qualification.Trim();
+        if (position != null || qualification != null)
+        {
+            await _context.StaffProfiles.AddAsync(new StaffProfile
+            {
+                UserId = newUser.UserId,
+                Position = position,
+                Qualification = qualification,
+                StartDate = GetVietnamToday(),
+                UpdatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+        }
+
         var today = GetVietnamToday();
         var isSunday = today.DayOfWeek == DayOfWeek.Sunday;
 
@@ -145,6 +164,9 @@ public class CenterStaffService : ICenterStaffService
             FullName = newUser.FullName,
             Email = newUser.Email,
             PhoneNumber = newUser.PhoneNumber,
+            Position = position,
+            Qualification = qualification,
+            IsMedicalStaff = StaffTitles.IsMedicalDecisionMaker(position),
             IsActive = newUser.IsActive,
             CreatedAt = newUser.CreatedAt,
             TodayStatus = isSunday ? "Nghỉ" : "Đi làm",

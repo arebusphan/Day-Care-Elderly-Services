@@ -95,7 +95,17 @@ export function StaffProfileDialog({ userId, onClose, onSaved }: Props) {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sp-position">Chức vụ</Label>
-                <Input id="sp-position" placeholder="Điều dưỡng, Hộ lý..." value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+                <Input
+                  id="sp-position"
+                  list="staff-position-presets"
+                  placeholder="Bác sĩ, Điều dưỡng, Hộ lý..."
+                  value={form.position}
+                  onChange={(e) => setForm({ ...form, position: e.target.value })}
+                />
+                <datalist id="staff-position-presets">
+                  <option value="Điều dưỡng" />
+                  <option value="Bác sĩ" />
+                </datalist>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sp-start">Ngày vào làm</Label>

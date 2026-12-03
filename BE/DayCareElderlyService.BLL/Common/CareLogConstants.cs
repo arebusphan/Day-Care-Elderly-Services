@@ -124,15 +124,48 @@ public static class DoseStatuses
 }
 
 /// <summary>
-/// Phân biệt chức danh qua cột Staff.JobTitle
+/// Quyết định chuyên môn của Bác sĩ / Nhân viên Y tế khi xử lý sự cố
+/// </summary>
+public static class MedicalDecisions
+{
+    public const string Monitor = "Monitor";
+    public const string FirstAid = "FirstAid";
+    public const string TransferHospital = "TransferHospital";
+    public const string ConsultFamily = "ConsultFamily";
+
+    public static readonly string[] All = { Monitor, FirstAid, TransferHospital, ConsultFamily };
+
+    public static string? Label(string? decision) => decision switch
+    {
+        Monitor => "Theo dõi tại trung tâm",
+        FirstAid => "Sơ cứu & xử trí y tế",
+        TransferHospital => "Chuyển viện cấp cứu",
+        ConsultFamily => "Liên hệ gia đình phối hợp",
+        _ => null
+    };
+}
+
+/// <summary>
+/// Phân biệt chức danh qua StaffProfile.Position hoặc Staff.JobTitle
 /// </summary>
 public static class StaffTitles
 {
+    public static readonly string[] StandardPositions =
+    {
+        "Nhân viên / Điều dưỡng",
+        "Bác sĩ"
+    };
+
+    public static bool IsDoctor(string? jobTitle) =>
+        Has(jobTitle, "Bác sĩ") || Has(jobTitle, "Bac si") || Has(jobTitle, "Doctor") || Has(jobTitle, "BS.");
+
     public static bool IsNurse(string? jobTitle) =>
-        Has(jobTitle, "Điều dưỡng") || Has(jobTitle, "Nurse");
+        Has(jobTitle, "Điều dưỡng") || Has(jobTitle, "Dieu duong") || Has(jobTitle, "Nurse") || Has(jobTitle, "Y tá") || Has(jobTitle, "Y tế");
+
+    public static bool IsMedicalDecisionMaker(string? jobTitle) => IsDoctor(jobTitle);
 
     public static bool IsCaregiver(string? jobTitle) =>
-        Has(jobTitle, "Hộ lý") || Has(jobTitle, "Caregiver");
+        Has(jobTitle, "Hộ lý") || Has(jobTitle, "Caregiver") || Has(jobTitle, "Nhân viên chăm sóc");
 
     private static bool Has(string? jobTitle, string keyword) =>
         jobTitle != null && jobTitle.Contains(keyword, StringComparison.OrdinalIgnoreCase);

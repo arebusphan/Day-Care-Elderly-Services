@@ -4,6 +4,7 @@ import type { ApiResponse, PagedResult } from "../types/common";
 
 export type IncidentStatus = "Open" | "InProgress" | "Resolved";
 export type IncidentSeverity = "Low" | "Medium" | "High" | "Critical";
+export type MedicalDecision = "Monitor" | "FirstAid" | "TransferHospital" | "ConsultFamily";
 
 export const INCIDENT_STATUS_LABEL: Record<IncidentStatus, string> = {
   Open: "Mới",
@@ -16,6 +17,13 @@ export const INCIDENT_SEVERITY_LABEL: Record<IncidentSeverity, string> = {
   Medium: "Trung bình",
   High: "Cao",
   Critical: "Nghiêm trọng",
+};
+
+export const MEDICAL_DECISION_LABEL: Record<MedicalDecision, string> = {
+  Monitor: "Theo dõi tại trung tâm",
+  FirstAid: "Sơ cứu & xử trí y tế",
+  TransferHospital: "Chuyển viện cấp cứu",
+  ConsultFamily: "Liên hệ gia đình phối hợp",
 };
 
 export interface IncidentReport {
@@ -43,6 +51,19 @@ export interface IncidentReport {
   hospitalEscort: string | null;
   photoUrls: string[];
   supplyChargeAmount: number;
+  incidentDefinitionId?: number | null;
+  definitionCode?: string | null;
+  definitionCategory?: string | null;
+  definitionCriteria?: string | null;
+  firstAidGuide?: string | null;
+  requiresDoctorDecision?: boolean;
+  medicalDecision?: MedicalDecision | null;
+  medicalDecisionLabel?: string | null;
+  decisionBy?: number | null;
+  decisionByName?: string | null;
+  decisionByPosition?: string | null;
+  decisionNotes?: string | null;
+  decisionAt?: string | null;
 }
 
 export interface IncidentSupplyUsage {
@@ -65,11 +86,13 @@ export interface IncidentFilter {
   severity?: string;
   elderlyId?: number;
   isSupplyConfirmed?: boolean;
+  medicalDecision?: string;
   search?: string;
 }
 
 export interface CreateIncidentReportDto {
   elderlyId: number;
+  incidentDefinitionId?: number;
   incidentType: string;
   severity: IncidentSeverity;
   description: string;
@@ -79,6 +102,7 @@ export interface CreateIncidentReportDto {
 export interface UpdateIncidentReportDto {
   incidentType: string;
   severity: IncidentSeverity;
+  incidentDefinitionId?: number;
   description: string;
   occurredAt?: string;
   resolutionNotes?: string;
@@ -87,6 +111,46 @@ export interface UpdateIncidentReportDto {
   hospitalName?: string;
   hospitalTransferAt?: string;
   hospitalEscort?: string;
+}
+
+export interface RecordMedicalDecisionDto {
+  medicalDecision: MedicalDecision;
+  decisionBy?: number;
+  decisionNotes?: string;
+  severity?: IncidentSeverity;
+  handlingActions?: string;
+  hospitalName?: string;
+  hospitalTransferAt?: string;
+  hospitalEscort?: string;
+  nextStatus?: IncidentStatus;
+}
+
+export interface MedicalStaffOption {
+  userId: number;
+  fullName: string;
+  email: string;
+  position: string;
+  qualification: string | null;
+  isDoctor: boolean;
+  isMedicalDecisionMaker: boolean;
+  roleLabel: string;
+}
+
+export interface ElderlyOption {
+  elderlyId: number;
+  memberCode: string;
+  fullName: string;
+  mobilityStatus: string;
+  allergies: string | null;
+  medicalHistory: string | null;
+}
+
+export interface SupplyOption {
+  supplyId: number;
+  supplyName: string;
+  unit: string;
+  quantityInStock: number;
+  unitPrice: number;
 }
 
 const BASE = "/api/incident-reports";
@@ -143,6 +207,26 @@ export const incidentReportService = {
 
   async remove(id: number): Promise<ApiResponse<boolean>> {
     const res = await api.delete(`${BASE}/${id}`);
+    return res.data;
+  },
+
+  async recordMedicalDecision(id: number, dto: RecordMedicalDecisionDto): Promise<ApiResponse<IncidentReport>> {
+    const res = await api.patch(`${BASE}/${id}/medical-decision`, dto);
+    return res.data;
+  },
+
+  async getMedicalStaff(): Promise<ApiResponse<MedicalStaffOption[]>> {
+    const res = await api.get(`${BASE}/medical-staff`);
+    return res.data;
+  },
+
+  async getElderlyOptions(search?: string): Promise<ApiResponse<ElderlyOption[]>> {
+    const res = await api.get(`${BASE}/elderly-options`, { params: cleanParams({ search }) });
+    return res.data;
+  },
+
+  async getSupplyOptions(search?: string): Promise<ApiResponse<SupplyOption[]>> {
+    const res = await api.get(`${BASE}/supply-options`, { params: cleanParams({ search }) });
     return res.data;
   },
 };

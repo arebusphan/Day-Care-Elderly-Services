@@ -23,4 +23,17 @@ public class IncidentDto
     public DateTime? HospitalTransferAt { get; set; }
     /// <summary>Phí vật tư tính riêng cho gia đình (F-14)</summary>
     public decimal SupplyChargeAmount { get; set; }
+
+    // Danh mục chuẩn & Quyết định Bác sĩ / Nhân viên Y tế
+    public int? IncidentDefinitionId { get; set; }
+    public string? DefinitionCriteria { get; set; }
+    public string? FirstAidGuide { get; set; }
+    public bool RequiresDoctorDecision { get; set; }
+    public string? MedicalDecision { get; set; }
+    public string? MedicalDecisionLabel { get; set; }
+    public int? DecisionBy { get; set; }
+    public string? DecisionByName { get; set; }
+    public string? DecisionByPosition { get; set; }
+    public string? DecisionNotes { get; set; }
+    public DateTime? DecisionAt { get; set; }
 }

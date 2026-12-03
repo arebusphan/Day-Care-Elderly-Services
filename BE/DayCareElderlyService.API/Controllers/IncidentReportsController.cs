@@ -80,6 +80,36 @@ public class IncidentReportsController : ControllerBase
     }
 
     /// <summary>
+    /// Danh sách Bác sĩ / Nhân viên Y tế để phân công hoặc ghi nhận quyết định xử lý sự cố
+    /// </summary>
+    [HttpGet("medical-staff")]
+    [ProducesResponseType(typeof(ApiResponse<List<MedicalStaffOptionDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMedicalStaffOptions()
+    {
+        return Ok(await _incidentService.GetMedicalStaffOptionsAsync());
+    }
+
+    /// <summary>
+    /// Danh sách người cao tuổi đang hoạt động (nhẹ, dùng cho ô chọn có tìm kiếm)
+    /// </summary>
+    [HttpGet("elderly-options")]
+    [ProducesResponseType(typeof(ApiResponse<List<ElderlyOptionDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetElderlyOptions([FromQuery] string? search = null)
+    {
+        return Ok(await _incidentService.GetElderlyOptionsAsync(search));
+    }
+
+    /// <summary>
+    /// Danh sách vật tư y tế đang hoạt động (nhẹ, dùng cho ô chọn có tìm kiếm)
+    /// </summary>
+    [HttpGet("supply-options")]
+    [ProducesResponseType(typeof(ApiResponse<List<SupplyOptionDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSupplyOptions([FromQuery] string? search = null)
+    {
+        return Ok(await _incidentService.GetSupplyOptionsAsync(search));
+    }
+
+    /// <summary>
     /// Xem chi tiết một sự cố theo ID
     /// </summary>
     [HttpGet("{id:int}")]
@@ -144,7 +174,44 @@ public class IncidentReportsController : ControllerBase
             return BadRequest(ApiResponse<IncidentReportDto>.Fail("Dữ liệu không hợp lệ.", errors));
         }
 
-        var result = await _incidentService.UpdateIncidentStatusAsync(id, dto);
+        var userId = GetCurrentUserId();
+        var result = userId.HasValue
+            ? await _incidentService.UpdateIncidentStatusAsync(userId.Value, id, dto)
+            : await _incidentService.UpdateIncidentStatusAsync(id, dto);
+        if (!result.Success)
+        {
+            if (result.Errors?.Contains("INCIDENT_NOT_FOUND") == true)
+            {
+                return NotFound(result);
+            }
+            return BadRequest(result);
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Bác sĩ / Nhân viên Y tế / Quản lý trung tâm ghi nhận quyết định xử lý chuyên môn cho sự cố
+    /// </summary>
+    [HttpPatch("{id:int}/medical-decision")]
+    [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RecordMedicalDecision(int id, [FromBody] RecordMedicalDecisionDto dto)
+    {
+        if (!ModelState.IsValid)
+        {
+            var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToList();
+            return BadRequest(ApiResponse<IncidentReportDto>.Fail("Dữ liệu không hợp lệ.", errors));
+        }
+
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(ApiResponse.Fail("Không xác định được danh tính người dùng."));
+        }
+
+        var result = await _incidentService.RecordMedicalDecisionAsync(userId.Value, id, dto);
         if (!result.Success)
         {
             if (result.Errors?.Contains("INCIDENT_NOT_FOUND") == true)

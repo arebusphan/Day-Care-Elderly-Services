@@ -20,7 +20,9 @@ public static class CareLogShared
     public static IQueryable<IncidentReport> IncidentQuery(AppDbContext context) =>
         context.IncidentReports
             .Include(i => i.Elderly)
-            .Include(i => i.ReportedByNavigation);
+            .Include(i => i.ReportedByNavigation)
+            .Include(i => i.IncidentDefinition)
+            .Include(i => i.DecisionByNavigation).ThenInclude(u => u!.StaffProfile);
 
     public static IQueryable<MedicationRecord> DoseQuery(AppDbContext context) =>
         context.MedicationRecords
@@ -103,7 +105,18 @@ public static class CareLogShared
         HandlingActions = incident.HandlingActions,
         HospitalName = incident.HospitalName,
         HospitalTransferAt = incident.HospitalTransferAt,
-        SupplyChargeAmount = incident.SupplyChargeAmount
+        SupplyChargeAmount = incident.SupplyChargeAmount,
+        IncidentDefinitionId = incident.IncidentDefinitionId,
+        DefinitionCriteria = incident.IncidentDefinition?.Criteria,
+        FirstAidGuide = incident.IncidentDefinition?.FirstAidGuide,
+        RequiresDoctorDecision = incident.IncidentDefinition?.RequiresDoctorDecision ?? false,
+        MedicalDecision = incident.MedicalDecision,
+        MedicalDecisionLabel = MedicalDecisions.Label(incident.MedicalDecision),
+        DecisionBy = incident.DecisionBy,
+        DecisionByName = incident.DecisionByNavigation?.FullName,
+        DecisionByPosition = incident.DecisionByNavigation?.StaffProfile?.Position,
+        DecisionNotes = incident.DecisionNotes,
+        DecisionAt = incident.DecisionAt
     };
 
     public static DoseDto ToDoseDto(MedicationRecord record) => new()

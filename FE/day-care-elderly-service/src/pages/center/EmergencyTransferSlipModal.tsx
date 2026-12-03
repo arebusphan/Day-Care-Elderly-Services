@@ -153,6 +153,21 @@ export function EmergencyTransferSlipModal({ incident, open, onClose }: Props) {
                   {incident.description}
                 </p>
               </div>
+              {incident.medicalDecisionLabel && (
+                <div className="mt-1.5 rounded-sm border border-teal-200 bg-teal-50/70 p-2 text-[11px]">
+                  <span className="font-semibold text-teal-900">
+                    {incident.medicalDecision === "TransferHospital"
+                      ? incident.decisionByName
+                        ? `Bác sĩ đồng ý duyệt chuyển viện: ${incident.decisionByName}`
+                        : "Đang chờ Bác sĩ đồng ý duyệt chuyển viện"
+                      : `Hướng xử lý: ${incident.medicalDecisionLabel}`}
+                  </span>
+                  {incident.decisionByName && incident.decisionAt && (
+                    <span className="text-slate-600"> (lúc {formatDateTimeVN(incident.decisionAt)})</span>
+                  )}
+                  {incident.decisionNotes && <p className="mt-0.5 text-slate-700">Y lệnh / ghi chú: {incident.decisionNotes}</p>}
+                </div>
+              )}
             </div>
           </div>
 

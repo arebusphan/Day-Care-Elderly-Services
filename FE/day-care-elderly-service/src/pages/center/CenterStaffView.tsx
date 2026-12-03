@@ -93,6 +93,8 @@ export const CenterStaffView: React.FC = () => {
       email: "",
       phoneNumber: "",
       temporaryPassword: "Staff@" + Math.floor(100000 + Math.random() * 900000),
+      position: "Điều dưỡng",
+      qualification: "",
     });
     setAddErrors([]);
     setShowAddModal(true);
@@ -312,9 +314,22 @@ export const CenterStaffView: React.FC = () => {
               ) : (
                 staffList.map((staff) => (
                   <tr key={staff.userId} className="hover:bg-slate-50/80 transition">
-                    {/* Họ tên & Email */}
+                    {/* Họ tên & Email & Chức vụ */}
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-900">{staff.fullName}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-slate-900">{staff.fullName}</span>
+                        {staff.position && (
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
+                              staff.isMedicalStaff
+                                ? "bg-teal-50 text-teal-700 border-teal-200"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}
+                          >
+                            {staff.position}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-slate-500">{staff.email}</div>
                     </td>
 
@@ -519,15 +534,28 @@ export const CenterStaffView: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại</label>
-                <input
-                  type="tel"
-                  placeholder="0912345678"
-                  value={addFormData.phoneNumber || ""}
-                  onChange={(e) => setAddFormData({ ...addFormData, phoneNumber: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại</label>
+                  <input
+                    type="tel"
+                    placeholder="0912345678"
+                    value={addFormData.phoneNumber || ""}
+                    onChange={(e) => setAddFormData({ ...addFormData, phoneNumber: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Chức vụ</label>
+                  <select
+                    value={addFormData.position || "Điều dưỡng"}
+                    onChange={(e) => setAddFormData({ ...addFormData, position: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                  >
+                    <option value="Điều dưỡng">Nhân viên / Điều dưỡng</option>
+                    <option value="Bác sĩ">Bác sĩ (Duyệt chuyển viện)</option>
+                  </select>
+                </div>
               </div>
 
               <div>

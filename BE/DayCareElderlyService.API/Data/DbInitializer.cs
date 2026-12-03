@@ -337,6 +337,9 @@ public static class DbInitializer
             ";
             await context.Database.ExecuteSqlRawAsync(syncPasswordResetSql);
 
+            // 2.9. Đồng bộ bảng IncidentDefinitions & các cột quyết định y tế / bác sĩ trên IncidentReports
+            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(context);
+
             // 3. Seed Roles
             var defaultRoles = new List<Role>
             {
@@ -905,6 +908,7 @@ public static class DbInitializer
         // --- 3 Staff (email chuẩn + migrate từ *.demo@ nếu còn) ---
         var staffSpecs = new (string Email, string LegacyEmail, string FullName, string Phone, string Position)[]
         {
+            ("doctor1@daycare.com", "doctor1.demo@daycare.com", "BS. Nguyễn Minh Tâm", "0911000009", "Bác sĩ"),
             ("staff1@daycare.com", "staff1.demo@daycare.com", "Nguyễn Thị Lan (Demo Staff)", "0911000001", "Điều dưỡng"),
             ("staff2@daycare.com", "staff2.demo@daycare.com", "Trần Văn Minh (Demo Staff)", "0911000002", "Nhân viên chăm sóc"),
             ("staff3@daycare.com", "staff3.demo@daycare.com", "Lê Thu Hà (Demo Staff)", "0911000003", "Điều dưỡng trưởng"),

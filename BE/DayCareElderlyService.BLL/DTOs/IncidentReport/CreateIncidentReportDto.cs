@@ -10,11 +10,11 @@ public class CreateIncidentReportDto
 
     public int? CenterId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng nhập loại sự cố.")]
+    public int? IncidentDefinitionId { get; set; }
+
     [StringLength(100, ErrorMessage = "Loại sự cố tối đa 100 ký tự.")]
     public string IncidentType { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng chọn mức độ nghiêm trọng.")]
     public string Severity { get; set; } = "Medium";
 
     [Required(ErrorMessage = "Mô tả sự cố không được để trống.")]

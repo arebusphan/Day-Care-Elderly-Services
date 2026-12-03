@@ -15,6 +15,7 @@ public class UserRepository : Repository<User>, IUserRepository
     {
         return await _dbSet
             .Include(u => u.Roles)
+            .Include(u => u.StaffProfile)
             .FirstOrDefaultAsync(u => u.Email.ToLower() == email.Trim().ToLower());
     }
 
@@ -22,6 +23,7 @@ public class UserRepository : Repository<User>, IUserRepository
     {
         return await _dbSet
             .Include(u => u.Roles)
+            .Include(u => u.StaffProfile)
             .FirstOrDefaultAsync(u => u.UserId == userId);
     }
 

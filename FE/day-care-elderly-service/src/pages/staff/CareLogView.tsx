@@ -7,6 +7,10 @@ import { careTypeLabels, incidentStatusLabels, incidentTypeLabels, severityLabel
 import scheduleService, { CONDITION_LABELS, ROLE_LABELS, STATUS_LABELS } from "../../services/scheduleService";
 import type { ScheduleDay, ScheduleItem, ScheduleStatus, ScheduleWeek } from "../../services/scheduleService";
 import { useAuth } from "../../context/AuthContext";
+import incidentDefinitionService from "../../services/incidentDefinitionService";
+import type { IncidentDefinition } from "../../services/incidentDefinitionService";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 
 /** Mục staff sửa được: các loại ghi tay + bỏ qua (không sửa chỉ số, thuốc, xác nhận / chốt ngày) */
 const EDITABLE_TYPES = ["MEAL", "HYGIENE", "NAP", "MOOD", "ACTIVITY", "NOTE", "SKIP"];
@@ -64,6 +68,7 @@ const CareLogView: React.FC = () => {
   const [internal, setInternal] = useState(false);
   const [doses, setDoses] = useState<DoseRecord[]>([]);
   const [incidents, setIncidents] = useState<StaffIncident[]>([]);
+  const [incidentDefs, setIncidentDefs] = useState<IncidentDefinition[]>([]);
   const [doseNotes, setDoseNotes] = useState<Record<number, string>>({});
   const [incidentType, setIncidentType] = useState("OTHER");
   const [incidentDescription, setIncidentDescription] = useState("");
@@ -116,10 +121,37 @@ const CareLogView: React.FC = () => {
   };
 
   const refreshExtras = async () => {
-    const [doseRows, incidentRows] = await Promise.all([careLogService.getTodayDoses(), careLogService.getIncidents(undefined, 30)]);
+    const [doseRows, incidentRows, defRes] = await Promise.all([
+      careLogService.getTodayDoses(),
+      careLogService.getIncidents(undefined, 30),
+      incidentDefinitionService.list().catch(() => ({ success: false, data: [] as IncidentDefinition[] })),
+    ]);
     setDoses(doseRows);
     setIncidents(incidentRows);
+    if (defRes.data && defRes.data.length > 0) {
+      setIncidentDefs(defRes.data);
+      setIncidentType((cur) => (cur === "OTHER" ? defRes.data![0].code : cur));
+    }
   };
+
+  const incidentDefOptions = useMemo<SearchableSelectOption[]>(
+    () => [
+      ...incidentDefs.map((d) => ({
+        value: d.code,
+        label: d.name,
+        badge: severityLabels[d.defaultSeverity] ?? d.defaultSeverity,
+        subLabel: `${d.category}${d.criteria ? ` · ${d.criteria}` : ""}`,
+        keywords: `${d.code} ${d.category} ${d.criteria ?? ""}`,
+      })),
+      { value: "OTHER", label: "Sự cố khác", badge: "Tùy chỉnh", subLabel: "Nhập mô tả tình huống phát sinh" },
+    ],
+    [incidentDefs]
+  );
+
+  const selectedIncidentDef = useMemo(
+    () => incidentDefs.find((d) => d.code === incidentType) ?? null,
+    [incidentDefs, incidentType]
+  );
 
   const loadSchedule = async (elderlyId = selectedId) => {
     if (elderlyId === null) { setSchedule(null); setWeek(null); return; }
@@ -311,7 +343,12 @@ const CareLogView: React.FC = () => {
     if (!selectedId || !incidentDescription.trim()) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      await careLogService.createIncident({ elderlyId: selectedId, incidentType, description: incidentDescription.trim() });
+      await careLogService.createIncident({
+        elderlyId: selectedId,
+        incidentType: selectedIncidentDef ? selectedIncidentDef.name : incidentType,
+        severity: selectedIncidentDef?.defaultSeverity,
+        description: incidentDescription.trim(),
+      });
       setIncidentDescription(""); setNotice("Đã gửi báo cáo sự cố."); await refreshExtras();
     } catch (err: any) { setError(err?.response?.data?.message || "Không gửi được báo cáo sự cố."); }
     finally { setSaving(false); }
@@ -464,13 +501,29 @@ const CareLogView: React.FC = () => {
           </section>
 
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "incidents" ? "" : "hidden"}`}>
-            <h3 className="font-semibold text-slate-800">Báo sự cố / cảnh báo</h3>
-            {selected && <form onSubmit={handleCreateIncident} className="mt-3 grid gap-3 md:grid-cols-[190px_1fr_auto]">
-              <select value={incidentType} onChange={(event) => setIncidentType(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="OTHER">Sự cố khác</option><option value="STROKE">Nghi đột quỵ (khẩn)</option><option value="LOST">Mất dấu (khẩn)</option><option value="FALL">Ngã</option><option value="VITALS_ALERT">Cảnh báo chỉ số</option></select>
-              <input value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} required maxLength={2000} placeholder={`Mô tả sự cố của ${selected.fullName}`} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <button type="submit" disabled={saving} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Gửi báo cáo</button>
+            <h3 className="font-semibold text-slate-800">Báo sự cố / cảnh báo theo danh mục chuẩn</h3>
+            {selected && <form onSubmit={handleCreateIncident} className="mt-3 space-y-2.5">
+              <div className="grid gap-3 md:grid-cols-[280px_1fr_auto]">
+                <SearchableSelect
+                  options={incidentDefOptions}
+                  value={incidentType}
+                  onValueChange={setIncidentType}
+                  placeholder="Tìm & chọn loại sự cố..."
+                  searchPlaceholder="Tìm tên sự cố, dấu hiệu, mức độ..."
+                />
+                <input value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} required maxLength={2000} placeholder={`Mô tả sự cố của ${selected.fullName}`} className="h-9 rounded-lg border border-slate-300 px-3 text-sm" />
+                <button type="submit" disabled={saving} className="h-9 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Gửi báo cáo</button>
+              </div>
+              {selectedIncidentDef && <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-2.5 text-xs text-slate-700 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-teal-900">
+                  <span>Mức độ chuẩn: {severityLabels[selectedIncidentDef.defaultSeverity] ?? selectedIncidentDef.defaultSeverity}</span>
+                  {selectedIncidentDef.requiresDoctorDecision && <span className="rounded bg-white px-1.5 py-0.5 border border-teal-300 text-teal-800">Lưu ý: cần Bác sĩ duyệt nếu chuyển viện</span>}
+                </div>
+                {selectedIncidentDef.criteria && <p><b>Dấu hiệu nhận biết:</b> {selectedIncidentDef.criteria}</p>}
+                {selectedIncidentDef.firstAidGuide && <p><b>Sơ cứu ban đầu:</b> {selectedIncidentDef.firstAidGuide}</p>}
+              </div>}
             </form>}
-            <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-rose-100 bg-rose-50/50 p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium text-slate-800">{incidentTypeLabels[incident.incidentType] ?? incident.incidentType} · {incident.elderlyName}</p><span className="text-xs font-semibold text-rose-700">Mức {(severityLabels[incident.severity] ?? incident.severity).toLowerCase()} · {incidentStatusLabels[incident.status] ?? incident.status}</span></div><p className="mt-1 text-sm text-slate-700">{incident.description}</p><p className="mt-1 text-xs text-slate-500">Xảy ra {new Date(incident.occurredAt).toLocaleString("vi-VN")} · Báo bởi {incident.reportedByName}</p>{incident.resolutionNotes && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-slate-600">Kết quả xử lý: {incident.resolutionNotes}</p>}{incident.status !== "Resolved" && <div className="mt-3 flex flex-wrap gap-2">{incident.status === "Open" && <button type="button" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await careLogService.updateIncident(incident.incidentId, "InProgress"); await refreshExtras(); setNotice("Đã nhận xử lý sự cố."); } catch (err: any) { setError(err?.response?.data?.message || "Không cập nhật được sự cố."); } finally { setSaving(false); } }} className="rounded-lg border px-3 py-1.5 text-xs">Nhận xử lý</button>}<button type="button" disabled={saving} onClick={() => { setResolveNote(""); setDialog({ kind: "resolve", incident }); }} className="rounded-lg border px-3 py-1.5 text-xs">Đánh dấu đã xử lý</button></div>}</article>)}</div>
+            <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-rose-100 bg-rose-50/50 p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium text-slate-800">{incidentTypeLabels[incident.incidentType] ?? incident.incidentType} · {incident.elderlyName}</p><span className="text-xs font-semibold text-rose-700">Mức {(severityLabels[incident.severity] ?? incident.severity).toLowerCase()} · {incidentStatusLabels[incident.status] ?? incident.status}</span></div><p className="mt-1 text-sm text-slate-700">{incident.description}</p><p className="mt-1 text-xs text-slate-500">Xảy ra {new Date(incident.occurredAt).toLocaleString("vi-VN")} · Báo bởi {incident.reportedByName}</p>{incident.medicalDecisionLabel && <p className="mt-1.5 rounded bg-teal-50 border border-teal-200 px-2.5 py-1.5 text-xs text-teal-900"><b>{incident.medicalDecision === "TransferHospital" ? (incident.decisionByName ? `Bác sĩ duyệt chuyển viện (${incident.decisionByName}):` : "Chờ Bác sĩ duyệt chuyển viện:") : "Hướng xử lý:"}</b> {incident.medicalDecisionLabel}{incident.decisionNotes ? ` — ${incident.decisionNotes}` : ""}</p>}{incident.resolutionNotes && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-slate-600">Kết quả xử lý: {incident.resolutionNotes}</p>}{incident.status !== "Resolved" && <div className="mt-3 flex flex-wrap gap-2">{incident.status === "Open" && <button type="button" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await careLogService.updateIncident(incident.incidentId, "InProgress"); await refreshExtras(); setNotice("Đã nhận xử lý sự cố."); } catch (err: any) { setError(err?.response?.data?.message || "Không cập nhật được sự cố."); } finally { setSaving(false); } }} className="rounded-lg border px-3 py-1.5 text-xs">Nhận xử lý</button>}<button type="button" disabled={saving} onClick={() => { setResolveNote(""); setDialog({ kind: "resolve", incident }); }} className="rounded-lg border px-3 py-1.5 text-xs">Đánh dấu đã xử lý</button></div>}</article>)}</div>
           </section>
 
         </div>

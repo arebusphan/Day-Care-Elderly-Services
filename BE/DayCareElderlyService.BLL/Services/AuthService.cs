@@ -262,6 +262,8 @@ public class AuthService : IAuthService
             FullName = user.FullName,
             PhoneNumber = user.PhoneNumber,
             IsActive = user.IsActive,
+            Position = user.StaffProfile?.Position,
+            Qualification = user.StaffProfile?.Qualification,
             CreatedAt = user.CreatedAt,
             UpdatedAt = user.UpdatedAt,
             Roles = user.Roles?.Select(r => r.RoleName).ToList() ?? new List<string>()

@@ -20,4 +20,10 @@ public class CreateCenterStaffDto
     [Required(ErrorMessage = "Mật khẩu tạm là bắt buộc.")]
     [MinLength(6, ErrorMessage = "Mật khẩu tạm phải có ít nhất 6 ký tự.")]
     public string TemporaryPassword { get; set; } = string.Empty;
+
+    [StringLength(100, ErrorMessage = "Chức vụ tối đa 100 ký tự.")]
+    public string? Position { get; set; }
+
+    [StringLength(300, ErrorMessage = "Chứng chỉ / bằng cấp tối đa 300 ký tự.")]
+    public string? Qualification { get; set; }
 }

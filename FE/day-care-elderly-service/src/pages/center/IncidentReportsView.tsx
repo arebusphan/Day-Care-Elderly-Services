@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Activity, AlertTriangle, Building2, Eye, FileText, Loader2, Package, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  BookOpenCheck,
+  Eye,
+  FileText,
+  Info,
+  Loader2,
+  Package,
+  Plus,
+  RefreshCw,
+  Search,
+  Stethoscope,
+  Trash2,
+} from "lucide-react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +23,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import type { SearchableSelectOption } from "@/components/ui/searchable-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Dialog,
@@ -27,21 +44,30 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import api from "../../services/api";
+import incidentDefinitionService from "../../services/incidentDefinitionService";
+import type { IncidentDefinition } from "../../services/incidentDefinitionService";
 import incidentReportService, {
   INCIDENT_SEVERITY_LABEL,
   INCIDENT_STATUS_LABEL,
+  MEDICAL_DECISION_LABEL,
 } from "../../services/incidentReportService";
-import type { IncidentReport, IncidentSeverity, IncidentStatus } from "../../services/incidentReportService";
+import type {
+  ElderlyOption,
+  IncidentReport,
+  IncidentSeverity,
+  IncidentStatus,
+} from "../../services/incidentReportService";
 import type { PagedResult } from "../../types/common";
 import TablePagination from "../../components/TablePagination";
 import IncidentDetailDialog from "./IncidentDetailDialog";
+import IncidentDefinitionsPanel from "./IncidentDefinitionsPanel";
 import EmergencyTransferSlipModal from "./EmergencyTransferSlipModal";
 import { StatCard } from "../../components/StatCard";
 import { formatDateTimeVN } from "../../lib/date";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
+const CUSTOM_DEFINITION = "CUSTOM";
 
 const errMsg = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
@@ -52,6 +78,14 @@ const statusItems = [
 ];
 const severityItems = Object.entries(INCIDENT_SEVERITY_LABEL).map(([value, label]) => ({ value, label }));
 const severityFilterItems = [{ value: ALL, label: "Mọi mức độ" }, ...severityItems];
+const decisionFilterItems = [
+  { value: ALL, label: "Mọi quyết định" },
+  { value: "PENDING", label: "Chờ Bác sĩ duyệt chuyển viện" },
+  { value: "APPROVED", label: "Bác sĩ đã duyệt chuyển viện" },
+  { value: "Monitor", label: MEDICAL_DECISION_LABEL.Monitor },
+  { value: "FirstAid", label: MEDICAL_DECISION_LABEL.FirstAid },
+  { value: "ConsultFamily", label: MEDICAL_DECISION_LABEL.ConsultFamily },
+];
 const supplyItems = [
   { value: ALL, label: "Vật tư: tất cả" },
   { value: "true", label: "Đã xác nhận vật tư" },
@@ -77,21 +111,9 @@ const toLocalInput = (iso?: string | null) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-interface ElderlyOption {
-  value: string;
-  label: string;
-}
-
-const DEFAULT_ELDERLY_OPTIONS: ElderlyOption[] = [
-  { value: "1", label: "Cụ Nguyễn Văn An (Mã: ELD-0001)" },
-  { value: "2", label: "Cụ Trần Thị Bình (Mã: ELD-0002)" },
-  { value: "3", label: "Cụ Lê Văn Cường (Mã: ELD-0003)" },
-  { value: "4", label: "Cụ Phạm Thị Dung (Mã: ELD-0004)" },
-  { value: "5", label: "Cụ Hoàng Văn Em (Mã: ELD-0005)" },
-];
-
 interface EditForm {
   elderlyId: string | null;
+  selectedDefinitionKey: string;
   incidentType: string;
   severity: IncidentSeverity;
   description: string;
@@ -105,11 +127,14 @@ export function IncidentReportsView() {
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [elderlyFilter, setElderlyFilter] = useState("");
   const [status, setStatus] = useState(ALL);
   const [severity, setSeverity] = useState(ALL);
+  const [decisionFilter, setDecisionFilter] = useState(ALL);
   const [supply, setSupply] = useState(ALL);
 
-  const [elderlyOptions, setElderlyOptions] = useState<ElderlyOption[]>(DEFAULT_ELDERLY_OPTIONS);
+  const [elderlyList, setElderlyList] = useState<ElderlyOption[]>([]);
+  const [definitions, setDefinitions] = useState<IncidentDefinition[]>([]);
 
   // chi tiết / xử lý
   const [detail, setDetail] = useState<IncidentReport | null>(null);
@@ -123,6 +148,26 @@ export function IncidentReportsView() {
 
   const [toDelete, setToDelete] = useState<IncidentReport | null>(null);
 
+  const loadDefinitions = useCallback(async () => {
+    try {
+      const res = await incidentDefinitionService.list({ includeInactive: false });
+      if (res.success && res.data) setDefinitions(res.data);
+    } catch {
+      /* bỏ qua nếu lỗi mạng tạm thời */
+    }
+  }, []);
+
+  const loadElderlyOptions = useCallback(async () => {
+    try {
+      const res = await incidentReportService.getElderlyOptions();
+      if (res.success && res.data) {
+        setElderlyList(res.data);
+      }
+    } catch {
+      setElderlyList([]);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -130,8 +175,10 @@ export function IncidentReportsView() {
         pageNumber: page,
         pageSize: PAGE_SIZE,
         search: search || undefined,
+        elderlyId: elderlyFilter ? Number(elderlyFilter) : undefined,
         status: status === ALL ? undefined : status,
         severity: severity === ALL ? undefined : severity,
+        medicalDecision: decisionFilter === ALL ? undefined : decisionFilter,
         isSupplyConfirmed: supply === ALL ? undefined : supply === "true",
       });
       if (res.success && res.data) setData(res.data);
@@ -141,11 +188,16 @@ export function IncidentReportsView() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, severity, supply]);
+  }, [page, search, elderlyFilter, status, severity, decisionFilter, supply]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    loadDefinitions();
+    loadElderlyOptions();
+  }, [loadDefinitions, loadElderlyOptions]);
 
   // debounce ô tìm kiếm
   useEffect(() => {
@@ -156,24 +208,49 @@ export function IncidentReportsView() {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  useEffect(() => {
-    api
-      .get("/api/center/elderly")
-      .then((res) => {
-        const list = (res.data?.data ?? []) as { elderlyId: number; fullName: string }[];
-        if (list && list.length > 0) {
-          setElderlyOptions(
-            list.map((e) => ({
-              value: String(e.elderlyId),
-              label: `${e.fullName} (Mã: ELD-${String(e.elderlyId).padStart(4, "0")})`,
-            }))
-          );
-        } else {
-          setElderlyOptions(DEFAULT_ELDERLY_OPTIONS);
-        }
-      })
-      .catch(() => setElderlyOptions(DEFAULT_ELDERLY_OPTIONS));
-  }, []);
+  const elderlySelectOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      elderlyList.map((e) => ({
+        value: String(e.elderlyId),
+        label: e.fullName,
+        badge: e.memberCode,
+        subLabel: [
+          e.mobilityStatus === "Support" ? "Cần hỗ trợ" : "Bình thường",
+          e.allergies ? `Dị ứng: ${e.allergies}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        keywords: `${e.memberCode} ${e.medicalHistory ?? ""} ${e.allergies ?? ""}`,
+      })),
+    [elderlyList]
+  );
+
+  const definitionSelectOptions = useMemo<SearchableSelectOption[]>(
+    () => [
+      ...definitions.map((d) => ({
+        value: String(d.definitionId),
+        label: d.name,
+        badge: INCIDENT_SEVERITY_LABEL[d.defaultSeverity] ?? d.defaultSeverity,
+        badgeClassName: SEVERITY_CLASS[d.defaultSeverity] ?? "",
+        subLabel: `${d.category}${d.criteria ? ` · ${d.criteria}` : ""}`,
+        keywords: `${d.code} ${d.category} ${d.criteria ?? ""}`,
+      })),
+      {
+        value: CUSTOM_DEFINITION,
+        label: "Sự cố khác (nhập thủ công)",
+        badge: "Tùy chỉnh",
+        subLabel: "Dùng khi tình huống chưa có trong danh mục sự cố chuẩn",
+        keywords: "khac tuy chinh custom",
+      },
+    ],
+    [definitions]
+  );
+
+  const activeDefinition = useMemo(() => {
+    if (!form || form.selectedDefinitionKey === CUSTOM_DEFINITION || !form.selectedDefinitionKey) return null;
+    const id = Number(form.selectedDefinitionKey);
+    return definitions.find((d) => d.definitionId === id) ?? null;
+  }, [form, definitions]);
 
   const onFilter = (setter: (v: string) => void) => (v: unknown) => {
     setter((v as string) ?? ALL);
@@ -200,11 +277,13 @@ export function IncidentReportsView() {
   };
 
   const openCreate = () => {
+    const firstDef = definitions[0];
     setEditingId(null);
     setForm({
-      elderlyId: elderlyOptions.length > 0 ? elderlyOptions[0].value : "1",
-      incidentType: "",
-      severity: "Medium",
+      elderlyId: elderlyList[0] ? String(elderlyList[0].elderlyId) : "",
+      selectedDefinitionKey: firstDef ? String(firstDef.definitionId) : CUSTOM_DEFINITION,
+      incidentType: firstDef ? firstDef.name : "",
+      severity: firstDef ? firstDef.defaultSeverity : "Medium",
       description: "",
       occurredAt: toLocalInput(),
       resolutionNotes: "",
@@ -215,8 +294,12 @@ export function IncidentReportsView() {
   const openEdit = (i: IncidentReport) => {
     setDetail(null);
     setEditingId(i.incidentId);
+    const matchedDef =
+      (i.incidentDefinitionId && definitions.find((d) => d.definitionId === i.incidentDefinitionId)) ||
+      definitions.find((d) => d.name === i.incidentType || d.code === i.incidentType);
     setForm({
       elderlyId: String(i.elderlyId),
+      selectedDefinitionKey: matchedDef ? String(matchedDef.definitionId) : CUSTOM_DEFINITION,
       incidentType: i.incidentType,
       severity: i.severity,
       description: i.description,
@@ -226,14 +309,39 @@ export function IncidentReportsView() {
     setFormOpen(true);
   };
 
+  const handleDefinitionChange = (nextKey: string) => {
+    if (!form) return;
+    if (nextKey === CUSTOM_DEFINITION) {
+      setForm({
+        ...form,
+        selectedDefinitionKey: CUSTOM_DEFINITION,
+        incidentType: definitions.some((d) => d.name === form.incidentType) ? "" : form.incidentType,
+      });
+      return;
+    }
+    const def = definitions.find((d) => String(d.definitionId) === nextKey);
+    if (!def) return;
+    setForm({
+      ...form,
+      selectedDefinitionKey: nextKey,
+      incidentType: def.name,
+      severity: def.defaultSeverity,
+    });
+  };
+
   const saveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
     if (!editingId && !form.elderlyId) return toast.error("Vui lòng chọn người cao tuổi.");
-    if (!form.incidentType.trim() || !form.description.trim()) return toast.error("Nhập loại và mô tả sự cố.");
+    if (!form.incidentType.trim() || !form.description.trim()) return toast.error("Vui lòng chọn loại sự cố và nhập mô tả.");
     setSaving(true);
     try {
+      const defId =
+        form.selectedDefinitionKey && form.selectedDefinitionKey !== CUSTOM_DEFINITION
+          ? Number(form.selectedDefinitionKey)
+          : undefined;
       const common = {
+        incidentDefinitionId: defId,
         incidentType: form.incidentType.trim(),
         severity: form.severity,
         description: form.description.trim(),
@@ -279,203 +387,292 @@ export function IncidentReportsView() {
     const items = data?.items ?? [];
     const totalItems = data?.totalItems ?? 0;
     const open = items.filter((i) => i.status !== "Resolved").length;
-    const hospital = items.filter((i) => !!i.hospitalName).length;
+    const pendingDecision = items.filter(
+      (i) => (i.medicalDecision === "TransferHospital" || !!i.hospitalName) && !i.decisionBy
+    ).length;
     const totalCharge = items.reduce((sum, i) => sum + (i.supplyChargeAmount || 0), 0);
-    return { totalItems, open, hospital, totalCharge };
+    return { totalItems, open, pendingDecision, totalCharge };
   }, [data]);
 
   return (
     <div className="space-y-4">
-      {/* 4 Thẻ KPI Tóm tắt Sự cố & Chi phí Vật tư */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Tổng số sự cố ghi nhận"
-          value={kpiStats.totalItems}
-          hint="Hồ sơ quản lý bán trú"
-          icon={AlertTriangle}
-          tone="default"
-        />
-        <StatCard
-          label="Sự cố đang xử lý"
-          value={kpiStats.open}
-          hint={kpiStats.open > 0 ? "Cần theo dõi sát diễn biến" : "Không có ca tồn đọng"}
-          icon={Activity}
-          tone={kpiStats.open > 0 ? "warn" : "good"}
-        />
-        <StatCard
-          label="Chuyển viện khẩn cấp"
-          value={kpiStats.hospital}
-          hint="Đã điều chuyển bệnh viện"
-          icon={Building2}
-          tone={kpiStats.hospital > 0 ? "bad" : "default"}
-        />
-        <StatCard
-          label="Phụ phí vật tư sơ cứu"
-          value={`${kpiStats.totalCharge.toLocaleString("vi-VN")} đ`}
-          hint="Khoản tính riêng theo hóa đơn"
-          icon={Package}
-          tone="default"
-        />
-      </div>
+      <Tabs defaultValue="incidents" className="flex flex-col gap-4">
+        <TabsList className="w-fit">
+          <TabsTrigger value="incidents" className="gap-1.5 px-3">
+            <AlertTriangle className="size-3.5" /> Báo cáo & Xử lý sự cố
+          </TabsTrigger>
+          <TabsTrigger value="definitions" className="gap-1.5 px-3">
+            <BookOpenCheck className="size-3.5" /> Danh mục sự cố chuẩn ({definitions.length})
+          </TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="size-4 text-orange-600" /> Báo cáo sự cố
-          </CardTitle>
-          <CardDescription>
-            Theo dõi, xử lý và xác nhận vật tư cho các sự cố của người cao tuổi
-            {data ? ` · ${openCount} chưa xử lý trên trang này` : ""}.
-          </CardDescription>
-          <CardAction className="flex gap-2">
-            <Button variant="outline" size="icon" title="Tải lại" onClick={load}>
-              <RefreshCw />
-            </Button>
-            <Button onClick={openCreate}>
-              <Plus /> Ghi nhận sự cố
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-8"
-                placeholder="Tìm theo tên, loại sự cố..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-            </div>
-            <Select items={statusItems} value={status} onValueChange={onFilter(setStatus)}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statusItems.map((it) => (
-                  <SelectItem key={it.value} value={it.value}>
-                    {it.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select items={severityFilterItems} value={severity} onValueChange={onFilter(setSeverity)}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {severityFilterItems.map((it) => (
-                  <SelectItem key={it.value} value={it.value}>
-                    {it.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select items={supplyItems} value={supply} onValueChange={onFilter(setSupply)}>
-              <SelectTrigger className="w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {supplyItems.map((it) => (
-                  <SelectItem key={it.value} value={it.value}>
-                    {it.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <TabsContent value="incidents" className="space-y-4">
+          {/* 4 Thẻ KPI Tóm tắt Sự cố & Quyết định Y tế */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Tổng số sự cố ghi nhận"
+              value={kpiStats.totalItems}
+              hint="Hồ sơ quản lý bán trú"
+              icon={AlertTriangle}
+              tone="default"
+            />
+            <StatCard
+              label="Sự cố đang xử lý"
+              value={kpiStats.open}
+              hint={kpiStats.open > 0 ? "Cần theo dõi sát diễn biến" : "Không có ca tồn đọng"}
+              icon={Activity}
+              tone={kpiStats.open > 0 ? "warn" : "good"}
+            />
+            <StatCard
+              label="Chờ Bác sĩ duyệt chuyển viện"
+              value={kpiStats.pendingDecision}
+              hint={kpiStats.pendingDecision > 0 ? "Cần Bác sĩ đồng ý duyệt" : "Không có ca chờ duyệt"}
+              icon={Stethoscope}
+              tone={kpiStats.pendingDecision > 0 ? "bad" : "good"}
+            />
+            <StatCard
+              label="Phụ phí vật tư sơ cứu"
+              value={`${kpiStats.totalCharge.toLocaleString("vi-VN")} đ`}
+              hint="Khoản tính riêng theo hóa đơn"
+              icon={Package}
+              tone="default"
+            />
           </div>
 
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Thời điểm</TableHead>
-                <TableHead>Người cao tuổi</TableHead>
-                <TableHead>Loại sự cố</TableHead>
-                <TableHead>Mức độ</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Vật tư</TableHead>
-                <TableHead className="text-right">Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading && !data ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center">
-                    <Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" />
-                  </TableCell>
-                </TableRow>
-              ) : !data || data.items.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                    Không có sự cố nào.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                data.items.map((i) => (
-                  <TableRow key={i.incidentId} className={loading ? "opacity-60" : ""}>
-                    <TableCell className="text-xs">{formatDateTimeVN(i.occurredAt)}</TableCell>
-                    <TableCell className="font-medium">{i.elderlyName}</TableCell>
-                    <TableCell className="max-w-48 truncate">{i.incidentType}</TableCell>
-                    <TableCell>
-                      <Badge className={SEVERITY_CLASS[i.severity] ?? ""}>
-                        {INCIDENT_SEVERITY_LABEL[i.severity] ?? i.severity}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_VARIANT[i.status] ?? "outline"}>
-                        {INCIDENT_STATUS_LABEL[i.status] ?? i.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Switch
-                        checked={i.isSupplyConfirmed}
-                        onCheckedChange={(v) => toggleSupply(i, v)}
-                        aria-label="Xác nhận vật tư"
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex gap-1">
-                        {i.hospitalName && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="In phiếu bàn giao chuyển viện"
-                            onClick={() => setSlipIncident(i)}
-                          >
-                            <FileText className="size-4 text-sky-600" />
-                          </Button>
-                        )}
-                        <Button variant="ghost" size="icon" title="Chi tiết & xử lý" onClick={() => openDetail(i)}>
-                          <Eye />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={i.isSupplyConfirmed ? "Đã xác nhận vật tư — không thể xóa" : "Xóa"}
-                          disabled={i.isSupplyConfirmed}
-                          onClick={() => setToDelete(i)}
-                        >
-                          <Trash2 className="text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-          {data && (
-            <TablePagination
-              page={data.pageNumber}
-              totalPages={data.totalPages}
-              totalItems={data.totalItems}
-              onPageChange={setPage}
-            />
-          )}
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <AlertTriangle className="size-4 text-orange-600" /> Báo cáo sự cố & Phân luồng Y tế
+              </CardTitle>
+              <CardDescription>
+                Ghi nhận sự cố theo danh mục chuẩn, theo dõi quyết định từ Bác sĩ / Y tế và xác nhận vật tư tiêu hao
+                {data ? ` · ${openCount} chưa đóng trên trang này` : ""}.
+              </CardDescription>
+              <CardAction className="flex gap-2">
+                <Button variant="outline" size="icon" title="Tải lại" onClick={load}>
+                  <RefreshCw />
+                </Button>
+                <Button onClick={openCreate}>
+                  <Plus /> Ghi nhận sự cố
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:w-56">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    className="pl-8"
+                    placeholder="Tìm loại sự cố, mô tả, Bác sĩ..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                  />
+                </div>
 
-      {/* Chi tiết: xử lý, chuyển viện, vật tư (trừ kho + phí), ảnh */}
+                <div className="w-full sm:w-64">
+                  <SearchableSelect
+                    options={elderlySelectOptions}
+                    value={elderlyFilter}
+                    onValueChange={(v) => {
+                      setElderlyFilter(v);
+                      setPage(1);
+                    }}
+                    placeholder="Lọc theo người cao tuổi"
+                    searchPlaceholder="Tìm tên hoặc mã cụ (VD: Nguyễn, LD-0001)..."
+                    allowClear
+                    clearLabel="Tất cả người cao tuổi"
+                  />
+                </div>
+
+                <Select items={statusItems} value={status} onValueChange={onFilter(setStatus)}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusItems.map((it) => (
+                      <SelectItem key={it.value} value={it.value}>
+                        {it.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select items={severityFilterItems} value={severity} onValueChange={onFilter(setSeverity)}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {severityFilterItems.map((it) => (
+                      <SelectItem key={it.value} value={it.value}>
+                        {it.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select items={decisionFilterItems} value={decisionFilter} onValueChange={onFilter(setDecisionFilter)}>
+                  <SelectTrigger className="w-48">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {decisionFilterItems.map((it) => (
+                      <SelectItem key={it.value} value={it.value}>
+                        {it.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select items={supplyItems} value={supply} onValueChange={onFilter(setSupply)}>
+                  <SelectTrigger className="w-44">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {supplyItems.map((it) => (
+                      <SelectItem key={it.value} value={it.value}>
+                        {it.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Thời điểm</TableHead>
+                    <TableHead>Người cao tuổi</TableHead>
+                    <TableHead>Loại sự cố</TableHead>
+                    <TableHead>Mức độ</TableHead>
+                    <TableHead>Chuyển viện / Xử lý</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead>Vật tư</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading && !data ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center">
+                        <Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" />
+                      </TableCell>
+                    </TableRow>
+                  ) : !data || data.items.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                        Không có sự cố nào phù hợp.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    data.items.map((i) => (
+                      <TableRow key={i.incidentId} className={loading ? "opacity-60" : ""}>
+                        <TableCell className="text-xs">{formatDateTimeVN(i.occurredAt)}</TableCell>
+                        <TableCell className="font-medium">{i.elderlyName}</TableCell>
+                        <TableCell className="max-w-52">
+                          <div className="truncate font-medium" title={i.incidentType}>
+                            {i.incidentType}
+                          </div>
+                          {i.definitionCode && (
+                            <span className="text-[11px] font-mono text-muted-foreground">{i.definitionCode}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={SEVERITY_CLASS[i.severity] ?? ""}>
+                            {INCIDENT_SEVERITY_LABEL[i.severity] ?? i.severity}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {(i.medicalDecision === "TransferHospital" || !!i.hospitalName) && !i.decisionBy ? (
+                            <div className="space-y-0.5">
+                              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">
+                                Chờ Bác sĩ duyệt chuyển viện
+                              </Badge>
+                              {i.hospitalName && (
+                                <p className="text-[11px] text-muted-foreground truncate max-w-44" title={i.hospitalName}>
+                                  BV: {i.hospitalName}
+                                </p>
+                              )}
+                            </div>
+                          ) : i.medicalDecision === "TransferHospital" && i.decisionBy ? (
+                            <div className="space-y-0.5">
+                              <Badge variant="secondary" className="bg-teal-50 text-teal-800 border-teal-200">
+                                Bác sĩ đã duyệt chuyển viện
+                              </Badge>
+                              {i.decisionByName && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  {i.decisionByName}
+                                </p>
+                              )}
+                            </div>
+                          ) : i.medicalDecision ? (
+                            <Badge variant="secondary">
+                              {i.medicalDecisionLabel ?? MEDICAL_DECISION_LABEL[i.medicalDecision] ?? i.medicalDecision}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Xử lý tại trung tâm</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={STATUS_VARIANT[i.status] ?? "outline"}>
+                            {INCIDENT_STATUS_LABEL[i.status] ?? i.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Switch
+                            checked={i.isSupplyConfirmed}
+                            onCheckedChange={(v) => toggleSupply(i, v)}
+                            aria-label="Xác nhận vật tư"
+                          />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex gap-1">
+                            {i.hospitalName && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="In phiếu bàn giao chuyển viện"
+                                onClick={() => setSlipIncident(i)}
+                              >
+                                <FileText className="size-4 text-sky-600" />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" title="Chi tiết, quyết định Y tế & vật tư" onClick={() => openDetail(i)}>
+                              <Eye />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={i.isSupplyConfirmed ? "Đã xác nhận vật tư — không thể xóa" : "Xóa"}
+                              disabled={i.isSupplyConfirmed}
+                              onClick={() => setToDelete(i)}
+                            >
+                              <Trash2 className="text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+              {data && (
+                <TablePagination
+                  page={data.pageNumber}
+                  totalPages={data.totalPages}
+                  totalItems={data.totalItems}
+                  onPageChange={setPage}
+                />
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="definitions">
+          <IncidentDefinitionsPanel canManage={true} onDefinitionsChanged={loadDefinitions} />
+        </TabsContent>
+      </Tabs>
+
+      {/* Chi tiết: quyết định Bác sĩ / Y tế, xử lý, chuyển viện, vật tư (trừ kho + phí), ảnh */}
       <IncidentDetailDialog
         incident={detail}
         onClose={() => setDetail(null)}
@@ -485,36 +682,69 @@ export function IncidentReportsView() {
 
       {/* Tạo / sửa */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Sửa sự cố" : "Ghi nhận sự cố"}</DialogTitle>
+            <DialogTitle>{editingId ? "Sửa thông tin sự cố" : "Ghi nhận sự cố theo danh mục chuẩn"}</DialogTitle>
           </DialogHeader>
           {form && (
             <form id="incident-form" onSubmit={saveForm} className="grid gap-3">
               {!editingId && (
                 <div className="space-y-1.5">
                   <Label>Người cao tuổi *</Label>
-                  <Select
-                    items={elderlyOptions}
+                  <SearchableSelect
+                    options={elderlySelectOptions}
                     value={form.elderlyId}
-                    onValueChange={(v) => setForm({ ...form, elderlyId: v as string | null })}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Chọn người cao tuổi" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {elderlyOptions.map((it) => (
-                        <SelectItem key={it.value} value={it.value}>
-                          {it.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onValueChange={(v) => setForm({ ...form, elderlyId: v })}
+                    placeholder="Chọn người cao tuổi..."
+                    searchPlaceholder="Gõ tên, mã cụ (LD-0001) hoặc tiền sử..."
+                  />
                 </div>
               )}
+
+              <div className="space-y-1.5">
+                <Label>Chọn sự cố theo danh mục chuẩn *</Label>
+                <SearchableSelect
+                  options={definitionSelectOptions}
+                  value={form.selectedDefinitionKey}
+                  onValueChange={handleDefinitionChange}
+                  placeholder="Tìm theo tên sự cố, mã hoặc dấu hiệu..."
+                  searchPlaceholder="Gõ tên sự cố, triệu chứng, mức độ..."
+                />
+              </div>
+
+              {activeDefinition && (
+                <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-3 text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-teal-900">
+                      <Info className="size-3.5" /> Hướng dẫn đối chiếu: {activeDefinition.category}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge className={SEVERITY_CLASS[activeDefinition.defaultSeverity] ?? ""}>
+                        Mức độ chuẩn: {INCIDENT_SEVERITY_LABEL[activeDefinition.defaultSeverity]}
+                      </Badge>
+                      {activeDefinition.requiresDoctorDecision && (
+                        <Badge variant="outline" className="border-teal-300 bg-white text-teal-800">
+                          Cần Bác sĩ duyệt nếu chuyển viện
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  {activeDefinition.criteria && (
+                    <p className="text-slate-700">
+                      <strong>Dấu hiệu nhận biết:</strong> {activeDefinition.criteria}
+                    </p>
+                  )}
+                  {activeDefinition.firstAidGuide && (
+                    <p className="text-slate-700">
+                      <strong>Sơ cứu ban đầu:</strong> {activeDefinition.firstAidGuide}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="inc-type">Loại sự cố *</Label>
+                  <Label htmlFor="inc-type">Tên sự cố hiển thị *</Label>
                   <Input
                     id="inc-type"
                     maxLength={100}
@@ -543,6 +773,7 @@ export function IncidentReportsView() {
                   </Select>
                 </div>
               </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="inc-at">Thời điểm xảy ra</Label>
                 <Input
@@ -553,10 +784,10 @@ export function IncidentReportsView() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="inc-desc">Mô tả *</Label>
+                <Label htmlFor="inc-desc">Mô tả triệu chứng / hiện trường *</Label>
                 <Textarea
                   id="inc-desc"
-                  rows={4}
+                  rows={3}
                   maxLength={2000}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}

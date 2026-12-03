@@ -51,6 +51,12 @@ export interface FamilyIncident {
   hospitalTransferAt?: string | null;
   /** Phí vật tư tính riêng (F-14) */
   supplyChargeAmount?: number;
+  medicalDecision?: string | null;
+  medicalDecisionLabel?: string | null;
+  decisionByName?: string | null;
+  decisionByPosition?: string | null;
+  decisionNotes?: string | null;
+  decisionAt?: string | null;
 }
 
 interface ApiResponse<T> {

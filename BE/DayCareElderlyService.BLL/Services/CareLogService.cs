@@ -712,6 +712,7 @@ public class CareLogService : ICareLogService
 
     public async Task<ApiResponse<List<IncidentDto>>> GetIncidentsAsync(int userId, string? status, int days)
     {
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
         var staff = await GetStaffAsync(userId);
         if (staff == null)
         {
@@ -733,7 +734,11 @@ public class CareLogService : ICareLogService
 
     public async Task<ApiResponse<IncidentDto>> CreateIncidentAsync(int userId, CreateIncidentDto dto)
     {
-        var staff = await GetStaffAsync(userId);
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        var staff = await _context.Users
+            .Include(u => u.Roles)
+            .Include(u => u.StaffProfile)
+            .FirstOrDefaultAsync(u => u.UserId == userId && u.Roles.Any(r => r.RoleName == "Staff" || r.RoleName == "Admin"));
         if (staff == null)
         {
             return ApiResponse<IncidentDto>.Fail("Tài khoản chưa có hồ sơ nhân viên.");
@@ -745,17 +750,32 @@ public class CareLogService : ICareLogService
             return ApiResponse<IncidentDto>.Fail("Không tìm thấy người cao tuổi trong trung tâm của bạn.");
         }
 
-        var incidentType = dto.IncidentType.Trim();
-        var isUrgent = IncidentTypes.Urgent.Contains(incidentType.ToUpperInvariant());
-        if (isUrgent)
+        var rawType = dto.IncidentType.Trim();
+        var upperType = rawType.ToUpperInvariant();
+        var definition = await _context.IncidentDefinitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.IsActive && (d.Code == upperType || d.Name == rawType));
+
+        var incidentType = definition != null ? definition.Name : rawType;
+        var isUrgent = IncidentTypes.Urgent.Contains(upperType)
+            || string.Equals(definition?.Code, IncidentTypes.Stroke, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(definition?.Code, IncidentTypes.Lost, StringComparison.OrdinalIgnoreCase);
+
+        if (definition == null && isUrgent)
         {
-            incidentType = incidentType.ToUpperInvariant();
+            incidentType = upperType;
         }
+
+        var canOverrideSeverity = true;
 
         string? severity;
         if (isUrgent)
         {
             severity = IncidentSeverities.Critical;
+        }
+        else if (definition != null && (!canOverrideSeverity || string.IsNullOrWhiteSpace(dto.Severity)))
+        {
+            severity = definition.DefaultSeverity;
         }
         else if (string.IsNullOrWhiteSpace(dto.Severity))
         {
@@ -781,6 +801,7 @@ public class CareLogService : ICareLogService
         {
             ElderlyId = elderly.ElderlyId,
             ReportedBy = staff.UserId,
+            IncidentDefinitionId = definition?.DefinitionId,
             IncidentType = incidentType,
             Severity = severity,
             Description = dto.Description.Trim(),
@@ -788,7 +809,8 @@ public class CareLogService : ICareLogService
             ReportedAt = now,
             Status = IncidentStatuses.Open,
             Elderly = elderly,
-            ReportedByNavigation = staff
+            ReportedByNavigation = staff,
+            IncidentDefinition = definition
         };
         await _context.IncidentReports.AddAsync(incident);
 
@@ -796,6 +818,28 @@ public class CareLogService : ICareLogService
             isUrgent ? $"KHẨN CẤP: {elderly.FullName}" : $"Sự cố của {elderly.FullName}",
             incident.Description,
             "Incident", nameof(IncidentReport), incident.IncidentId);
+
+        if (severity == IncidentSeverities.High || severity == IncidentSeverities.Critical || definition?.RequiresDoctorDecision == true)
+        {
+            var medicalIds = await _context.Users
+                .Include(u => u.StaffProfile)
+                .Include(u => u.Roles)
+                .Where(u => u.IsActive && u.UserId != staff.UserId &&
+                    (u.Roles.Any(r => r.RoleName == "Center" || r.RoleName == "CenterManager")
+                     || u.StaffProfile != null))
+                .Select(u => new { u.UserId, Position = u.StaffProfile != null ? u.StaffProfile.Position : null, IsCenter = u.Roles.Any(r => r.RoleName == "Center" || r.RoleName == "CenterManager") })
+                .ToListAsync();
+
+            var targetIds = medicalIds
+                .Where(x => x.IsCenter || StaffTitles.IsMedicalDecisionMaker(x.Position))
+                .Select(x => x.UserId)
+                .ToList();
+
+            await CareLogShared.AddNotificationsAsync(_context, targetIds,
+                severity == IncidentSeverities.Critical ? $"CẦN BÁC SĨ KHẨN: {elderly.FullName}" : $"Sự cố cần đánh giá Y tế: {elderly.FullName}",
+                $"{incidentType} ({severity}) — {incident.Description}",
+                "Incident", nameof(IncidentReport), incident.IncidentId);
+        }
 
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "CREATE_INCIDENT", nameof(IncidentReport), incident.IncidentId.ToString(), new
@@ -836,6 +880,13 @@ public class CareLogService : ICareLogService
         if (incident.Status == IncidentStatuses.Resolved)
         {
             return ApiResponse<IncidentDto>.Fail("Sự cố đã được đóng.");
+        }
+
+        if (status == IncidentStatuses.Resolved
+            && (incident.MedicalDecision == MedicalDecisions.TransferHospital || !string.IsNullOrWhiteSpace(incident.HospitalName))
+            && !incident.DecisionBy.HasValue)
+        {
+            return ApiResponse<IncidentDto>.Fail("Vui lòng chọn Bác sĩ duyệt chuyển viện trước khi hoàn tất sự cố.");
         }
 
         incident.Status = status;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Camera, Loader2, Package, Plus, Printer, Trash2 } from "lucide-react";
+import { BookOpenCheck, Camera, Loader2, Package, Plus, Printer, Stethoscope, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,11 +9,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import incidentReportService, { INCIDENT_SEVERITY_LABEL, INCIDENT_STATUS_LABEL } from "../../services/incidentReportService";
-import type { IncidentReport, IncidentStatus, IncidentSupplyUsage } from "../../services/incidentReportService";
-import medicalSupplyService from "../../services/medicalSupplyService";
-import type { MedicalSupply } from "../../services/medicalSupplyService";
+import { useAuth } from "../../context/AuthContext";
+import incidentReportService, {
+  INCIDENT_SEVERITY_LABEL,
+  INCIDENT_STATUS_LABEL,
+  MEDICAL_DECISION_LABEL,
+} from "../../services/incidentReportService";
+import type {
+  IncidentReport,
+  IncidentSeverity,
+  IncidentStatus,
+  IncidentSupplyUsage,
+  MedicalDecision,
+  MedicalStaffOption,
+  SupplyOption,
+} from "../../services/incidentReportService";
 import { formatDateTimeVN } from "../../lib/date";
 import EmergencyTransferSlipModal from "./EmergencyTransferSlipModal";
 
@@ -34,22 +47,37 @@ const toLocalInput = (iso?: string | null) => {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-const statusItems = Object.entries(INCIDENT_STATUS_LABEL).map(([value, label]) => ({ value, label }));
 
-/** Chi tiết sự cố: xử lý & chuyển viện (SRS 3.9.1), vật tư đã dùng + phí riêng (F-14), ảnh */
+const statusItems = Object.entries(INCIDENT_STATUS_LABEL).map(([value, label]) => ({ value, label }));
+const severityItems = Object.entries(INCIDENT_SEVERITY_LABEL).map(([value, label]) => ({ value, label }));
+const decisionOptions = Object.entries(MEDICAL_DECISION_LABEL) as [MedicalDecision, string][];
+
+/** Chi tiết sự cố: xử lý & chọn Bác sĩ duyệt chuyển viện, vật tư đã dùng + phí riêng, ảnh */
 export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: Props) {
+  const { user } = useAuth();
+
   const [status, setStatus] = useState<IncidentStatus>("Open");
   const [resolution, setResolution] = useState("");
   const [actions, setActions] = useState("");
+  const [handledBy, setHandledBy] = useState("");
   const [hospital, setHospital] = useState("");
   const [hospitalAt, setHospitalAt] = useState("");
   const [escort, setEscort] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Quyết định Y tế / Bác sĩ
+  const [medicalStaff, setMedicalStaff] = useState<MedicalStaffOption[]>([]);
+  const [decisionBy, setDecisionBy] = useState("");
+  const [medicalDecision, setMedicalDecision] = useState<MedicalDecision>("Monitor");
+  const [decisionNotes, setDecisionNotes] = useState("");
+  const [decisionSeverity, setDecisionSeverity] = useState<IncidentSeverity>("Medium");
+  const [savingDecision, setSavingDecision] = useState(false);
+
+  // Vật tư tiêu hao
   const [usage, setUsage] = useState<IncidentSupplyUsage[]>([]);
-  const [supplies, setSupplies] = useState<MedicalSupply[]>([]);
+  const [supplyOptions, setSupplyOptions] = useState<SupplyOption[]>([]);
   const [pending, setPending] = useState<{ supplyId: number; quantity: number }[]>([]);
-  const [pickSupply, setPickSupply] = useState<string | null>(null);
+  const [pickSupply, setPickSupply] = useState<string>("");
   const [pickQty, setPickQty] = useState("1");
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -60,27 +88,117 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
     setStatus(incident.status);
     setResolution(incident.resolutionNotes ?? "");
     setActions(incident.handlingActions ?? "");
+    setHandledBy(incident.handledBy ? String(incident.handledBy) : "");
     setHospital(incident.hospitalName ?? "");
     setHospitalAt(toLocalInput(incident.hospitalTransferAt));
     setEscort(incident.hospitalEscort ?? "");
+    setMedicalDecision(incident.medicalDecision ?? (incident.severity === "Critical" ? "TransferHospital" : "FirstAid"));
+    setDecisionNotes(incident.decisionNotes ?? "");
+    setDecisionSeverity(incident.severity);
+    setDecisionBy(incident.decisionBy ? String(incident.decisionBy) : "");
     setPending([]);
-    setPickSupply(null);
+    setPickSupply("");
     setPickQty("1");
-    incidentReportService.getSupplies(incident.incidentId).then((r) => setUsage(r.data ?? [])).catch(() => setUsage([]));
-    medicalSupplyService
-      .list({ pageNumber: 1, pageSize: 100, isActive: true })
-      .then((r) => setSupplies(r.data?.items ?? []))
-      .catch(() => setSupplies([]));
-  }, [incident]);
 
-  const supplyItems = useMemo(
-    () => supplies.map((s) => ({ value: String(s.supplyId), label: `${s.supplyName} (còn ${s.quantityInStock} ${s.unit})` })),
-    [supplies],
+    incidentReportService
+      .getSupplies(incident.incidentId)
+      .then((r) => setUsage(r.data ?? []))
+      .catch(() => setUsage([]));
+
+    incidentReportService
+      .getSupplyOptions()
+      .then((r) => setSupplyOptions(r.data ?? []))
+      .catch(() => setSupplyOptions([]));
+
+    incidentReportService
+      .getMedicalStaff()
+      .then((r) => {
+        const list = r.data ?? [];
+        setMedicalStaff(list);
+        if (!incident.decisionBy) {
+          const selfMatch = list.find((m) => m.userId === user?.userId && m.isMedicalDecisionMaker);
+          const firstDoc = list.find((m) => m.isDoctor) ?? list.find((m) => m.isMedicalDecisionMaker);
+          if (selfMatch) setDecisionBy(String(selfMatch.userId));
+          else if (firstDoc) setDecisionBy(String(firstDoc.userId));
+        }
+      })
+      .catch(() => setMedicalStaff([]));
+  }, [incident, user?.userId]);
+
+  const supplySearchOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      supplyOptions.map((s) => ({
+        value: String(s.supplyId),
+        label: s.supplyName,
+        badge: `Còn ${s.quantityInStock} ${s.unit}`,
+        badgeClassName: s.quantityInStock > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
+        subLabel: `Đơn giá: ${money(s.unitPrice)} / ${s.unit}`,
+        keywords: `${s.unit}`,
+        disabled: s.quantityInStock <= 0,
+      })),
+    [supplyOptions]
   );
-  const supplyById = (id: number) => supplies.find((s) => s.supplyId === id);
+
+  const decisionStaffOptions = useMemo<SearchableSelectOption[]>(() => {
+    const doctors = medicalStaff.filter((m) => m.isDoctor);
+    const source = doctors.length > 0 ? doctors : medicalStaff;
+    return source.map((m) => ({
+      value: String(m.userId),
+      label: m.fullName,
+      badge: m.roleLabel,
+      badgeClassName: m.isDoctor ? "bg-teal-100 text-teal-800" : "bg-sky-50 text-sky-800",
+      subLabel: [m.qualification, m.email].filter(Boolean).join(" · "),
+      keywords: `${m.email} ${m.position} ${m.qualification ?? ""}`,
+    }));
+  }, [medicalStaff]);
+
+  const handlerStaffOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      medicalStaff.map((m) => ({
+        value: String(m.userId),
+        label: m.fullName,
+        badge: m.roleLabel,
+        badgeClassName: m.isDoctor ? "bg-teal-100 text-teal-800" : "bg-slate-100 text-slate-700",
+        subLabel: m.email,
+        keywords: `${m.email} ${m.position}`,
+      })),
+    [medicalStaff]
+  );
+
+  const supplyById = (id: number) => supplyOptions.find((s) => s.supplyId === id);
   const pendingCharge = pending.reduce((sum, p) => sum + (supplyById(p.supplyId)?.unitPrice ?? 0) * p.quantity, 0);
 
   if (!incident) return null;
+
+  const saveDecision = async () => {
+    if (medicalDecision === "TransferHospital" && !decisionBy) {
+      return toast.error("Vui lòng chọn Bác sĩ đồng ý duyệt chuyển viện.");
+    }
+    setSavingDecision(true);
+    try {
+      const res = await incidentReportService.recordMedicalDecision(incident.incidentId, {
+        medicalDecision,
+        decisionBy:
+          medicalDecision === "TransferHospital"
+            ? Number(decisionBy)
+            : user?.userId,
+        decisionNotes: decisionNotes.trim() || undefined,
+        severity: decisionSeverity !== incident.severity ? decisionSeverity : undefined,
+        handlingActions: actions.trim() || undefined,
+        hospitalName: hospital.trim() || undefined,
+        hospitalEscort: escort.trim() || undefined,
+        hospitalTransferAt: hospitalAt || undefined,
+      });
+      if (!res.success || !res.data) throw new Error(res.message);
+      setStatus(res.data.status);
+      onChanged(res.data);
+      toast.success(res.message || "Đã lưu quyết định xử lý.");
+    } catch (err) {
+      toast.error(errMsg(err, (err as Error)?.message || "Không lưu được quyết định."));
+    } finally {
+      setSavingDecision(false);
+    }
+  };
 
   const saveHandling = async () => {
     setSaving(true);
@@ -89,7 +207,9 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
       const detailRes = await incidentReportService.update(incident.incidentId, {
         incidentType: incident.incidentType,
         severity: incident.severity,
+        incidentDefinitionId: incident.incidentDefinitionId ?? undefined,
         description: incident.description,
+        handledBy: handledBy ? Number(handledBy) : undefined,
         handlingActions: actions,
         hospitalName: hospital,
         hospitalEscort: escort,
@@ -100,7 +220,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
       if (status !== incident.status || resolution !== (incident.resolutionNotes ?? "")) {
         const st = await incidentReportService.updateStatus(incident.incidentId, status, resolution.trim() || undefined);
         if (!st.success || !st.data) throw new Error(st.message);
-        current = { ...st.data, ...detailRes.data, status: st.data.status, resolutionNotes: st.data.resolutionNotes, resolvedAt: st.data.resolvedAt };
+        current = { ...detailRes.data, ...st.data, status: st.data.status, resolutionNotes: st.data.resolutionNotes, resolvedAt: st.data.resolvedAt };
       }
       onChanged(current);
       toast.success("Đã lưu thông tin xử lý sự cố.");
@@ -115,7 +235,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
     const qty = Number(pickQty);
     if (!pickSupply || !(qty > 0)) return toast.error("Chọn vật tư và nhập số lượng > 0.");
     const id = Number(pickSupply);
-    const targetSupply = supplies.find((s) => s.supplyId === id);
+    const targetSupply = supplyOptions.find((s) => s.supplyId === id);
     if (!targetSupply) return toast.error("Không tìm thấy thông tin vật tư.");
 
     const existingQty = pending.find((p) => p.supplyId === id)?.quantity ?? 0;
@@ -143,8 +263,8 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
       setPending([]);
       const refreshed = await incidentReportService.get(incident.incidentId);
       if (refreshed.data) onChanged(refreshed.data);
-      const sup = await medicalSupplyService.list({ pageNumber: 1, pageSize: 100, isActive: true });
-      setSupplies(sup.data?.items ?? []);
+      const sup = await incidentReportService.getSupplyOptions();
+      setSupplyOptions(sup.data ?? []);
       toast.success("Đã ghi vật tư và trừ kho. Gia đình đã được thông báo.");
     } catch (err) {
       toast.error(errMsg(err, (err as Error)?.message || "Không ghi được vật tư."));
@@ -170,7 +290,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
 
   return (
     <Dialog open={!!incident} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{incident.incidentType}</DialogTitle>
           <DialogDescription>
@@ -182,22 +302,166 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
           <Badge variant={incident.status === "Resolved" ? "outline" : "destructive"}>
             {INCIDENT_STATUS_LABEL[incident.status] ?? incident.status}
           </Badge>
+          {incident.definitionCategory && <Badge variant="secondary">{incident.definitionCategory}</Badge>}
+          {(incident.medicalDecision === "TransferHospital" || !!incident.hospitalName) && !incident.decisionBy ? (
+            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">
+              Chờ Bác sĩ duyệt chuyển viện
+            </Badge>
+          ) : incident.medicalDecision === "TransferHospital" && incident.decisionBy ? (
+            <Badge className="bg-teal-600 text-white">
+              Bác sĩ đã duyệt chuyển viện{incident.decisionByName ? ` · ${incident.decisionByName}` : ""}
+            </Badge>
+          ) : incident.medicalDecision ? (
+            <Badge variant="secondary">
+              {incident.medicalDecisionLabel ?? MEDICAL_DECISION_LABEL[incident.medicalDecision]}
+            </Badge>
+          ) : null}
           {incident.handledByName && <Badge variant="secondary">Xử lý: {incident.handledByName}</Badge>}
           {incident.supplyChargeAmount > 0 && <Badge variant="secondary">Phí vật tư: {money(incident.supplyChargeAmount)}</Badge>}
         </div>
         <p className="text-sm whitespace-pre-line">{incident.description}</p>
 
-        <Tabs defaultValue="handling">
-          <TabsList>
-            <TabsTrigger value="handling">Xử lý & chuyển viện</TabsTrigger>
+        {(incident.definitionCriteria || incident.firstAidGuide) && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+              <BookOpenCheck className="size-3.5 text-teal-600" /> Tiêu chuẩn & Hướng dẫn xử trí ban đầu
+            </div>
+            {incident.definitionCriteria && (
+              <p className="text-slate-600">
+                <strong>Dấu hiệu chuẩn:</strong> {incident.definitionCriteria}
+              </p>
+            )}
+            {incident.firstAidGuide && (
+              <p className="text-slate-600">
+                <strong>Xử trí ban đầu:</strong> {incident.firstAidGuide}
+              </p>
+            )}
+          </div>
+        )}
+
+        <Tabs defaultValue="handling" className="flex flex-col gap-3">
+          <TabsList className="w-fit">
+            <TabsTrigger value="handling">Quyết định Y tế & Xử lý</TabsTrigger>
             <TabsTrigger value="supplies">Vật tư ({usage.length})</TabsTrigger>
             <TabsTrigger value="photos">Ảnh ({incident.photoUrls?.length ?? 0})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="handling" className="grid gap-3 pt-2">
+            {/* KHỐI QUYẾT ĐỊNH CHUYỂN VIỆN (BÁC SĨ DUYỆT) */}
+            <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="flex items-center gap-1.5 text-sm font-semibold text-teal-900">
+                  <Stethoscope className="size-4 text-teal-600" /> Hướng xử lý & Duyệt chuyển viện (Bác sĩ)
+                </h4>
+                {incident.medicalDecision === "TransferHospital" && incident.decisionBy && incident.decisionByName ? (
+                  <span className="text-[11px] font-medium text-teal-800">
+                    Bác sĩ đã duyệt lúc {incident.decisionAt ? formatDateTimeVN(incident.decisionAt) : ""} bởi{" "}
+                    <strong>{incident.decisionByName}</strong>
+                  </span>
+                ) : (incident.medicalDecision === "TransferHospital" || !!incident.hospitalName) && !incident.decisionBy ? (
+                  <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    Đang chờ Bác sĩ đồng ý duyệt chuyển viện
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Hướng xử lý *</Label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {decisionOptions.map(([key, label]) => {
+                    const active = medicalDecision === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setMedicalDecision(key)}
+                        className={`rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
+                          active
+                            ? key === "TransferHospital"
+                              ? "border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-500"
+                              : "border-teal-600 bg-teal-600 text-white"
+                            : "bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {medicalDecision === "TransferHospital" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Bác sĩ duyệt chuyển viện *</Label>
+                    <SearchableSelect
+                      options={decisionStaffOptions}
+                      value={decisionBy}
+                      onValueChange={setDecisionBy}
+                      placeholder="Chọn Bác sĩ duyệt chuyển viện..."
+                      searchPlaceholder="Tìm tên Bác sĩ..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Đánh giá lại mức độ</Label>
+                    <Select
+                      items={severityItems}
+                      value={decisionSeverity}
+                      onValueChange={(v) => setDecisionSeverity(v as IncidentSeverity)}
+                    >
+                      <SelectTrigger className="w-full bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {severityItems.map((it) => (
+                          <SelectItem key={it.value} value={it.value}>
+                            {it.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inc-decision-notes">
+                  {medicalDecision === "TransferHospital" ? "Lý do / Y lệnh chuyển viện" : "Ghi chú hướng xử lý"}
+                </Label>
+                <Textarea
+                  id="inc-decision-notes"
+                  rows={2}
+                  placeholder={
+                    medicalDecision === "TransferHospital"
+                      ? "Ghi rõ tình trạng cần chuyển viện hoặc y lệnh của Bác sĩ..."
+                      : "Ghi chú theo dõi / phối hợp gia đình..."
+                  }
+                  value={decisionNotes}
+                  onChange={(e) => setDecisionNotes(e.target.value)}
+                  className="bg-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={medicalDecision === "TransferHospital" ? "destructive" : "default"}
+                  onClick={saveDecision}
+                  disabled={savingDecision}
+                >
+                  {savingDecision && <Loader2 className="animate-spin" />}
+                  {medicalDecision === "TransferHospital"
+                    ? "Xác nhận chuyển viện (Bác sĩ duyệt)"
+                    : "Lưu hướng xử lý"}
+                </Button>
+              </div>
+            </div>
+
+            {/* PHÂN CÔNG XỬ LÝ & CHUYỂN VIỆN */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Trạng thái</Label>
+                <Label>Trạng thái hồ sơ</Label>
                 <Select items={statusItems} value={status} onValueChange={(v) => setStatus(v as IncidentStatus)}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -212,6 +476,18 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
                 </Select>
               </div>
               <div className="space-y-1.5">
+                <Label>Nhân viên trực tiếp xử lý</Label>
+                <SearchableSelect
+                  options={handlerStaffOptions}
+                  value={handledBy}
+                  onValueChange={setHandledBy}
+                  placeholder="Chọn nhân viên xử lý..."
+                  searchPlaceholder="Tìm tên hoặc chức vụ nhân viên..."
+                  allowClear
+                  clearLabel="Chưa phân công"
+                />
+              </div>
+              <div className="space-y-1.5">
                 <Label htmlFor="inc-hospital">Chuyển viện tới</Label>
                 <Input id="inc-hospital" placeholder="Tên bệnh viện (nếu có)" value={hospital} onChange={(e) => setHospital(e.target.value)} />
               </div>
@@ -219,11 +495,12 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
                 <Label htmlFor="inc-hospital-at">Thời điểm chuyển viện</Label>
                 <Input id="inc-hospital-at" type="datetime-local" value={hospitalAt} onChange={(e) => setHospitalAt(e.target.value)} />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="inc-escort">Nhân viên đi cùng</Label>
-                <Input id="inc-escort" value={escort} onChange={(e) => setEscort(e.target.value)} />
+                <Input id="inc-escort" placeholder="Họ tên & chức vụ nhân viên áp tải..." value={escort} onChange={(e) => setEscort(e.target.value)} />
               </div>
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="inc-actions">Các bước đã xử lý / sơ cứu</Label>
               <Textarea id="inc-actions" rows={2} value={actions} onChange={(e) => setActions(e.target.value)} />
@@ -274,20 +551,15 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
             )}
             <Separator />
             <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-56 flex-1 space-y-1.5">
-                <Label>Vật tư</Label>
-                <Select items={supplyItems} value={pickSupply} onValueChange={(v) => setPickSupply(v as string | null)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Chọn vật tư" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {supplyItems.map((it) => (
-                      <SelectItem key={it.value} value={it.value}>
-                        {it.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="min-w-60 flex-1 space-y-1.5">
+                <Label>Vật tư y tế ({supplyOptions.length} mặt hàng)</Label>
+                <SearchableSelect
+                  options={supplySearchOptions}
+                  value={pickSupply}
+                  onValueChange={setPickSupply}
+                  placeholder="Tìm & chọn vật tư y tế..."
+                  searchPlaceholder="Gõ tên vật tư hoặc đơn vị tính..."
+                />
               </div>
               <div className="w-24 space-y-1.5">
                 <Label htmlFor="sup-qty-pick">Số lượng</Label>

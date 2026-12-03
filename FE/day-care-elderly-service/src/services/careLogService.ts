@@ -103,6 +103,17 @@ export interface StaffIncident {
   status: string;
   resolutionNotes: string | null;
   resolvedAt: string | null;
+  incidentDefinitionId?: number | null;
+  definitionCriteria?: string | null;
+  firstAidGuide?: string | null;
+  requiresDoctorDecision?: boolean;
+  medicalDecision?: string | null;
+  medicalDecisionLabel?: string | null;
+  decisionBy?: number | null;
+  decisionByName?: string | null;
+  decisionByPosition?: string | null;
+  decisionNotes?: string | null;
+  decisionAt?: string | null;
 }
 
 export interface RecordVitalsInput {

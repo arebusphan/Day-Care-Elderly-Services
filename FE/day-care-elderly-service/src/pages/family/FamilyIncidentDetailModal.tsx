@@ -118,11 +118,25 @@ export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
               </div>
             </div>
 
-            {/* Can thiệp sơ cứu & Xử lý */}
+            {/* Can thiệp sơ cứu & Quyết định Y tế */}
             <div className="rounded-lg border p-3.5 space-y-2">
               <h4 className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
-                <Clock className="size-4 text-sky-600" /> Biện pháp can thiệp sơ cấp cứu tại trung tâm
+                <Clock className="size-4 text-sky-600" /> Biện pháp can thiệp sơ cấp cứu & Quyết định Y tế
               </h4>
+              {(reportDetail?.medicalDecisionLabel || incident.medicalDecisionLabel) && (
+                <div className="rounded-md border border-teal-200 bg-teal-50/70 p-2.5 text-xs space-y-0.5">
+                  <div className="font-semibold text-teal-900">
+                    {(reportDetail?.medicalDecision ?? incident.medicalDecision) === "TransferHospital"
+                      ? (reportDetail?.decisionByName || incident.decisionByName)
+                        ? `Bác sĩ đã duyệt chuyển viện (${reportDetail?.decisionByName || incident.decisionByName})`
+                        : "Đang chờ Bác sĩ duyệt chuyển viện"
+                      : `Hướng xử lý: ${reportDetail?.medicalDecisionLabel || incident.medicalDecisionLabel}`}
+                  </div>
+                  {(reportDetail?.decisionNotes || incident.decisionNotes) && (
+                    <div className="text-slate-700">Ghi chú / y lệnh: {reportDetail?.decisionNotes || incident.decisionNotes}</div>
+                  )}
+                </div>
+              )}
               <p className="text-slate-700 dark:text-slate-300">
                 {incident.handlingActions || reportDetail?.handlingActions || "Đã sơ cứu, theo dõi chỉ số sinh tồn và chăm sóc tại chỗ."}
               </p>

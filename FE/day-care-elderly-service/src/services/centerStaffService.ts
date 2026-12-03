@@ -5,6 +5,9 @@ export interface CenterStaff {
   fullName: string;
   email: string;
   phoneNumber: string | null;
+  position?: string | null;
+  qualification?: string | null;
+  isMedicalStaff?: boolean;
   isActive: boolean;
   createdAt: string;
   todayStatus: "Đi làm" | "Nghỉ";
@@ -23,6 +26,8 @@ export interface CreateCenterStaffDto {
   email: string;
   phoneNumber?: string;
   temporaryPassword: string;
+  position?: string;
+  qualification?: string;
 }
 
 export interface DeactivationWarning {

@@ -21,6 +21,10 @@ public class IncidentReportFilterDto
     public int? CenterId { get; set; }
     public bool? IsSupplyConfirmed { get; set; }
 
+    /// <summary>Lọc theo quyết định y tế (Monitor | FirstAid | TransferHospital | ConsultFamily | PENDING)</summary>
+    [StringLength(50)]
+    public string? MedicalDecision { get; set; }
+
     [StringLength(200, ErrorMessage = "Từ khóa tìm kiếm tối đa 200 ký tự.")]
     public string? Search { get; set; }
 

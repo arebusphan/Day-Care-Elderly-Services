@@ -32,4 +32,20 @@ public class IncidentReportDto
 
     /// <summary>Tổng phí vật tư tính riêng cho gia đình (F-14)</summary>
     public decimal SupplyChargeAmount { get; set; }
+
+    // Danh mục sự cố chuẩn & Quyết định Bác sĩ / Y tế
+    public int? IncidentDefinitionId { get; set; }
+    public string? DefinitionCode { get; set; }
+    public string? DefinitionCategory { get; set; }
+    public string? DefinitionCriteria { get; set; }
+    public string? FirstAidGuide { get; set; }
+    public bool RequiresDoctorDecision { get; set; }
+
+    public string? MedicalDecision { get; set; }
+    public string? MedicalDecisionLabel { get; set; }
+    public int? DecisionBy { get; set; }
+    public string? DecisionByName { get; set; }
+    public string? DecisionByPosition { get; set; }
+    public string? DecisionNotes { get; set; }
+    public DateTime? DecisionAt { get; set; }
 }
