@@ -1626,7 +1626,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             ))}
           </select>
           {selectedElderly &&
-            selectedPackage?.id === "basic" &&
+            selectedPackage?.name === "Cơ bản" &&
             (selectedElderly.mobilityStatus === "Support" || selectedElderly.mobilityStatus === "Cần hỗ trợ") && (
               <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-3 mt-3">
                 Lưu ý: Gói Cơ bản sẽ có phụ phí hỗ trợ tăng cường cho người cần
