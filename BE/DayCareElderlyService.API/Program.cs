@@ -237,14 +237,12 @@ if (app.Environment.IsDevelopment())
 {
     await DbInitializer.SeedDefaultDataAsync(app.Services);
 }
-if (app.Environment.IsDevelopment())
+// Swagger bật ở mọi môi trường (kể cả Production trên Render) để team test API
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Day Care Elderly Service API v1");
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Day Care Elderly Service API v1");
+});
 
 app.UseHttpsRedirection();
 
