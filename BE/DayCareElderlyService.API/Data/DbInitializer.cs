@@ -485,16 +485,16 @@ public static class DbInitializer
                 new()
                 {
                     PackageName        = "Cơ bản",
-                    Description        = "Dành cho người cao tuổi khỏe mạnh hoặc giảm nhẹ vận động, cần giao lưu và sinh hoạt ban ngày.",
-                    Price              = 6000000,
+                    Description        = "Chăm sóc bán trú cho người cao tuổi còn tương đối tự lập, cần sinh hoạt an toàn và giao lưu ban ngày.",
+                    Price              = 6400000,
                     BillingPeriod      = "Monthly",
-                    PricePerDay        = 300000,
-                    PriceMonth3Days    = 3300000,
-                    PriceMonthFullWeek = 6000000,
-                    Highlights         = "Chăm sóc bán trú 07:00 – 17:00;3 bữa ăn dinh dưỡng đầy đủ;Kiểm tra sức khỏe cơ bản mỗi sáng;Hoạt động thể dục dưỡng sinh, giải trí nhẹ",
-                    IncludedServices   = "Bán trú tiêu chuẩn;Bữa sáng, bữa trưa, bữa phụ chiều;Theo dõi chỉ số sinh tồn;Nhật ký theo dõi hàng ngày",
+                    PricePerDay        = 320000,
+                    PriceMonth3Days    = 3840000,
+                    PriceMonthFullWeek = 6400000,
+                    Highlights         = "Chăm sóc bán trú 07:00–17:00;Bữa ăn và bữa phụ trong ngày;Theo dõi chỉ số sức khỏe cơ bản;Dưỡng sinh và hoạt động giao lưu",
+                    IncludedServices   = "Bán trú tiêu chuẩn;Bữa sáng, bữa trưa, bữa phụ;Theo dõi chỉ số cơ bản;Nhật ký chăm sóc gửi gia đình",
                     TargetAudience     = "Người cao tuổi tự chủ sinh hoạt, cần môi trường giao lưu kết bạn",
-                    PricingNote        = "Phụ phí hỗ trợ tăng cường nếu cụ cần hỗ trợ di chuyển.",
+                    PricingNote        = "Chưa bao gồm đưa đón và hỗ trợ chăm sóc tăng cường.",
                     TotalSlots         = 45,
                     EndOfLifeRoomIncluded = false,
                     IsActive           = true,
@@ -503,16 +503,16 @@ public static class DbInitializer
                 new()
                 {
                     PackageName        = "Phục hồi chức năng",
-                    Description        = "Dành cho người cao tuổi yếu vận động, sau phẫu thuật xương khớp, cần phục hồi tầm vận động và thể lực.",
+                    Description        = "Chăm sóc ban ngày kết hợp bài tập vận động phù hợp với người lớn tuổi sau phẫu thuật hoặc suy giảm vận động.",
                     Price              = 9000000,
                     BillingPeriod      = "Monthly",
                     PricePerDay        = 450000,
-                    PriceMonth3Days    = 4950000,
+                    PriceMonth3Days    = 5400000,
                     PriceMonthFullWeek = 9000000,
-                    Highlights         = "Tập vật lý trị liệu 1-kèm-2;Tập dáng đi, thăng bằng và sức cơ;Dụng cụ chuyên dụng và xe đạp trợ lực;Báo cáo tiến triển phục hồi hằng tuần",
-                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Vật lý trị liệu chuyên biệt 5 buổi/tuần;Dụng cụ tập phục hồi;Bác sĩ PHCN đánh giá tiến độ",
-                    TargetAudience     = "Người cao tuổi sau phẫu thuật khớp, sau bó bột hoặc suy giảm cơ lực",
-                    PricingNote        = "",
+                    Highlights         = "Bài tập tầm vận động và thăng bằng;Buổi phục hồi theo lịch đã đăng ký;Theo dõi tiến triển;Báo cáo định kỳ cho gia đình",
+                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Bài tập phục hồi theo lịch;Dụng cụ tập phù hợp;Ghi nhận tiến triển vận động",
+                    TargetAudience     = "Người cao tuổi yếu vận động hoặc cần luyện tập phục hồi theo hướng dẫn chuyên môn",
+                    PricingNote        = "Phác đồ tập cần được trung tâm đánh giá trước khi bắt đầu.",
                     TotalSlots         = 20,
                     EndOfLifeRoomIncluded = false,
                     IsActive           = true,
@@ -521,16 +521,16 @@ public static class DbInitializer
                 new()
                 {
                     PackageName        = "Sa sút trí tuệ",
-                    Description        = "Dành cho người cao tuổi hay quên, lú lẫn, Alzheimer, cần môi trường an toàn và giám sát chuyên biệt.",
+                    Description        = "Lịch sinh hoạt có cấu trúc, hỗ trợ an toàn và hoạt động kích thích nhận thức trong thời gian ban ngày.",
                     Price              = 10000000,
                     BillingPeriod      = "Monthly",
                     PricePerDay        = 500000,
-                    PriceMonth3Days    = 5500000,
+                    PriceMonth3Days    = 6000000,
                     PriceMonthFullWeek = 10000000,
-                    Highlights         = "Khuôn viên khép kín, an toàn tuyệt đối 24/7;Liệu pháp âm nhạc, mùi hương, gợi nhớ ký ức;Điều dưỡng viên chuyên trách sa sút trí tuệ;Lịch sinh hoạt cố định giúp tâm lý an ổn",
-                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Điều dưỡng chuyên trách hỗ trợ 1-1;Liệu pháp kích thích nhận thức;Vườn an toàn khép kín",
-                    TargetAudience     = "Người cao tuổi mắc bệnh Alzheimer, suy giảm trí nhớ từ nhẹ đến trung bình",
-                    PricingNote        = "",
+                    Highlights         = "Lịch sinh hoạt đều đặn;Hoạt động gợi nhớ và âm nhạc;Khu sinh hoạt có kiểm soát ra vào;Hướng dẫn giao tiếp riêng cho từng cụ",
+                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Hoạt động nhận thức phù hợp;Nhân viên được hướng dẫn hỗ trợ người suy giảm trí nhớ;Cập nhật tình hình cho gia đình",
+                    TargetAudience     = "Người cao tuổi suy giảm trí nhớ mức nhẹ đến trung bình, cần được quan sát trong ngày",
+                    PricingNote        = "Trung tâm đánh giá mức hỗ trợ an toàn trước khi xác nhận chỗ.",
                     TotalSlots         = 15,
                     EndOfLifeRoomIncluded = false,
                     IsActive           = true,
@@ -539,16 +539,16 @@ public static class DbInitializer
                 new()
                 {
                     PackageName        = "Sau tai biến",
-                    Description        = "Dành cho người cao tuổi có di chứng tai biến mạch máu não, liệt nửa người, rối loạn nuốt hoặc phát âm.",
-                    Price              = 11000000,
+                    Description        = "Hỗ trợ vận động, sinh hoạt và theo dõi trong ngày cho người cao tuổi có di chứng sau đột quỵ.",
+                    Price              = 12000000,
                     BillingPeriod      = "Monthly",
-                    PricePerDay        = 550000,
-                    PriceMonth3Days    = 6050000,
-                    PriceMonthFullWeek = 11000000,
-                    Highlights         = "Tập chống co cứng cơ và phục hồi chức năng vận động;Âm ngữ trị liệu, tập nuốt an toàn;Y học cổ truyền: bấm huyệt, ngâm chân thảo mộc;Theo dõi chỉ số huyết áp, tim mạch liên tục",
-                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Phục hồi chức năng tai biến chuyên sâu;Âm ngữ trị liệu và tập nuốt;Bấm huyệt thư giãn cơ",
-                    TargetAudience     = "Người cao tuổi sau đột quỵ/tai biến dưới 1 năm",
-                    PricingNote        = "",
+                    PricePerDay        = 600000,
+                    PriceMonth3Days    = 7200000,
+                    PriceMonthFullWeek = 12000000,
+                    Highlights         = "Tập vận động có hỗ trợ;Hỗ trợ di chuyển an toàn;Theo dõi dấu hiệu sức khỏe theo kế hoạch;Điều chỉnh bữa ăn theo hướng dẫn gia đình và chuyên môn",
+                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Hỗ trợ vận động và chuyển tư thế;Theo dõi theo kế hoạch chăm sóc;Báo cáo tình hình cho gia đình",
+                    TargetAudience     = "Người cao tuổi cần hỗ trợ sinh hoạt hoặc luyện tập nhẹ sau tai biến",
+                    PricingNote        = "Không thay thế khám chữa bệnh hoặc phục hồi chức năng tại cơ sở y tế.",
                     TotalSlots         = 12,
                     EndOfLifeRoomIncluded = false,
                     IsActive           = true,
@@ -556,19 +556,19 @@ public static class DbInitializer
                 },
                 new()
                 {
-                    PackageName        = "Giai đoạn cuối",
-                    Description        = "Dành cho người cao tuổi cần chăm sóc giảm nhẹ, tạo sự thoải mái tối đa và đồng hành tinh thần những năm tháng cuối đời.",
+                    PackageName        = "Chăm sóc tăng cường",
+                    Description        = "Chăm sóc ban ngày với hỗ trợ sinh hoạt cá nhân nhiều hơn và kế hoạch theo dõi phù hợp từng người.",
                     Price              = 14000000,
                     BillingPeriod      = "Monthly",
                     PricePerDay        = 700000,
-                    PriceMonth3Days    = 7700000,
+                    PriceMonth3Days    = 8400000,
                     PriceMonthFullWeek = 14000000,
-                    Highlights         = "Phòng VIP 1–2 người yên tĩnh đã bao gồm trọn gói;Chăm sóc giảm nhẹ, xoa bóp lăn trở chống loét từng giờ;Đồng hành tinh thần, kết nối gia đình mọi lúc;Chế độ dinh dưỡng đặc biệt, nấu theo yêu cầu của cụ",
-                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Phòng VIP 1–2 người riêng tư (đã bao gồm);Chăm sóc giảm đau, giảm nhẹ;Điều dưỡng túc trực 24/7",
-                    TargetAudience     = "Người cao tuổi sức khỏe suy kiệt cần chăm sóc an dưỡng thoải mái",
-                    PricingNote        = "Lưu ý: Dịch vụ chăm sóc thoải mái, không thay thế cơ sở y tế chuyên khoa.",
+                    Highlights         = "Hỗ trợ ăn uống và di chuyển theo nhu cầu;Theo dõi sức khỏe theo kế hoạch cá nhân;Không gian nghỉ yên tĩnh;Cập nhật tình hình thường xuyên cho gia đình",
+                    IncludedServices   = "Toàn bộ quyền lợi Gói Cơ bản;Hỗ trợ sinh hoạt cá nhân tăng cường;Theo dõi và ghi chép riêng;Liên hệ gia đình khi có thay đổi đáng chú ý",
+                    TargetAudience     = "Người cao tuổi cần nhân viên hỗ trợ nhiều hơn trong sinh hoạt ban ngày",
+                    PricingNote        = "Dịch vụ ban ngày, không thay thế chăm sóc nội trú hoặc điều trị y tế.",
                     TotalSlots         = 8,
-                    EndOfLifeRoomIncluded = true,
+                    EndOfLifeRoomIncluded = false,
                     IsActive           = true,
                     CreatedAt          = DateTime.UtcNow
                 }
@@ -576,14 +576,16 @@ public static class DbInitializer
 
             foreach (var pkg in packagesToSeed)
             {
+                var legacyPackageName = pkg.PackageName == "Chăm sóc tăng cường" ? "Giai đoạn cuối" : null;
                 var existing = await context.ServicePackages
-                    .FirstOrDefaultAsync(p => p.PackageName == pkg.PackageName);
+                    .FirstOrDefaultAsync(p => p.PackageName == pkg.PackageName || (legacyPackageName != null && p.PackageName == legacyPackageName));
                 if (existing == null)
                 {
                     await context.ServicePackages.AddAsync(pkg);
                 }
                 else
                 {
+                    existing.PackageName         = pkg.PackageName;
                     existing.Description        = pkg.Description;
                     existing.Price              = pkg.Price;
                     existing.PricePerDay        = pkg.PricePerDay;

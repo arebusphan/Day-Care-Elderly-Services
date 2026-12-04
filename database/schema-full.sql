@@ -153,6 +153,17 @@ CREATE TABLE [ServiceRegistrations] (
     [RoomSurcharge] decimal(18,2) NOT NULL,
     [TotalAmount] decimal(18,2) NOT NULL,
     [SelectedDatesJson] nvarchar(4000) NULL,
+    [CancellationPolicyAcceptedAt] datetime2(0) NULL,
+    [CancellationRequestedAt] datetime2(0) NULL,
+    [CancellationReason] nvarchar(500) NULL,
+    [CancellationFeeAmount] decimal(18,2) NOT NULL DEFAULT (0.0),
+    [RefundAmount] decimal(18,2) NOT NULL DEFAULT (0.0),
+    [RefundStatus] nvarchar(30) NOT NULL DEFAULT N'None',
+    [RefundCompletedAt] datetime2(0) NULL,
+    [RefundTransferReference] nvarchar(100) NULL,
+    [RefundBankName] nvarchar(120) NULL,
+    [RefundAccountName] nvarchar(120) NULL,
+    [RefundAccountNumber] nvarchar(34) NULL,
     CONSTRAINT [PK_ServiceRegistrations] PRIMARY KEY ([RegistrationId]),
     CONSTRAINT [FK_ServiceRegistrations_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]),
     CONSTRAINT [FK_ServiceRegistrations_Package] FOREIGN KEY ([PackageId]) REFERENCES [ServicePackages] ([PackageId])
@@ -377,6 +388,8 @@ CREATE TABLE [ShuttleRegistrations] (
     [ReviewedAt] datetime2(0) NULL,
     [ReviewNote] nvarchar(500) NULL,
     [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [HasWheelchair] bit NOT NULL DEFAULT (CONVERT(bit, (0))),
+    [NeedsBoardingAssistance] bit NOT NULL DEFAULT (CONVERT(bit, (0))),
     CONSTRAINT [PK_ShuttleRegistrations] PRIMARY KEY ([RegistrationId]),
     CONSTRAINT [FK_ShuttleRegistrations_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
     CONSTRAINT [FK_ShuttleRegistrations_RequestedBy] FOREIGN KEY ([RequestedBy]) REFERENCES [Users] ([UserId]),
@@ -908,6 +921,10 @@ GO
 
 
 CREATE INDEX [IX_ServiceRegistrations_PackageId] ON [ServiceRegistrations] ([PackageId]);
+GO
+
+
+CREATE INDEX [IX_ServiceRegistrations_RefundStatus] ON [ServiceRegistrations] ([RefundStatus], [CancellationRequestedAt]);
 GO
 
 

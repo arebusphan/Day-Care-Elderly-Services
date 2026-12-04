@@ -237,6 +237,8 @@ public partial class AppDbContext
             entity.HasIndex(e => new { e.ElderlyId, e.Status }, "IX_ShuttleRegistrations_Elderly_Status");
             entity.Property(e => e.PickupAddress).HasMaxLength(300);
             entity.Property(e => e.Direction).HasMaxLength(10).HasDefaultValue("Both");
+            entity.Property(e => e.HasWheelchair).HasDefaultValue(false);
+            entity.Property(e => e.NeedsBoardingAssistance).HasDefaultValue(false);
             entity.Property(e => e.Notes).HasMaxLength(500);
             entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Pending");
             entity.Property(e => e.ReviewedAt).HasPrecision(0);

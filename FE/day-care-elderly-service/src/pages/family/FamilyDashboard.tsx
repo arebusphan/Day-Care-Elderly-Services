@@ -11,6 +11,7 @@ import FamilyHealthTrackingView from "./FamilyHealthTrackingView";
 import FamilyOverviewView from "./FamilyOverviewView";
 import FamilyMessagesView from "./FamilyMessagesView";
 import FamilyFeedbackView from "./FamilyFeedbackView";
+import FamilyAdditionalServicesView from "./FamilyAdditionalServicesView";
 
 export const FamilyDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -24,7 +25,8 @@ export const FamilyDashboard: React.FC = () => {
     { id: "messages", label: "Tin Nhắn" },
     { id: "feedback", label: "Đánh Giá Dịch Vụ" },
 
-    { id: "services", label: "Gói Dịch Vụ Đã Đăng Ký" },
+    { id: "services", label: "Gói Dịch Vụ & Đăng Ký" },
+    { id: "addons", label: "Dịch Vụ Bổ Sung" },
     { id: "billing", label: "Hóa Đơn & Chi Phí" },
 
   ];
@@ -113,6 +115,8 @@ export const FamilyDashboard: React.FC = () => {
               onBackToProfile={() => setActiveTab("my_elderly")}
               onNavigateToBilling={() => setActiveTab("billing")}
             />
+          ) : activeTab === "addons" ? (
+            <FamilyAdditionalServicesView onNavigateToMessages={() => setActiveTab("messages")} />
           ) : activeTab === "billing" ? (
             <BillingView onNavigateToServices={() => setActiveTab("services")} />
           ) : activeTab === "attendence" ? (

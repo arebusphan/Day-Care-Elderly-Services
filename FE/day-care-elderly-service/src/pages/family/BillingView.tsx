@@ -2,6 +2,15 @@ import React, { useState, useEffect, useMemo } from "react";
 import { billingApiService, formatCurrency } from "../../services/billingApiService";
 import type { InvoiceRecord } from "../../types/billing";
 
+const INVOICE_STATUS: Record<InvoiceRecord["status"], { label: string; className: string }> = {
+  paid: { label: "✓ Đã thanh toán", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+  pending: { label: "Chờ thanh toán", className: "bg-amber-100 text-amber-800 border-amber-200" },
+  refundPending: { label: "Chờ hoàn tiền", className: "bg-violet-100 text-violet-800 border-violet-200" },
+  partiallyRefunded: { label: "Đã hoàn một phần", className: "bg-teal-100 text-teal-800 border-teal-200" },
+  refunded: { label: "Đã hoàn tiền", className: "bg-teal-100 text-teal-800 border-teal-200" },
+  cancelled: { label: "Đã hủy", className: "bg-slate-100 text-slate-600 border-slate-200" },
+};
+
 interface BillingViewProps {
   onNavigateToServices?: () => void;
 }
@@ -9,9 +18,11 @@ interface BillingViewProps {
 export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }) => {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending" | "refund">("all");
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [actionMessage, setActionMessage] = useState("");
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
 
   useEffect(() => {
     const loadInvoices = async () => {
@@ -39,7 +50,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
         inv.elderlyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         inv.packageName.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const matchStatus = statusFilter === "all" ? true : inv.status === statusFilter;
+      const isRefund = ["refundPending", "partiallyRefunded", "refunded"].includes(inv.status);
+      const matchStatus = statusFilter === "all" || (statusFilter === "refund" ? isRefund : inv.status === statusFilter);
       return matchSearch && matchStatus;
     });
   }, [invoices, searchTerm, statusFilter]);
@@ -47,6 +59,55 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCancelRegistration = async (invoice: InvoiceRecord) => {
+    setActionMessage("");
+    setCancellingId(invoice.registrationId);
+    try {
+      const quoteResponse = await billingApiService.getCancellationQuote(invoice.registrationId);
+      if (!quoteResponse.success || !quoteResponse.data) {
+        throw new Error(quoteResponse.message || "Không tính được số tiền hoàn.");
+      }
+
+      const quote = quoteResponse.data;
+      const nextService = quote.nextServiceAt
+        ? new Date(quote.nextServiceAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
+        : "Không còn lượt sắp tới";
+      const cancellationDeadline = quote.cancellationDeadline
+        ? new Date(quote.cancellationDeadline).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
+        : "Không áp dụng";
+      const approved = window.confirm(
+        `Hủy đăng ký ${invoice.registrationCode}?\n\nLượt tiếp theo: ${nextService}\nHạn hủy trước ít nhất 24 giờ: ${cancellationDeadline}\nPhí giữ chỗ: ${formatCurrency(quote.cancellationFeeAmount)}\nPhần đã sử dụng: ${formatCurrency(quote.usedAmount)}\nDự kiến hoàn: ${formatCurrency(quote.refundAmount)}\n\nTrung tâm sẽ chuyển khoản khoản hoàn và cập nhật trạng thái tại đây.`
+      );
+      if (!approved) return;
+
+      let refundDestination: { refundBankName?: string; refundAccountName?: string; refundAccountNumber?: string } = {};
+      if (quote.refundAmount > 0) {
+        const refundBankName = window.prompt("Tên ngân hàng nhận tiền hoàn (ví dụ: Vietcombank):")?.trim();
+        if (!refundBankName) return;
+        const refundAccountName = window.prompt("Tên chủ tài khoản nhận tiền hoàn:")?.trim();
+        if (!refundAccountName) return;
+        const refundAccountNumber = window.prompt("Số tài khoản nhận tiền hoàn:")?.replace(/\s/g, "");
+        if (!refundAccountNumber || !/^\d{6,34}$/.test(refundAccountNumber)) {
+          throw new Error("Số tài khoản cần có từ 6 đến 34 chữ số.");
+        }
+        refundDestination = { refundBankName, refundAccountName, refundAccountNumber };
+      }
+
+      const result = await billingApiService.cancelRegistration(invoice.registrationId, "", refundDestination);
+      if (!result.success || !result.data) {
+        throw new Error(result.message || "Không thể hủy đăng ký.");
+      }
+      setActionMessage(`${result.data.message} Số tiền hoàn: ${formatCurrency(result.data.refundAmount)}.`);
+      setSelectedInvoice(null);
+      const refreshed = await billingApiService.getInvoices();
+      if (refreshed.success && refreshed.data) setInvoices(refreshed.data);
+    } catch (error) {
+      setActionMessage(error instanceof Error ? error.message : "Không thể xử lý yêu cầu hủy.");
+    } finally {
+      setCancellingId(null);
+    }
   };
 
   return (
@@ -75,6 +136,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
         )}
       </div>
 
+
+      {actionMessage && <div role="status" className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">{actionMessage}</div>}
 
       {/* Thanh tìm kiếm và bộ lọc */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -121,6 +184,12 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             }`}
           >
             Chờ Xử Lý
+          </button>
+          <button
+            onClick={() => setStatusFilter("refund")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${statusFilter === "refund" ? "bg-violet-600 text-white shadow-2xs" : "bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
+          >
+            Hoàn tiền
           </button>
         </div>
       </div>
@@ -204,20 +273,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          inv.status === "paid"
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : inv.status === "pending"
-                            ? "bg-amber-100 text-amber-800 border border-amber-200"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {inv.status === "paid"
-                          ? "✓ Đã Thanh Toán"
-                          : inv.status === "pending"
-                          ? "Chờ Xử Lý"
-                          : "Đã Hủy"}
+                      <span className={`inline-block rounded-full border px-2.5 py-1 text-[10px] font-bold ${INVOICE_STATUS[inv.status].className}`}>
+                        {INVOICE_STATUS[inv.status].label}
                       </span>
                     </td>
 
@@ -228,6 +285,16 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                       >
                         Xem Phiếu Thu
                       </button>
+                      {inv.canCancel && (
+                        <button
+                          type="button"
+                          disabled={cancellingId === inv.registrationId}
+                          onClick={() => void handleCancelRegistration(inv)}
+                          className="ml-2 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition disabled:opacity-50"
+                        >
+                          {cancellingId === inv.registrationId ? "Đang hủy…" : "Hủy / hoàn phí"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -366,10 +433,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         <tr>
                           <td className="p-3">
                             <span className="font-semibold text-slate-800 block">
-                              Phụ phí phòng VIP (1–2 người)
+                              Phụ phí khu nghỉ trưa yên tĩnh
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              Không gian riêng biệt, yên tĩnh tuyệt đối
+                              Khu nghỉ trưa yên tĩnh hơn
                             </span>
                           </td>
                           <td className="p-3 text-center font-semibold">
@@ -395,10 +462,21 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 </div>
               </div>
 
+              {selectedInvoice.refundStatus !== "None" && (
+                <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm">
+                  <h5 className="font-bold text-violet-900">Hủy đăng ký & hoàn tiền</h5>
+                  <p className="mt-1 text-slate-700">Phí giữ chỗ: <b>{formatCurrency(selectedInvoice.cancellationFeeAmount)}</b></p>
+                  <p className="text-slate-700">Số tiền hoàn: <b>{formatCurrency(selectedInvoice.refundAmount)}</b></p>
+                  {selectedInvoice.refundStatus === "Pending" && <p className="mt-1 text-violet-800">Đang chờ trung tâm chuyển khoản.</p>}
+                  {selectedInvoice.refundStatus === "Completed" && <p className="mt-1 text-teal-800">Đã chuyển khoản{selectedInvoice.refundCompletedAt ? ` ngày ${selectedInvoice.refundCompletedAt}` : ""}{selectedInvoice.refundTransferReference ? ` · Mã giao dịch ${selectedInvoice.refundTransferReference}` : ""}.</p>}
+                  {selectedInvoice.refundStatus === "NoRefund" && <p className="mt-1 text-slate-600">Không còn phần phí chưa sử dụng để hoàn.</p>}
+                </div>
+              )}
+
               {/* Dấu xác nhận điện tử */}
               <div className="flex justify-between items-center pt-4 border-t border-slate-100">
                 <div className="text-slate-500 text-[11px]">
-                  <p>Trạng thái: <b className="text-emerald-700">✓ Đã quyết toán thành công</b></p>
+                  <p>Trạng thái: <b>{INVOICE_STATUS[selectedInvoice.status].label}</b></p>
                   <p>Hóa đơn điện tử có giá trị pháp lý lưu trữ tại trung tâm.</p>
                 </div>
                 <div className="text-center p-3 border border-emerald-300 bg-emerald-50 rounded-xl text-emerald-800">
@@ -415,6 +493,16 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
 
             {/* Modal Footer */}
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3 flex-shrink-0">
+              {selectedInvoice.canCancel && (
+                <button
+                  type="button"
+                  disabled={cancellingId === selectedInvoice.registrationId}
+                  onClick={() => void handleCancelRegistration(selectedInvoice)}
+                  className="mr-auto px-4 py-2 font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition disabled:opacity-50"
+                >
+                  Hủy / xem tiền hoàn
+                </button>
+              )}
               <button
                 onClick={handlePrint}
                 className="px-4 py-2 font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer"

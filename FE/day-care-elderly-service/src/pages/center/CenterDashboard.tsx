@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
-import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus } from "lucide-react";
+import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus, RefreshCw } from "lucide-react";
 import CenterFeedbackView from "./CenterFeedbackView";
 import CenterShuttleView from "./CenterShuttleView";
 import PackageScheduleView from "./PackageScheduleView";
@@ -19,6 +19,7 @@ import CenterOverviewView from "./CenterOverviewView";
 import CenterReportsView from "./CenterReportsView";
 import MessagesView from "../../components/MessagesView";
 import StaffRequestsView from "./StaffRequestsView";
+import CenterRefundsView from "./CenterRefundsView";
 
 export const CenterDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -102,6 +103,12 @@ export const CenterDashboard: React.FC = () => {
       label: "Đưa Đón",
       subLabel: "Duyệt đăng ký & danh sách hôm nay",
       icon: Bus,
+    },
+    {
+      id: "refunds",
+      label: "Hoàn tiền",
+      subLabel: "Yêu cầu chờ chuyển khoản",
+      icon: RefreshCw,
     },
     {
       id: "feedback",
@@ -249,6 +256,8 @@ export const CenterDashboard: React.FC = () => {
             <CenterFeedbackView />
           ) : activeTab === "shuttle" ? (
             <CenterShuttleView />
+          ) : activeTab === "refunds" ? (
+            <CenterRefundsView />
           ) : null}
         </div>
       </main>

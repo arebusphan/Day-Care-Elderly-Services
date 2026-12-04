@@ -16,4 +16,6 @@ public interface IBillingService
     Task<bool> HandlePayOSWebhookAsync(long orderCode, bool isPaid);
     Task<ApiResponse<List<InvoiceDto>>> GetMyInvoicesAsync(int userId);
     Task<ApiResponse<InvoiceDto>> GetInvoiceByIdAsync(int userId, string invoiceNo);
+    Task<ApiResponse<CancellationQuoteDto>> GetCancellationQuoteAsync(int userId, int registrationId);
+    Task<ApiResponse<CancellationResultDto>> CancelServiceRegistrationAsync(int userId, int registrationId, CancelServiceRegistrationDto dto);
 }

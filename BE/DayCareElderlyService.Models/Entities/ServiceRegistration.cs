@@ -39,6 +39,29 @@ public partial class ServiceRegistration
 
     public string? SelectedDatesJson { get; set; }
 
+    public DateTime? CancellationPolicyAcceptedAt { get; set; }
+
+    public DateTime? CancellationRequestedAt { get; set; }
+
+    public string? CancellationReason { get; set; }
+
+    public decimal CancellationFeeAmount { get; set; }
+
+    public decimal RefundAmount { get; set; }
+
+    /// <summary>None | Pending | Completed | NoRefund</summary>
+    public string RefundStatus { get; set; } = "None";
+
+    public DateTime? RefundCompletedAt { get; set; }
+
+    public string? RefundTransferReference { get; set; }
+
+    public string? RefundBankName { get; set; }
+
+    public string? RefundAccountName { get; set; }
+
+    public string? RefundAccountNumber { get; set; }
+
     public virtual ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
 
     public virtual ElderlyMember Elderly { get; set; } = null!;

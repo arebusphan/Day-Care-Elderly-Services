@@ -7,12 +7,14 @@ interface Props {
   elderly: { elderlyId: number; fullName: string; address?: string }[];
 }
 
-/** Gia đình đăng ký / hủy dịch vụ đưa đón của trung tâm cho người thân (bản gọn, chưa tính phí) */
+/** Gia đình đăng ký / hủy dịch vụ đưa đón của trung tâm cho người thân. */
 const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
   const [items, setItems] = useState<ShuttleRegistration[]>([]);
   const [formFor, setFormFor] = useState<number | null>(null);
   const [address, setAddress] = useState("");
   const [direction, setDirection] = useState<ShuttleDirection>("Both");
+  const [hasWheelchair, setHasWheelchair] = useState(false);
+  const [needsBoardingAssistance, setNeedsBoardingAssistance] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,6 +35,8 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
     setFormFor(e.elderlyId);
     setAddress(e.address ?? "");
     setDirection("Both");
+    setHasWheelchair(false);
+    setNeedsBoardingAssistance(false);
     setNotes("");
     setError("");
     setNotice("");
@@ -46,7 +50,7 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
     setBusy(true);
     setError("");
     try {
-      const res = await shuttleService.register({ elderlyId: formFor, pickupAddress: address.trim(), direction, notes: notes.trim() || undefined });
+      const res = await shuttleService.register({ elderlyId: formFor, pickupAddress: address.trim(), direction, hasWheelchair, needsBoardingAssistance, notes: notes.trim() || undefined });
       setNotice(res.message || "Đã gửi đăng ký.");
       setFormFor(null);
       await load();
@@ -78,7 +82,7 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
     <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <h3 className="font-semibold text-slate-800">🚐 Dịch vụ đưa đón</h3>
       <p className="mt-1 text-xs text-slate-500">
-        Xe của trung tâm đón cụ tại nhà buổi sáng và/hoặc trả về nhà buổi chiều. Mỗi lần đón / trả, gia đình nhận thông báo để xác nhận.
+        Đăng ký địa chỉ và chiều đưa đón. Trung tâm xác nhận tuyến xe, lịch và phí trước khi duyệt. Mỗi lần đón / trả, gia đình nhận thông báo để xác nhận.
       </p>
       {error && <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
       {notice && <div role="status" className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">{notice}</div>}
@@ -95,6 +99,7 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
                   {r ? (
                     <p className="mt-0.5 text-xs text-slate-600">
                       {DIRECTION_LABEL[r.direction]} · {r.pickupAddress}
+                      {(r.hasWheelchair || r.needsBoardingAssistance) && <span className="block text-teal-700">Hỗ trợ: {[r.hasWheelchair ? "xe lăn" : "", r.needsBoardingAssistance ? "lên / xuống xe" : ""].filter(Boolean).join(" · ")}</span>}
                       {r.reviewNote && <span className="block text-slate-500">Trung tâm: {r.reviewNote}</span>}
                     </p>
                   ) : (
@@ -128,6 +133,17 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
                           <input type="radio" name={`dir-${e.elderlyId}`} checked={direction === d} onChange={() => setDirection(d)} /> {DIRECTION_LABEL[d]}
                         </label>
                       ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="text-xs font-semibold text-slate-600">
+                    <legend>Hỗ trợ khi lên / xuống xe</legend>
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 font-normal text-slate-700">
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={hasWheelchair} onChange={(ev) => setHasWheelchair(ev.target.checked)} /> Có sử dụng xe lăn
+                      </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={needsBoardingAssistance} onChange={(ev) => setNeedsBoardingAssistance(ev.target.checked)} /> Cần nhân viên hỗ trợ lên / xuống xe
+                      </label>
                     </div>
                   </fieldset>
                   <label className="text-xs font-semibold text-slate-600">

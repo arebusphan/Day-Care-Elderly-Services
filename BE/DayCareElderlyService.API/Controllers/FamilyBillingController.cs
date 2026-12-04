@@ -185,6 +185,28 @@ public class FamilyBillingController : ControllerBase
         }
     }
 
+    [HttpGet("billing/registrations/{registrationId:int}/cancellation-quote")]
+    [ProducesResponseType(typeof(ApiResponse<CancellationQuoteDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCancellationQuote(int registrationId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized(ApiResponse.Fail("Không xác định được người dùng."));
+
+        var result = await _billingService.GetCancellationQuoteAsync(userId.Value, registrationId);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
+    [HttpPost("billing/registrations/{registrationId:int}/cancel")]
+    [ProducesResponseType(typeof(ApiResponse<CancellationResultDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CancelRegistration(int registrationId, [FromBody] CancelServiceRegistrationDto dto)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized(ApiResponse.Fail("Không xác định được người dùng."));
+
+        var result = await _billingService.CancelServiceRegistrationAsync(userId.Value, registrationId, dto);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
     /// <summary>
     /// Lấy danh sách hóa đơn của gia đình
     /// </summary>

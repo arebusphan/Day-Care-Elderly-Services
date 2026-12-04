@@ -40,6 +40,8 @@ public class ShuttleController : ControllerBase
         public string PickupAddress { get; set; } = string.Empty;
         [Required, RegularExpression("^(Pickup|Dropoff|Both)$", ErrorMessage = "Chọn đón sáng, trả chiều hoặc cả hai.")]
         public string Direction { get; set; } = "Both";
+        public bool HasWheelchair { get; set; }
+        public bool NeedsBoardingAssistance { get; set; }
         [StringLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")] public string? Notes { get; set; }
     }
 
@@ -58,6 +60,8 @@ public class ShuttleController : ControllerBase
         public string? RequestedByPhone { get; set; }
         public string PickupAddress { get; set; } = string.Empty;
         public string Direction { get; set; } = string.Empty;
+        public bool HasWheelchair { get; set; }
+        public bool NeedsBoardingAssistance { get; set; }
         public string? Notes { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? ReviewedByName { get; set; }
@@ -73,6 +77,8 @@ public class ShuttleController : ControllerBase
         public string ElderlyName { get; set; } = string.Empty;
         public string PickupAddress { get; set; } = string.Empty;
         public string Direction { get; set; } = string.Empty;
+        public bool HasWheelchair { get; set; }
+        public bool NeedsBoardingAssistance { get; set; }
         public string? Notes { get; set; }
         public string? ContactName { get; set; }
         public string? ContactPhone { get; set; }
@@ -115,6 +121,8 @@ public class ShuttleController : ControllerBase
             RequestedBy = userId.Value,
             PickupAddress = dto.PickupAddress.Trim(),
             Direction = dto.Direction,
+            HasWheelchair = dto.HasWheelchair,
+            NeedsBoardingAssistance = dto.NeedsBoardingAssistance,
             Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
             Status = Pending,
             CreatedAt = VietnamTime.Now
@@ -215,6 +223,7 @@ public class ShuttleController : ControllerBase
             .Select(s => new
             {
                 s.RegistrationId, s.ElderlyId, ElderlyName = s.Elderly.FullName, s.PickupAddress, s.Direction, s.Notes,
+                s.HasWheelchair, s.NeedsBoardingAssistance,
                 ContactName = s.RequestedByNavigation.FullName, ContactPhone = s.RequestedByNavigation.PhoneNumber
             })
             .ToListAsync();
@@ -235,6 +244,8 @@ public class ShuttleController : ControllerBase
             PickupAddress = r.PickupAddress,
             Direction = r.Direction,
             Notes = r.Notes,
+            HasWheelchair = r.HasWheelchair,
+            NeedsBoardingAssistance = r.NeedsBoardingAssistance,
             ContactName = r.ContactName,
             ContactPhone = r.ContactPhone,
             AttendanceState = attendance.GetValueOrDefault(r.ElderlyId, "NotArrived"),
@@ -255,6 +266,8 @@ public class ShuttleController : ControllerBase
         RequestedByPhone = s.RequestedByNavigation.PhoneNumber,
         PickupAddress = s.PickupAddress,
         Direction = s.Direction,
+        HasWheelchair = s.HasWheelchair,
+        NeedsBoardingAssistance = s.NeedsBoardingAssistance,
         Notes = s.Notes,
         Status = s.Status,
         ReviewedByName = s.ReviewedByNavigation == null ? null : s.ReviewedByNavigation.FullName,

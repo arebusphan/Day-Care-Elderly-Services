@@ -12,7 +12,7 @@ import {
 // =====================================================================
 
 interface ServicePackage {
-  id: string;
+  id: number;
   name: string;
   totalBeds: number;
   availableSlots: number;
@@ -37,12 +37,12 @@ interface ServicePackage {
 
 const DEFAULT_PACKAGES: ServicePackage[] = [
   {
-    id: "22222222-0001-0000-0000-000000000001",
+    id: 1,
     name: "Cơ bản",
     totalBeds: 45,
     availableSlots: 45,
     target:
-      "Người cao tuổi còn tự lập, cần nơi an toàn ban ngày để sinh hoạt và giao lưu.",
+      "Chăm sóc bán trú cho người cao tuổi còn tương đối tự lập, cần sinh hoạt an toàn và giao lưu ban ngày.",
     highlights: [
       "Vận động nhẹ và giao lưu mỗi ngày",
       "2 bữa chính và 1 bữa phụ dinh dưỡng",
@@ -56,23 +56,23 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
       "Hoạt động giải trí, thể dục nhẹ",
       "Nhật ký và ảnh chăm sóc hàng ngày",
     ],
-    pricingNote: "Phụ phí hỗ trợ tăng cường nếu cụ cần hỗ trợ di chuyển.",
-    pricePerDay: 300000,
-    priceMonth3Days: 3300000,
-    priceMonthFullWeek: 6000000,
-    breakdownBase: 6000000,
+    pricingNote: "Chưa bao gồm đưa đón và hỗ trợ chăm sóc tăng cường.",
+    pricePerDay: 320000,
+    priceMonth3Days: 3840000,
+    priceMonthFullWeek: 6400000,
+    breakdownBase: 6400000,
     breakdownGroupCare: 0,
     breakdownSpecialized: 0,
     breakdownSpecializedLabel: "Không có",
     endOfLifeRoomIncluded: false,
   },
   {
-    id: "22222222-0002-0000-0000-000000000002",
+    id: 2,
     name: "Phục hồi chức năng",
     totalBeds: 20,
     availableSlots: 20,
     target:
-      "Người cao tuổi yếu vận động, sau gãy xương hoặc phẫu thuật khớp, cần phục hồi.",
+      "Người cao tuổi yếu vận động hoặc cần luyện tập phục hồi theo hướng dẫn chuyên môn.",
     highlights: [
       "Bài tập tầm vận động, tập đi, thăng bằng",
       "Chương trình tập cá nhân hóa theo tiến triển",
@@ -87,7 +87,7 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
     ],
     pricingNote: "",
     pricePerDay: 450000,
-    priceMonth3Days: 4950000,
+    priceMonth3Days: 5400000,
     priceMonthFullWeek: 9000000,
     breakdownBase: 6000000,
     breakdownGroupCare: 1500000,
@@ -96,12 +96,12 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
     endOfLifeRoomIncluded: false,
   },
   {
-    id: "22222222-0003-0000-0000-000000000003",
+    id: 3,
     name: "Sa sút trí tuệ",
     totalBeds: 15,
     availableSlots: 15,
     target:
-      "Người cao tuổi hay quên, lú lẫn, có nguy cơ đi lạc, cần giám sát liên tục.",
+      "Người cao tuổi suy giảm trí nhớ mức nhẹ đến trung bình, cần được quan sát trong ngày.",
     highlights: [
       "Lịch sinh hoạt cố định mỗi ngày giúp ổn định tâm lý",
       "Hoạt động âm nhạc, gợi nhớ, thủ công đơn giản",
@@ -116,7 +116,7 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
     ],
     pricingNote: "",
     pricePerDay: 500000,
-    priceMonth3Days: 5500000,
+    priceMonth3Days: 6000000,
     priceMonthFullWeek: 10000000,
     breakdownBase: 6000000,
     breakdownGroupCare: 1500000,
@@ -125,12 +125,12 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
     endOfLifeRoomIncluded: false,
   },
   {
-    id: "22222222-0004-0000-0000-000000000004",
+    id: 4,
     name: "Sau tai biến",
     totalBeds: 12,
     availableSlots: 12,
     target:
-      "Người cao tuổi sau đột quỵ, yếu hoặc liệt nửa người, khó nói, khó nuốt.",
+      "Người cao tuổi cần hỗ trợ sinh hoạt hoặc luyện tập nhẹ sau tai biến.",
     highlights: [
       "Đổi tư thế, vận động trị liệu chuyên sâu",
       "Tập nói, tập nuốt với kỹ thuật viên",
@@ -145,9 +145,9 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
       "Thực đơn đặc biệt",
     ],
     pricingNote: "",
-    pricePerDay: 580000,
-    priceMonth3Days: 6330000,
-    priceMonthFullWeek: 11500000,
+    pricePerDay: 600000,
+    priceMonth3Days: 7200000,
+    priceMonthFullWeek: 12000000,
     breakdownBase: 6000000,
     breakdownGroupCare: 1500000,
     breakdownSpecialized: 4000000,
@@ -155,35 +155,33 @@ const DEFAULT_PACKAGES: ServicePackage[] = [
     endOfLifeRoomIncluded: false,
   },
   {
-    id: "22222222-0005-0000-0000-000000000005",
-    name: "Giai đoạn cuối",
+    id: 5,
+    name: "Chăm sóc tăng cường",
     totalBeds: 8,
     availableSlots: 8,
     target:
-      "Người cao tuổi cần chăm sóc giảm nhẹ, thoải mái, đồng hành giai đoạn cuối đời.",
+      "Người cao tuổi cần nhân viên hỗ trợ nhiều hơn trong sinh hoạt ban ngày.",
     highlights: [
-      "Phòng yên tĩnh 1–2 người đã gồm trong giá",
-      "Hoạt động nhẹ nhàng theo ý nguyện của cụ",
-      "Liên lạc gia đình thường xuyên, gọi video hỗ trợ",
-      "Nhật ký chi tiết, chăm sóc chu đáo từng giờ",
+      "Hỗ trợ ăn uống và di chuyển theo nhu cầu",
+      "Theo dõi sức khỏe theo kế hoạch cá nhân",
+      "Không gian nghỉ yên tĩnh",
+      "Cập nhật tình hình thường xuyên cho gia đình",
     ],
     included: [
       "Toàn bộ quyền lợi Gói Cơ bản",
-      "Phòng 1–2 người yên tĩnh (đã gồm)",
-      "Chăm sóc giảm nhẹ chuyên biệt",
-      "Đồng hành tinh thần, tâm lý",
-      "Liên lạc gia đình mọi lúc",
+      "Hỗ trợ sinh hoạt cá nhân tăng cường",
+      "Theo dõi và ghi chép riêng",
+      "Liên hệ gia đình khi có thay đổi đáng chú ý",
     ],
-    pricingNote:
-      "Lưu ý: Đây là dịch vụ chăm sóc thoải mái, không thay thế cơ sở y tế chuyên khoa.",
+    pricingNote: "Dịch vụ ban ngày, không thay thế chăm sóc nội trú hoặc điều trị y tế.",
     pricePerDay: 700000,
-    priceMonth3Days: 7700000,
+    priceMonth3Days: 8400000,
     priceMonthFullWeek: 14000000,
     breakdownBase: 6000000,
     breakdownGroupCare: 1500000,
     breakdownSpecialized: 6500000,
     breakdownSpecializedLabel: "Chăm sóc giảm nhẹ, phòng yên tĩnh",
-    endOfLifeRoomIncluded: true,
+    endOfLifeRoomIncluded: false,
   },
 ];
 
@@ -863,7 +861,7 @@ function getMonthEndDate(startDate: Date): Date {
 }
 
 function getPatternDays(pattern: string): number[] {
-  if (pattern === "all") return [1, 2, 3, 4, 5, 6];
+  if (pattern === "all") return [1, 2, 3, 4, 5];
   if (pattern === "mwf") return [1, 3, 5];
   if (pattern === "tts") return [2, 4, 6];
   return [];
@@ -888,6 +886,7 @@ function calculatePrice(
   pkg: ServicePackage,
   regType: "daily" | "monthly",
   monthlyPattern: string,
+  monthlyStartDate: string,
   numDays: number,
   roomType: "large" | "small",
   mobilityStatus: string
@@ -907,8 +906,8 @@ function calculatePrice(
   let supportLabel = "";
   let roomLabel = "";
 
-  const isBasic = pkg.id === "basic" || pkg.name.toLowerCase().includes("cơ bản");
-  const isEndOfLife = pkg.endOfLifeRoomIncluded || pkg.name.toLowerCase().includes("giai đoạn cuối");
+  const isBasic = pkg.name.toLowerCase().includes("cơ bản");
+  const isEndOfLife = pkg.endOfLifeRoomIncluded;
 
   if (regType === "daily") {
     packagePrice = pkg.pricePerDay * numDays;
@@ -925,35 +924,23 @@ function calculatePrice(
     }
   } else {
     // monthly
-    if (monthlyPattern === "all") {
-      packagePrice = pkg.priceMonthFullWeek;
-      packagePriceLabel = "Tháng, cả tuần (Thứ 2 – Thứ 7)";
-    } else {
-      packagePrice = pkg.priceMonth3Days;
-      packagePriceLabel =
-        monthlyPattern === "mwf"
-          ? "Tháng, Thứ 2-4-6"
-          : "Tháng, Thứ 3-5-7";
-    }
+    const referenceDate = monthlyStartDate ? parseDateStr(monthlyStartDate) : new Date();
+    const monthStart = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
+    const monthEnd = new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0);
+    const standardVisits = listDatesInRange(monthStart, monthEnd, getPatternDays(monthlyPattern)).length || (monthlyPattern === "all" ? 20 : 12);
+    const standardMonthlyPrice = monthlyPattern === "all" ? pkg.priceMonthFullWeek : pkg.priceMonth3Days;
+    packagePrice = Math.round((standardMonthlyPrice * numDays) / standardVisits);
+    const scheduleLabel = monthlyPattern === "all" ? "5 ngày/tuần (T2–T6)" : monthlyPattern === "mwf" ? "T2–4–6" : "T3–5–7";
+    packagePriceLabel = `${formatCurrency(standardMonthlyPrice)} / ${standardVisits} buổi chuẩn × ${numDays} buổi (${scheduleLabel})`;
 
     if (isBasic && (mobilityStatus === "Support" || mobilityStatus === "Cần hỗ trợ")) {
-      if (monthlyPattern === "all") {
-        supportSurcharge = 1500000;
-        supportLabel = "Phụ phí hỗ trợ, cả tuần";
-      } else {
-        supportSurcharge = 825000;
-        supportLabel = "Phụ phí hỗ trợ, 3 ngày/tuần";
-      }
+      supportSurcharge = 75000 * numDays;
+      supportLabel = `75.000 đ × ${numDays} buổi`;
     }
 
     if (roomType === "small" && !isEndOfLife) {
-      if (monthlyPattern === "all") {
-        roomSurcharge = 1200000;
-        roomLabel = "Phụ phí phòng 1–2 người, cả tuần";
-      } else {
-        roomSurcharge = 660000;
-        roomLabel = "Phụ phí phòng 1–2 người, 3 ngày/tuần";
-      }
+      roomSurcharge = 60000 * numDays;
+      roomLabel = `60.000 đ × ${numDays} buổi`;
     }
   }
 
@@ -980,7 +967,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 }) => {
   // ---- State ----
   const [currentStep, setCurrentStep] = useState(1);
-  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
 
   // Step 2
   const [selectedElderlyId, setSelectedElderlyId] = useState<number | null>(null);
@@ -1000,6 +987,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   const [holdActive, setHoldActive] = useState(false);
   const [countdown, setCountdown] = useState(900);
   const [paymentStatus, setPaymentStatus] = useState<"pending" | "success" | "failed" | "expired" | null>(null);
+  const [cancellationPolicyAccepted, setCancellationPolicyAccepted] = useState(false);
   const [registrationCode, setRegistrationCode] = useState("");
   const [payosInfo, setPayosInfo] = useState<PayOSRegistrationResultDto | null>(null);
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
@@ -1041,13 +1029,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             pricePerDay: dto.pricePerDay,
             priceMonth3Days: dto.priceMonth3Days,
             priceMonthFullWeek: dto.priceMonthFullWeek,
-            breakdownBase: 6000000,
-            breakdownGroupCare: dto.priceMonthFullWeek > 6000000 ? 1500000 : 0,
-            breakdownSpecialized: Math.max(
-              0,
-              dto.priceMonthFullWeek - 6000000 - (dto.priceMonthFullWeek > 6000000 ? 1500000 : 0)
-            ),
-            breakdownSpecializedLabel: "Chăm sóc & trị liệu chuyên biệt",
+            breakdownBase: 0,
+            breakdownGroupCare: 0,
+            breakdownSpecialized: 0,
+            breakdownSpecializedLabel: "",
             endOfLifeRoomIncluded: dto.endOfLifeRoomIncluded,
           }));
           setPackages(mapped);
@@ -1112,11 +1097,12 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       selectedPackage,
       regType,
       monthlyPattern,
+      monthlyStartDate,
       totalDays,
       roomType,
       selectedElderly.mobilityStatus
     );
-  }, [selectedPackage, selectedElderly, regType, monthlyPattern, totalDays, roomType]);
+  }, [selectedPackage, selectedElderly, regType, monthlyPattern, monthlyStartDate, totalDays, roomType]);
 
   // Check overlap with session registrations
   const overlapError = useMemo(() => {
@@ -1134,7 +1120,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   }, [selectedElderlyId, selectedDates, sessionRegistrations]);
 
   // ---- Handlers ----
-  const handleSelectPackage = (pkgId: string) => {
+  const handleSelectPackage = (pkgId: number) => {
     const pkg = packages.find((p) => p.id === pkgId);
     if (!pkg) return;
     if (pkg.availableSlots === 0) return; // Hết chỗ
@@ -1152,7 +1138,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     if (overlapError) return;
     // Reset step 3
     const pkg = packages.find((p) => p.id === selectedPackageId);
-    if (pkg?.endOfLifeRoomIncluded || pkg?.name.toLowerCase().includes("giai đoạn cuối")) {
+    if (pkg?.endOfLifeRoomIncluded) {
       setRoomType("small");
     } else {
       setRoomType("large");
@@ -1162,6 +1148,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 
   const handleGoToStep4 = () => {
     setCurrentStep(4);
+    setCancellationPolicyAccepted(false);
     setHoldActive(false);
     setPaymentStatus(null);
     setPayosInfo(null);
@@ -1236,7 +1223,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   }, [paymentStatus, payosInfo?.orderCode, checkPayOSStatusOnce]);
 
   const handleHoldAndPay = async () => {
-    if (!selectedPackage || !selectedElderly || !pricing) return;
+    if (!selectedPackage || !selectedElderly || !pricing || !cancellationPolicyAccepted) return;
 
     setIsSubmitting(true);
     try {
@@ -1264,6 +1251,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         roomSurcharge: pricing.roomSurcharge,
         totalAmount: pricing.total,
         selectedDates: selectedDates,
+        cancellationPolicyAccepted: true,
         paymentMethod: "Chuyển khoản QR (PayOS)",
         returnUrl,
         cancelUrl: returnUrl,
@@ -1436,9 +1424,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           Chọn một gói phù hợp với nhu cầu của cụ. Bấm vào thẻ để xem chi tiết.
         </p>
 
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* BÊN TRÁI: Danh sách 5 gói */}
-          <div className="lg:w-[380px] flex-shrink-0 space-y-3">
+        <div className="grid grid-cols-1 gap-5">
+          {/* Thẻ giá để gia đình so sánh nhanh */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
             {packages.map((p) => {
               const avail = p.availableSlots;
               const soldOut = avail === 0;
@@ -1448,7 +1436,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   key={p.id}
                   onClick={() => !soldOut && handleSelectPackage(p.id)}
                   disabled={soldOut}
-                  className={`w-full text-left rounded-xl border-2 p-4 transition ${
+                  className={`w-full min-h-[176px] text-left rounded-2xl border-2 p-4 transition ${
                     soldOut
                       ? "bg-slate-100 border-slate-200 cursor-not-allowed opacity-60"
                       : isSelected
@@ -1468,23 +1456,19 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-slate-500 line-clamp-1">
+                      <p className="text-xs text-slate-500 line-clamp-2 min-h-8">
                         {p.target.split(",")[0]}
                       </p>
-                      <div className="flex items-baseline gap-3 mt-2">
-                        <span className="text-base font-bold text-blue-700">
-                          từ {formatCurrency(p.pricePerDay)}/ngày
-                        </span>
-                        {!soldOut && (
-                          <span className="text-xs text-green-600 font-medium">
-                            Còn {avail} chỗ
-                          </span>
-                        )}
+                      <div className="mt-3 space-y-1">
+                        <p className="text-sm font-bold text-blue-700">{formatCurrency(p.pricePerDay)} / lượt</p>
+                        <p className="text-[11px] text-slate-600">3 ngày/tuần: {formatCurrency(p.priceMonth3Days)} / tháng</p>
+                        <p className="text-[11px] text-slate-600">5 ngày/tuần: {formatCurrency(p.priceMonthFullWeek)} / tháng</p>
                       </div>
                     </div>
-                    {isSelected && !soldOut && (
-                      <span className="text-blue-600 font-bold text-xl mt-1">▸</span>
-                    )}
+                    <div className="ml-2 flex shrink-0 flex-col items-end gap-1">
+                      {!soldOut && <span className="text-[10px] font-semibold text-emerald-700">Còn {avail} chỗ</span>}
+                      {isSelected && !soldOut && <span className="text-blue-600 font-bold text-xl">✓</span>}
+                    </div>
                   </div>
                 </button>
               );
@@ -1569,7 +1553,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                             </td>
                           </tr>
                           <tr>
-                            <td className="p-3 text-slate-700">Theo tháng, cả tuần</td>
+                            <td className="p-3 text-slate-700">Theo tháng, 5 ngày/tuần</td>
                             <td className="p-3 text-right font-semibold text-blue-700">
                               {formatCurrency(pkg.priceMonthFullWeek)}/tháng
                             </td>
@@ -1577,54 +1561,6 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                         </tbody>
                       </table>
                     </div>
-
-                    {/* Cấu thành giá tháng cả tuần */}
-                    {(pkg.breakdownGroupCare > 0 ||
-                      pkg.breakdownSpecialized > 0) && (
-                      <div className="mt-3 bg-slate-50 rounded-lg p-4 text-sm">
-                        <p className="font-semibold text-slate-700 mb-2">
-                          Cấu thành giá tháng cả tuần:
-                        </p>
-                        <div className="space-y-1">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Giá nền</span>
-                            <span className="font-medium">
-                              {formatCurrency(pkg.breakdownBase)}
-                            </span>
-                          </div>
-                          {pkg.breakdownGroupCare > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-slate-600">
-                                Chăm sóc nhóm nhỏ
-                              </span>
-                              <span className="font-medium">
-                                {formatCurrency(pkg.breakdownGroupCare)}
-                              </span>
-                            </div>
-                          )}
-                          {pkg.breakdownSpecialized > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-slate-600">
-                                Chương trình riêng ({pkg.breakdownSpecializedLabel})
-                              </span>
-                              <span className="font-medium">
-                                {formatCurrency(pkg.breakdownSpecialized)}
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex justify-between border-t border-slate-300 pt-1 mt-1 font-bold">
-                            <span>Tổng</span>
-                            <span className="text-blue-700">
-                              {formatCurrency(
-                                pkg.breakdownBase +
-                                  pkg.breakdownGroupCare +
-                                  pkg.breakdownSpecialized
-                              )}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
 
                     {pkg.pricingNote && (
                       <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-3 mt-3">
@@ -1738,7 +1674,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </label>
               <div className="flex gap-2 flex-wrap">
                 {[
-                  { value: "all", label: "Cả tuần (Thứ 2 – Thứ 7)" },
+                  { value: "all", label: "5 ngày/tuần (Thứ 2 – Thứ 6)" },
                   { value: "mwf", label: "Thứ 2 – 4 – 6" },
                   { value: "tts", label: "Thứ 3 – 5 – 7" },
                 ].map((opt) => (
@@ -1967,7 +1903,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           <p className="text-base text-slate-500">
             Gói: <strong className="text-blue-700">{pkg.name}</strong> ·{" "}
             {regType === "monthly"
-              ? `Theo tháng (${monthlyPattern === "all" ? "cả tuần" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
+              ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
               : `Theo ngày (${totalDays} ngày)`}
           </p>
         </div>
@@ -1984,7 +1920,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </p>
             </div>
             <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-              {roomType === "large" ? "Đang chọn: Tiêu chuẩn (4–6 người)" : "Đang chọn: VIP (1–2 người)"}
+              {roomType === "large" ? "Đang chọn: Khu nghỉ chung" : "Đang chọn: Khu nghỉ yên tĩnh"}
             </span>
           </div>
 
@@ -2007,14 +1943,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-base font-bold text-slate-900">
-                    Phòng Tiêu Chuẩn (4–6 người)
+                    Khu nghỉ trưa chung
                   </span>
                   <span className="text-xs font-bold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">
                     Đã gồm trong gói
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                  Không gian mở, thoáng mát, giường nệm y tế êm ái, chuông gọi điều dưỡng khẩn cấp, khu vệ sinh khép kín chống trượt.
+                  Không gian sinh hoạt và nghỉ trưa chung, có nhân viên theo dõi trong thời gian ban ngày.
                 </p>
                 <div className="space-y-1.5 text-xs text-slate-500">
                   <div className="flex items-center gap-1.5">
@@ -2029,7 +1965,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
                 <span className="text-slate-500 font-medium">Chi phí phát sinh:</span>
-                <span className="font-bold text-green-700">0 đ (Miễn phí)</span>
+                <span className="font-bold text-green-700">Đã gồm trong giá gói</span>
               </div>
             </div>
 
@@ -2047,7 +1983,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-base font-bold text-slate-900">
-                    Phòng VIP / Riêng Biệt (1–2 người)
+                    Khu nghỉ trưa yên tĩnh
                   </span>
                   {isEndOfLife ? (
                     <span className="text-xs font-bold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">
@@ -2055,12 +1991,12 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                     </span>
                   ) : (
                     <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                      Phụ phí VIP
+                      Phụ phí khu nghỉ yên tĩnh
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                  Không gian riêng biệt yên tĩnh tuyệt đối, TV riêng, giường điều dưỡng đa năng nâng hạ tự động, chế độ chăm sóc cá nhân hóa cao.
+                  Khu vực yên tĩnh hơn để nghỉ trưa, phù hợp với người cần hạn chế tiếng ồn.
                 </p>
                 <div className="space-y-1.5 text-xs text-slate-500">
                   <div className="flex items-center gap-1.5">
@@ -2069,7 +2005,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-blue-500 font-bold">✔</span>
-                    <span>Y tá và điều dưỡng hỗ trợ sát sao 1-1</span>
+                    <span>Nhân viên hỗ trợ theo kế hoạch chăm sóc</span>
                   </div>
                 </div>
               </div>
@@ -2080,10 +2016,8 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 ) : (
                   <span className="font-bold text-amber-700">
                     {regType === "daily"
-                      ? "+60.000 đ/ngày"
-                      : monthlyPattern === "all"
-                      ? "+1.200.000 đ/tháng"
-                      : "+660.000 đ/tháng"}
+                      ? `+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`
+                      : `+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`}
                   </span>
                 )}
               </div>
@@ -2151,12 +2085,12 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <p>
                 <strong>Hình thức:</strong>{" "}
                 {regType === "monthly"
-                  ? `Theo tháng (${monthlyPattern === "all" ? "cả tuần" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
+                  ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
                   : `Theo ngày (${totalDays} ngày)`}
               </p>
               <p>
-                <strong>Loại phòng:</strong>{" "}
-                {roomType === "large" ? "Phòng 4–6 người (Tiêu chuẩn)" : "Phòng 1–2 người (VIP)"}
+                <strong>Không gian nghỉ:</strong>{" "}
+                {roomType === "large" ? "Khu nghỉ trưa chung" : "Khu nghỉ trưa yên tĩnh"}
               </p>
               <p>
                 <strong>Tổng tiền:</strong>{" "}
@@ -2393,7 +2327,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <span className="text-slate-600">Hình thức</span>
               <span className="font-semibold text-slate-800">
                 {regType === "monthly"
-                  ? `Theo tháng (${monthlyPattern === "all" ? "Cả tuần" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
+                  ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
                   : "Theo ngày"}
               </span>
             </div>
@@ -2413,9 +2347,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Loại phòng</span>
+              <span className="text-slate-600">Không gian nghỉ</span>
               <span className="font-semibold text-slate-800">
-                {roomType === "large" ? "Phòng 4–6 người (Tiêu chuẩn)" : "Phòng 1–2 người (VIP)"}
+                {roomType === "large" ? "Khu nghỉ trưa chung" : "Khu nghỉ trưa yên tĩnh"}
               </span>
             </div>
           </div>
@@ -2457,7 +2391,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <div>
                   <span className="text-slate-700">
-                    Phụ phí phòng 1–2 người
+                    Phụ phí khu nghỉ trưa yên tĩnh
                   </span>
                   <p className="text-sm text-slate-500">{pricing.roomLabel}</p>
                 </div>
@@ -2469,7 +2403,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             {roomType === "small" && selectedPackage.endOfLifeRoomIncluded && (
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <span className="text-slate-700">
-                  Phòng 1–2 người (đã gồm trong giá gói)
+                  Khu nghỉ trưa yên tĩnh (đã gồm trong giá gói)
                 </span>
                 <span className="font-semibold text-green-600">Đã gồm</span>
               </div>
@@ -2483,6 +2417,17 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </span>
             </div>
           </div>
+          <label className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={cancellationPolicyAccepted}
+              onChange={(event) => setCancellationPolicyAccepted(event.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-teal-600"
+            />
+            <span>
+              <b>Tôi đã đọc chính sách hủy và hoàn phí.</b> Hủy trước giờ phục vụ kế tiếp ít nhất 24 giờ: hoàn phần phí của các lượt chưa dùng. Hủy trong 24 giờ: trung tâm giữ 50% phí của lượt kế tiếp; các lượt chưa bắt đầu còn lại được hoàn theo tỷ lệ. Lượt đã bắt đầu được tính là đã sử dụng. Trung tâm sẽ chuyển khoản hoàn phí và cập nhật trạng thái tại mục Hóa đơn & Chi phí.
+            </span>
+          </label>
         </div>
 
         {/* Buttons */}
@@ -2495,7 +2440,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           </button>
           <button
             onClick={handleHoldAndPay}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !cancellationPolicyAccepted}
             className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-bold hover:bg-blue-700 transition shadow-md disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? "Đang tạo mã thanh toán PayOS..." : "Thanh toán qua PayOS"}

@@ -587,6 +587,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.PackageId, "IX_ServiceRegistrations_PackageId");
 
+            entity.HasIndex(e => new { e.RefundStatus, e.CancellationRequestedAt }, "IX_ServiceRegistrations_RefundStatus");
+
             entity.Property(e => e.RegistrationId);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
@@ -603,6 +605,17 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.RoomSurcharge).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.TotalAmount).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.SelectedDatesJson).HasMaxLength(4000);
+            entity.Property(e => e.CancellationPolicyAcceptedAt).HasPrecision(0);
+            entity.Property(e => e.CancellationRequestedAt).HasPrecision(0);
+            entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.CancellationFeeAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.RefundAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.RefundStatus).HasMaxLength(30).HasDefaultValue("None");
+            entity.Property(e => e.RefundCompletedAt).HasPrecision(0);
+            entity.Property(e => e.RefundTransferReference).HasMaxLength(100);
+            entity.Property(e => e.RefundBankName).HasMaxLength(120);
+            entity.Property(e => e.RefundAccountName).HasMaxLength(120);
+            entity.Property(e => e.RefundAccountNumber).HasMaxLength(34);
 
             entity.HasOne(d => d.Elderly).WithMany(p => p.ServiceRegistrations)
                 .HasForeignKey(d => d.ElderlyId)

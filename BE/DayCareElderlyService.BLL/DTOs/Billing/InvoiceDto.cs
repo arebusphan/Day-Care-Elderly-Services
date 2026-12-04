@@ -5,6 +5,7 @@ namespace DayCareElderlyService.BLL.DTOs.Billing;
 public class InvoiceDto
 {
     public string Id { get; set; } = string.Empty; // InvoiceNo (e.g., HD-20261023-1234)
+    public int RegistrationId { get; set; }
     public string RegistrationCode { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty; // formatted dd/MM/yyyy HH:mm
     public string ElderlyName { get; set; } = string.Empty;
@@ -18,7 +19,14 @@ public class InvoiceDto
     public decimal SupportSurcharge { get; set; }
     public decimal RoomSurcharge { get; set; }
     public decimal TotalAmount { get; set; }
-    public string Status { get; set; } = "paid"; // "paid" | "pending" | "refunded"
+    public string Status { get; set; } = "paid";
+    public string RegistrationStatus { get; set; } = string.Empty;
+    public string RefundStatus { get; set; } = "None";
+    public decimal RefundAmount { get; set; }
+    public decimal CancellationFeeAmount { get; set; }
+    public string? RefundTransferReference { get; set; }
+    public string? RefundCompletedAt { get; set; }
+    public bool CanCancel { get; set; }
     public string PaymentMethod { get; set; } = "Chuyển khoản";
     public string? InvoiceVatNo { get; set; }
 }

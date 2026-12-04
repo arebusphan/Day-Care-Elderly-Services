@@ -14,6 +14,8 @@ public class ShuttleRegistration
     public string PickupAddress { get; set; } = null!;
     /// <summary>"Pickup" (chỉ đón sáng) | "Dropoff" (chỉ trả chiều) | "Both"</summary>
     public string Direction { get; set; } = "Both";
+    public bool HasWheelchair { get; set; }
+    public bool NeedsBoardingAssistance { get; set; }
     public string? Notes { get; set; }
     /// <summary>"Pending" | "Approved" | "Rejected" | "Cancelled"</summary>
     public string Status { get; set; } = "Pending";

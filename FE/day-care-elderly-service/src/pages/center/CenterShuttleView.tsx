@@ -137,6 +137,7 @@ const CenterShuttleView: React.FC = () => {
               </div>
               <p className="mt-2 text-sm text-slate-700">📍 {r.pickupAddress}</p>
               <p className="text-sm text-slate-700">🚐 {DIRECTION_LABEL[r.direction]}</p>
+              {(r.hasWheelchair || r.needsBoardingAssistance) && <p className="mt-1 text-xs font-semibold text-teal-700">Hỗ trợ: {[r.hasWheelchair ? "xe lăn" : "", r.needsBoardingAssistance ? "lên / xuống xe" : ""].filter(Boolean).join(" · ")}</p>}
               {r.notes && <p className="text-sm text-slate-600">📝 {r.notes}</p>}
               {r.reviewNote && <p className="mt-1 text-xs text-slate-500">Ghi chú duyệt: {r.reviewNote}{r.reviewedByName ? ` (${r.reviewedByName})` : ""}</p>}
               {r.status === "Pending" && (

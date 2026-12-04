@@ -13,6 +13,8 @@ export interface ShuttleRegistration {
   requestedByPhone: string | null;
   pickupAddress: string;
   direction: ShuttleDirection;
+  hasWheelchair: boolean;
+  needsBoardingAssistance: boolean;
   notes: string | null;
   status: ShuttleStatus;
   reviewedByName: string | null;
@@ -27,6 +29,8 @@ export interface ShuttleToday {
   elderlyName: string;
   pickupAddress: string;
   direction: ShuttleDirection;
+  hasWheelchair: boolean;
+  needsBoardingAssistance: boolean;
   notes: string | null;
   contactName: string | null;
   contactPhone: string | null;
@@ -55,7 +59,7 @@ const shuttleService = {
   async mine(): Promise<ApiResponse<ShuttleRegistration[]>> {
     return (await api.get("/api/family/shuttle")).data;
   },
-  async register(input: { elderlyId: number; pickupAddress: string; direction: ShuttleDirection; notes?: string }): Promise<ApiResponse<ShuttleRegistration>> {
+  async register(input: { elderlyId: number; pickupAddress: string; direction: ShuttleDirection; hasWheelchair: boolean; needsBoardingAssistance: boolean; notes?: string }): Promise<ApiResponse<ShuttleRegistration>> {
     return (await api.post("/api/family/shuttle", input)).data;
   },
   async cancel(id: number): Promise<ApiResponse<ShuttleRegistration>> {

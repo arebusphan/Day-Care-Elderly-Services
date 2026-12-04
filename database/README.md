@@ -8,6 +8,6 @@
   5 gói dịch vụ và 88 hoạt động của gói. Không có cụ / gia đình / nhân viên / vật tư test.
 - DB mới hoàn toàn (ví dụ Azure SQL):
   `sqlcmd -S <server> -d <db> -U <user> -N -b -f 65001 -i database/schema-full.sql,database/seed-reference-data.sql`
-- DB đang có: chạy các `BE/DayCareElderlyService.Models/Migrations/Apply_*.sql` còn thiếu (idempotent, chạy lại không sao).
+- Sau khi tạo DB mới hoặc nâng cấp DB đang có, chạy các `BE/DayCareElderlyService.Models/Migrations/Apply_*.sql` còn thiếu (idempotent, chạy lại không sao).
   `OperationsSchema.EnsureAsync` là helper để áp dụng chúng, **không** tự chạy khi API khởi động.
 - Sinh lại `schema-full.sql` mỗi khi đổi entity / cấu hình DbContext.

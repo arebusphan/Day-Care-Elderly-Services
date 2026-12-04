@@ -9,7 +9,7 @@ interface ApiResponse<T> {
 }
 
 export interface ServicePackageApiDto {
-  packageId: string;
+  packageId: number;
   packageName: string;
   description?: string;
   price: number;
@@ -28,7 +28,7 @@ export interface ServicePackageApiDto {
 }
 
 export interface CreateRegistrationRequest {
-  packageId: string;
+  packageId: number;
   elderlyId: number;
   registrationType: string;
   monthlyPattern?: string;
@@ -41,6 +41,7 @@ export interface CreateRegistrationRequest {
   roomSurcharge: number;
   totalAmount: number;
   selectedDates?: string[];
+  cancellationPolicyAccepted: boolean;
   paymentMethod: string;
 }
 
@@ -86,6 +87,47 @@ export interface PayOSStatusResultDto {
   invoiceNo: string;
   totalAmount: number;
   paidAt?: string;
+}
+
+export interface CancellationQuoteDto {
+  registrationId: number;
+  totalAmount: number;
+  usedAmount: number;
+  cancellationFeeAmount: number;
+  refundAmount: number;
+  nextServiceAt?: string;
+  cancellationDeadline?: string;
+  isLateCancellation: boolean;
+  canCancel: boolean;
+  refundStatus: string;
+}
+
+export interface CancellationResultDto extends CancellationQuoteDto {
+  message: string;
+}
+
+export interface RefundDestination {
+  refundBankName?: string;
+  refundAccountName?: string;
+  refundAccountNumber?: string;
+}
+
+export interface PendingRefundDto {
+  registrationId: number;
+  registrationCode: string;
+  invoiceNo: string;
+  elderlyName: string;
+  packageName: string;
+  familyName: string;
+  familyPhone: string | null;
+  totalAmount: number;
+  refundAmount: number;
+  cancellationFeeAmount: number;
+  cancellationRequestedAt: string;
+  cancellationReason?: string;
+  refundBankName?: string;
+  refundAccountName?: string;
+  refundAccountNumber?: string;
 }
 
 export const billingApiService = {
@@ -137,6 +179,26 @@ export const billingApiService = {
   /** Lấy chi tiết một hóa đơn */
   getInvoiceDetail: async (invoiceNo: string): Promise<ApiResponse<InvoiceRecord>> => {
     const response = await api.get<ApiResponse<InvoiceRecord>>(`/api/family/billing/invoices/${encodeURIComponent(invoiceNo)}`);
+    return response.data;
+  },
+
+  getCancellationQuote: async (registrationId: number): Promise<ApiResponse<CancellationQuoteDto>> => {
+    const response = await api.get<ApiResponse<CancellationQuoteDto>>(`/api/family/billing/registrations/${registrationId}/cancellation-quote`);
+    return response.data;
+  },
+
+  cancelRegistration: async (registrationId: number, reason = "", refundDestination: RefundDestination = {}): Promise<ApiResponse<CancellationResultDto>> => {
+    const response = await api.post<ApiResponse<CancellationResultDto>>(`/api/family/billing/registrations/${registrationId}/cancel`, { reason, ...refundDestination });
+    return response.data;
+  },
+
+  getPendingRefunds: async (): Promise<ApiResponse<PendingRefundDto[]>> => {
+    const response = await api.get<ApiResponse<PendingRefundDto[]>>("/api/center/billing/refunds");
+    return response.data;
+  },
+
+  completeRefund: async (registrationId: number, transferReference: string): Promise<ApiResponse<boolean>> => {
+    const response = await api.post<ApiResponse<boolean>>(`/api/center/billing/refunds/${registrationId}/complete`, { transferReference });
     return response.data;
   },
 };

@@ -75,6 +75,9 @@ public class BillingService : IBillingService
 
     public async Task<ApiResponse<ServiceRegistrationResultDto>> RegisterServicePackageAsync(int userId, CreateServiceRegistrationDto dto)
     {
+        if (!dto.CancellationPolicyAccepted)
+            return ApiResponse<ServiceRegistrationResultDto>.Fail("Vui lòng xác nhận chính sách hủy và hoàn phí trước khi đăng ký.");
+
         // 1. Kiểm tra hoặc tạo hồ sơ FamilyMember cho User nếu chưa có
         var familyMember = await _context.FamilyMembers.FirstOrDefaultAsync(f => f.UserId == userId);
         if (familyMember == null)
@@ -131,33 +134,9 @@ public class BillingService : IBillingService
             return ApiResponse<ServiceRegistrationResultDto>.Fail("Ngày bắt đầu không được ở quá khứ.");
         }
 
-        var numDays = dto.TotalDays;
-        if (registrationType == "daily")
-        {
-            var dates = new List<DateOnly>();
-            foreach (var raw in dto.SelectedDates ?? new List<string>())
-            {
-                if (!DateOnly.TryParse(raw, out var date))
-                {
-                    return ApiResponse<ServiceRegistrationResultDto>.Fail($"Ngày \"{raw}\" không hợp lệ.");
-                }
-                dates.Add(date);
-            }
-            dates = dates.Distinct().ToList();
-            if (dates.Count == 0)
-            {
-                return ApiResponse<ServiceRegistrationResultDto>.Fail("Vui lòng chọn ít nhất một ngày.");
-            }
-            if (dates.Any(d => d < VietnamTime.Today))
-            {
-                return ApiResponse<ServiceRegistrationResultDto>.Fail("Không thể đăng ký ngày đã qua.");
-            }
-            if (dates.Any(d => d.DayOfWeek == DayOfWeek.Sunday))
-            {
-                return ApiResponse<ServiceRegistrationResultDto>.Fail("Trung tâm nghỉ Chủ nhật, vui lòng bỏ chọn ngày Chủ nhật.");
-            }
-            numDays = dates.Count; // số ngày tính tiền lấy từ danh sách ngày, không tin TotalDays từ client
-        }
+        if (!TryGetSelectedDates(dto, registrationType, out var selectedDates, out var dateError))
+            return ApiResponse<ServiceRegistrationResultDto>.Fail(dateError);
+        var numDays = selectedDates.Count;
 
         // 3c. Gói đã đủ chỗ thì không nhận đăng ký mới (tiêu chí F-03)
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -169,7 +148,7 @@ public class BillingService : IBillingService
         }
 
         // 3d. BR-83 / SR-42: server tự tính tiền; client phải xác nhận đúng giá này (BR-17)
-        var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType);
+        var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType, dto.StartDate);
         if (dto.TotalAmount != quote.Total)
         {
             return ApiResponse<ServiceRegistrationResultDto>.Fail(
@@ -202,7 +181,9 @@ public class BillingService : IBillingService
             SupportSurcharge = quote.SupportSurcharge,
             RoomSurcharge = quote.RoomSurcharge,
             TotalAmount = quote.Total,
-            SelectedDatesJson = dto.SelectedDates != null ? JsonSerializer.Serialize(dto.SelectedDates) : null
+            PriceAtPurchase = quote.PackagePrice,
+            SelectedDatesJson = JsonSerializer.Serialize(selectedDates.Select(d => d.ToString("yyyy-MM-dd"))),
+            CancellationPolicyAcceptedAt = VietnamTime.Now
         };
 
         await _context.ServiceRegistrations.AddAsync(registration);
@@ -268,6 +249,9 @@ public class BillingService : IBillingService
 
     public async Task<ApiResponse<PayOSRegistrationResultDto>> CreatePayOSRegistrationAsync(int userId, CreatePayOSRegistrationDto dto)
     {
+        if (!dto.CancellationPolicyAccepted)
+            return ApiResponse<PayOSRegistrationResultDto>.Fail("Vui lòng xác nhận chính sách hủy và hoàn phí trước khi đăng ký.");
+
         var familyMember = await _context.FamilyMembers.FirstOrDefaultAsync(f => f.UserId == userId);
         if (familyMember == null)
         {
@@ -303,25 +287,9 @@ public class BillingService : IBillingService
         if (dto.StartDate < VietnamTime.Today)
             return ApiResponse<PayOSRegistrationResultDto>.Fail("Ngày bắt đầu không được ở quá khứ.");
 
-        var numDays = dto.TotalDays;
-        if (registrationType == "daily")
-        {
-            var dates = new List<DateOnly>();
-            foreach (var raw in dto.SelectedDates ?? new List<string>())
-            {
-                if (!DateOnly.TryParse(raw, out var date))
-                    return ApiResponse<PayOSRegistrationResultDto>.Fail($"Ngày \"{raw}\" không hợp lệ.");
-                dates.Add(date);
-            }
-            dates = dates.Distinct().ToList();
-            if (dates.Count == 0)
-                return ApiResponse<PayOSRegistrationResultDto>.Fail("Vui lòng chọn ít nhất một ngày.");
-            if (dates.Any(d => d < VietnamTime.Today))
-                return ApiResponse<PayOSRegistrationResultDto>.Fail("Không thể đăng ký ngày đã qua.");
-            if (dates.Any(d => d.DayOfWeek == DayOfWeek.Sunday))
-                return ApiResponse<PayOSRegistrationResultDto>.Fail("Trung tâm nghỉ Chủ nhật, vui lòng bỏ chọn ngày Chủ nhật.");
-            numDays = dates.Count;
-        }
+        if (!TryGetSelectedDates(dto, registrationType, out var selectedDates, out var dateError))
+            return ApiResponse<PayOSRegistrationResultDto>.Fail(dateError);
+        var numDays = selectedDates.Count;
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var activeBookings = await _context.ServiceRegistrations
@@ -329,7 +297,7 @@ public class BillingService : IBillingService
         if (activeBookings >= package.TotalSlots)
             return ApiResponse<PayOSRegistrationResultDto>.Fail($"Gói \"{package.PackageName}\" đã hết chỗ ({package.TotalSlots}/{package.TotalSlots}).");
 
-        var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType);
+        var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType, dto.StartDate);
         if (dto.TotalAmount != quote.Total)
         {
             return ApiResponse<PayOSRegistrationResultDto>.Fail(
@@ -396,7 +364,9 @@ public class BillingService : IBillingService
             SupportSurcharge = quote.SupportSurcharge,
             RoomSurcharge = quote.RoomSurcharge,
             TotalAmount = quote.Total,
-            SelectedDatesJson = dto.SelectedDates != null ? JsonSerializer.Serialize(dto.SelectedDates) : null
+            PriceAtPurchase = quote.PackagePrice,
+            SelectedDatesJson = JsonSerializer.Serialize(selectedDates.Select(d => d.ToString("yyyy-MM-dd"))),
+            CancellationPolicyAcceptedAt = VietnamTime.Now
         };
         await _context.ServiceRegistrations.AddAsync(registration);
         await _context.SaveChangesAsync();
@@ -610,6 +580,230 @@ public class BillingService : IBillingService
             });
     }
 
+    public async Task<ApiResponse<CancellationQuoteDto>> GetCancellationQuoteAsync(int userId, int registrationId)
+    {
+        var registration = await LoadFamilyRegistrationAsync(userId, registrationId);
+        if (registration == null)
+            return ApiResponse<CancellationQuoteDto>.Fail("Không tìm thấy đăng ký dịch vụ.");
+
+        if (!CanCancelRegistration(registration))
+            return ApiResponse<CancellationQuoteDto>.Fail("Đăng ký này chưa thanh toán, đã hủy hoặc đang có yêu cầu hoàn tiền.");
+
+        return ApiResponse<CancellationQuoteDto>.Ok(BuildCancellationQuote(registration, VietnamTime.Now), "Đã tính số tiền hoàn dự kiến.");
+    }
+
+    public async Task<ApiResponse<CancellationResultDto>> CancelServiceRegistrationAsync(int userId, int registrationId, CancelServiceRegistrationDto dto)
+    {
+        var registration = await LoadFamilyRegistrationAsync(userId, registrationId);
+        if (registration == null)
+            return ApiResponse<CancellationResultDto>.Fail("Không tìm thấy đăng ký dịch vụ.");
+
+        if (!CanCancelRegistration(registration))
+            return ApiResponse<CancellationResultDto>.Fail("Đăng ký này chưa thanh toán, đã hủy hoặc đang có yêu cầu hoàn tiền.");
+
+        var now = VietnamTime.Now;
+        var quote = BuildCancellationQuote(registration, now);
+        if (quote.RefundAmount > 0)
+        {
+            var bankName = dto.RefundBankName?.Trim();
+            var accountName = dto.RefundAccountName?.Trim();
+            var accountNumber = dto.RefundAccountNumber?.Trim().Replace(" ", string.Empty);
+            if (string.IsNullOrWhiteSpace(bankName) || bankName.Length > 120
+                || string.IsNullOrWhiteSpace(accountName) || accountName.Length > 120
+                || string.IsNullOrWhiteSpace(accountNumber) || accountNumber.Length is < 6 or > 34
+                || accountNumber.Any(character => !char.IsDigit(character)))
+            {
+                return ApiResponse<CancellationResultDto>.Fail("Vui lòng cung cấp tên ngân hàng, tên chủ tài khoản và số tài khoản hợp lệ để nhận tiền hoàn.");
+            }
+
+            registration.RefundBankName = bankName;
+            registration.RefundAccountName = accountName;
+            registration.RefundAccountNumber = accountNumber;
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        registration.Status = "Cancelled";
+        registration.CancellationRequestedAt = now;
+        registration.CancellationFeeAmount = quote.CancellationFeeAmount;
+        registration.RefundAmount = quote.RefundAmount;
+        registration.RefundStatus = quote.RefundAmount > 0 ? "Pending" : "NoRefund";
+        registration.CancellationReason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim()[..Math.Min(dto.Reason.Trim().Length, 500)];
+
+        foreach (var invoice in registration.Invoices)
+            invoice.Status = quote.RefundAmount > 0 ? "RefundPending" : "NoRefund";
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return ApiResponse<CancellationResultDto>.Ok(new CancellationResultDto
+        {
+            RegistrationId = quote.RegistrationId,
+            TotalAmount = quote.TotalAmount,
+            UsedAmount = quote.UsedAmount,
+            CancellationFeeAmount = quote.CancellationFeeAmount,
+            RefundAmount = quote.RefundAmount,
+            NextServiceAt = quote.NextServiceAt,
+            CancellationDeadline = quote.CancellationDeadline,
+            IsLateCancellation = quote.IsLateCancellation,
+            CanCancel = false,
+            RefundStatus = registration.RefundStatus,
+            Message = quote.RefundAmount > 0
+                ? "Đã hủy đăng ký. Yêu cầu hoàn tiền đang chờ trung tâm chuyển khoản."
+                : "Đã hủy đăng ký. Không còn khoản hoàn vì các lượt đã bắt đầu được tính là đã sử dụng."
+        }, "Đã tiếp nhận yêu cầu hủy.");
+    }
+
+    private async Task<ServiceRegistration?> LoadFamilyRegistrationAsync(int userId, int registrationId)
+    {
+        var registration = await _context.ServiceRegistrations
+            .Include(r => r.Payments)
+            .Include(r => r.Invoices)
+            .FirstOrDefaultAsync(r => r.RegistrationId == registrationId);
+
+        if (registration == null)
+            return null;
+
+        var isLinked = await _context.ElderlyFamilyRelationships
+            .AnyAsync(r => r.ElderlyId == registration.ElderlyId && r.FamilyMember.UserId == userId);
+        return isLinked ? registration : null;
+    }
+
+    private static bool CanCancelRegistration(ServiceRegistration registration) =>
+        CanCancelRegistration(registration, registration.Payments);
+
+    private static bool CanCancelRegistration(ServiceRegistration registration, IEnumerable<Payment> payments) =>
+        registration.Status == "Confirmed"
+        && registration.RefundStatus == "None"
+        && payments.Any(p => p.PaymentStatus == "Paid");
+
+    private static CancellationQuoteDto BuildCancellationQuote(ServiceRegistration registration, DateTime now)
+    {
+        var dates = ReadServiceDates(registration);
+        var serviceStarts = dates.Select(d => d.ToDateTime(new TimeOnly(7, 0))).OrderBy(d => d).ToList();
+        var usedCount = serviceStarts.Count(d => d <= now);
+        var nextServiceAt = serviceStarts.Where(d => d > now).Select(d => (DateTime?)d).FirstOrDefault();
+        var dailyAmount = registration.TotalAmount / Math.Max(1, serviceStarts.Count);
+        var usedAmount = Math.Round(registration.TotalAmount * usedCount / Math.Max(1, serviceStarts.Count), 0, MidpointRounding.AwayFromZero);
+        var deadline = nextServiceAt?.AddHours(-24);
+        var isLate = registration.CancellationPolicyAcceptedAt.HasValue
+            && nextServiceAt.HasValue
+            && deadline.HasValue
+            && now > deadline.Value;
+        var fee = isLate ? Math.Round(dailyAmount * 0.5m, 0, MidpointRounding.AwayFromZero) : 0m;
+        fee = Math.Min(fee, Math.Max(0m, registration.TotalAmount - usedAmount));
+        var refund = Math.Max(0m, registration.TotalAmount - usedAmount - fee);
+
+        return new CancellationQuoteDto
+        {
+            RegistrationId = registration.RegistrationId,
+            TotalAmount = registration.TotalAmount,
+            UsedAmount = usedAmount,
+            CancellationFeeAmount = fee,
+            RefundAmount = refund,
+            NextServiceAt = nextServiceAt,
+            CancellationDeadline = deadline,
+            IsLateCancellation = isLate,
+            CanCancel = CanCancelRegistration(registration),
+            RefundStatus = registration.RefundStatus
+        };
+    }
+
+    private static List<DateOnly> ReadServiceDates(ServiceRegistration registration)
+    {
+        if (!string.IsNullOrWhiteSpace(registration.SelectedDatesJson))
+        {
+            try
+            {
+                var values = JsonSerializer.Deserialize<List<string>>(registration.SelectedDatesJson) ?? new List<string>();
+                var dates = values.Select(value => DateOnly.TryParse(value, out var date) ? date : (DateOnly?)null)
+                    .Where(date => date.HasValue).Select(date => date!.Value).Distinct().OrderBy(date => date).ToList();
+                if (dates.Count > 0)
+                    return dates;
+            }
+            catch (JsonException)
+            {
+                // Fall back to the registration start date for older records without a usable date list.
+            }
+        }
+
+        if (string.Equals(registration.RegistrationType, "monthly", StringComparison.OrdinalIgnoreCase)
+            && registration.EndDate.HasValue
+            && registration.EndDate.Value >= registration.StartDate)
+        {
+            var pattern = registration.MonthlyPattern?.Trim().ToLowerInvariant();
+            bool MatchesPattern(DateOnly date) => pattern switch
+            {
+                "all" => date.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Tuesday or DayOfWeek.Wednesday or DayOfWeek.Thursday or DayOfWeek.Friday,
+                "mwf" => date.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday,
+                "tts" => date.DayOfWeek is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday,
+                _ => false
+            };
+
+            var dateCount = Math.Min(366, registration.EndDate.Value.DayNumber - registration.StartDate.DayNumber);
+            var generatedDates = Enumerable.Range(0, dateCount + 1)
+                .Select(offset => registration.StartDate.AddDays(offset))
+                .Where(MatchesPattern)
+                .ToList();
+            if (generatedDates.Count > 0)
+                return generatedDates;
+        }
+
+        return new List<DateOnly> { registration.StartDate };
+    }
+
+    private static bool TryGetSelectedDates(CreateServiceRegistrationDto dto, string registrationType, out List<DateOnly> dates, out string error)
+    {
+        dates = new List<DateOnly>();
+        error = string.Empty;
+        foreach (var raw in dto.SelectedDates ?? new List<string>())
+        {
+            if (!DateOnly.TryParse(raw, out var date))
+            {
+                error = $"Ngày \"{raw}\" không hợp lệ.";
+                return false;
+            }
+            dates.Add(date);
+        }
+
+        dates = dates.Distinct().OrderBy(date => date).ToList();
+        if (dates.Count == 0)
+        {
+            error = "Vui lòng chọn ít nhất một ngày.";
+            return false;
+        }
+        if (dates.Any(date => date < VietnamTime.Today))
+        {
+            error = "Không thể đăng ký ngày đã qua.";
+            return false;
+        }
+        if (dates.Any(date => date.DayOfWeek == DayOfWeek.Sunday))
+        {
+            error = "Trung tâm nghỉ Chủ nhật, vui lòng bỏ chọn ngày Chủ nhật.";
+            return false;
+        }
+
+        if (registrationType == "monthly")
+        {
+            var pattern = dto.MonthlyPattern?.Trim().ToLowerInvariant();
+            bool MatchesPattern(DateOnly date) => pattern switch
+            {
+                "all" => date.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Tuesday or DayOfWeek.Wednesday or DayOfWeek.Thursday or DayOfWeek.Friday,
+                "mwf" => date.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday,
+                "tts" => date.DayOfWeek is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday,
+                _ => false
+            };
+            if (dates.Any(date => !MatchesPattern(date))
+                || dates.Any(date => date < dto.StartDate || (dto.EndDate.HasValue && date > dto.EndDate.Value)))
+            {
+                error = "Ngày đã chọn không khớp lịch tuần hoặc khoảng thời gian đăng ký.";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public async Task<ApiResponse<List<InvoiceDto>>> GetMyInvoicesAsync(int userId)
     {
         var familyMember = await _context.FamilyMembers.FirstOrDefaultAsync(f => f.UserId == userId);
@@ -694,7 +888,7 @@ public class BillingService : IBillingService
         string serviceTypeLabel;
         if (reg.RegistrationType == "monthly")
         {
-            var pattern = reg.MonthlyPattern == "all" ? "Cả tuần T2-T7" : reg.MonthlyPattern == "mwf" ? "T2-4-6" : "T3-5-7";
+            var pattern = reg.MonthlyPattern == "all" ? "5 ngày/tuần T2-T6" : reg.MonthlyPattern == "mwf" ? "T2-4-6" : "T3-5-7";
             serviceTypeLabel = $"Theo tháng ({pattern})";
         }
         else
@@ -702,7 +896,7 @@ public class BillingService : IBillingService
             serviceTypeLabel = $"Theo ngày ({reg.TotalDays} ngày)";
         }
 
-        string roomTypeLabel = reg.RoomType == "small" ? "Phòng VIP (1–2 người)" : "Phòng Tiêu Chuẩn (4–6 người)";
+        string roomTypeLabel = reg.RoomType == "small" ? "Phòng nghỉ yên tĩnh" : "Phòng nghỉ chung";
 
         string datesDescription = "";
         if (reg.RegistrationType == "monthly" && reg.EndDate.HasValue)
@@ -717,6 +911,7 @@ public class BillingService : IBillingService
         return new InvoiceDto
         {
             Id = invoice.InvoiceNo,
+            RegistrationId = reg.RegistrationId,
             RegistrationCode = reg.RegistrationCode ?? $"REG-{reg.CreatedAt:yyMMdd}",
             CreatedAt = invoice.IssuedAt.ToString("dd/MM/yyyy HH:mm"),
             ElderlyName = elderly.FullName,
@@ -730,9 +925,22 @@ public class BillingService : IBillingService
             SupportSurcharge = reg.SupportSurcharge,
             RoomSurcharge = reg.RoomSurcharge,
             TotalAmount = invoice.TotalAmount,
-            Status = invoice.Status.Equals("Paid", StringComparison.OrdinalIgnoreCase)
-                ? "paid"
-                : invoice.Status.Equals("Refunded", StringComparison.OrdinalIgnoreCase) ? "refunded" : "pending",
+            Status = invoice.Status.ToLowerInvariant() switch
+            {
+                "paid" => "paid",
+                "refundpending" => "refundPending",
+                "partiallyrefunded" => "partiallyRefunded",
+                "refunded" => "refunded",
+                "norefund" or "cancelled" => "cancelled",
+                _ => "pending"
+            },
+            RegistrationStatus = reg.Status,
+            RefundStatus = reg.RefundStatus,
+            RefundAmount = reg.RefundAmount,
+            CancellationFeeAmount = reg.CancellationFeeAmount,
+            RefundTransferReference = reg.RefundTransferReference,
+            RefundCompletedAt = reg.RefundCompletedAt?.ToString("dd/MM/yyyy HH:mm"),
+            CanCancel = CanCancelRegistration(reg, invoice.Payments),
             PaymentMethod = payment?.PaymentMethod ?? "Chưa thanh toán",
             InvoiceVatNo = invoice.InvoiceVatNo
         };
