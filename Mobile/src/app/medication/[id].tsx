@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, Switch, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
 import { today } from "@/lib/api";
 import { staffMoreApi } from "@/lib/services2";
@@ -51,48 +53,67 @@ export default function MedicationPlans() {
     catch (err) { setError(err instanceof Error ? err.message : "Không sinh được lịch liều."); }
   };
 
-  return (
-    <>
-      <Stack.Screen options={{ title: name ? `Thuốc · ${name}` : "Kế hoạch thuốc" }} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        {!!error && <Notice text={error} tone="error" />}
-        {!!notice && <Notice text={notice} />}
-        {form ? (
-          <Card>
-            <Text style={[s.title, { marginBottom: 10 }]}>{form.id === null ? "Thêm kế hoạch thuốc" : "Sửa kế hoạch thuốc"}</Text>
-            <Field label="Tên thuốc" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} />
-            <Field label="Liều dùng (vd 1 viên)" value={form.dosage} onChangeText={(v) => setForm({ ...form, dosage: v })} />
-            <Field label="Hướng dẫn (vd uống sau ăn)" value={form.instructions} onChangeText={(v) => setForm({ ...form, instructions: v })} />
-            <Field label="Giờ uống (cách nhau dấu phẩy)" value={form.times} onChangeText={(v) => setForm({ ...form, times: v })} placeholder="08:00, 20:00" />
+  const formCard = (f: NonNullable<typeof form>) => (
+          <Card style={f.id === null ? { borderStyle: "dashed", borderWidth: 1.5, borderColor: "#5eead4" } : { borderColor: "#5eead4" }}>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 10 }}>{f.id === null ? "Thêm kế hoạch thuốc" : "Sửa kế hoạch thuốc"}</Text>
+            <Field label="Tên thuốc" value={f.name} onChangeText={(v) => setForm({ ...f, name: v })} />
+            <Field label="Liều dùng (vd 1 viên)" value={f.dosage} onChangeText={(v) => setForm({ ...f, dosage: v })} />
+            <Field label="Hướng dẫn (vd uống sau ăn)" value={f.instructions} onChangeText={(v) => setForm({ ...f, instructions: v })} />
+            <Field label="Giờ uống (cách nhau dấu phẩy)" value={f.times} onChangeText={(v) => setForm({ ...f, times: v })} placeholder="08:00, 20:00" />
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}><Field label="Từ ngày" value={form.startDate} onChangeText={(v) => setForm({ ...form, startDate: v })} placeholder="YYYY-MM-DD" /></View>
-              <View style={{ flex: 1 }}><Field label="Đến ngày (trống = dài hạn)" value={form.endDate} onChangeText={(v) => setForm({ ...form, endDate: v })} placeholder="YYYY-MM-DD" /></View>
+              <View style={{ flex: 1 }}><Field label="Từ ngày" value={f.startDate} onChangeText={(v) => setForm({ ...f, startDate: v })} placeholder="YYYY-MM-DD" /></View>
+              <View style={{ flex: 1 }}><Field label="Đến ngày (trống = dài hạn)" value={f.endDate} onChangeText={(v) => setForm({ ...f, endDate: v })} placeholder="YYYY-MM-DD" /></View>
             </View>
             <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
-              <Text>Đang dùng</Text>
-              <Switch value={form.active} onValueChange={(v) => setForm({ ...form, active: v })} />
+              <Text style={{ fontWeight: "600", color: colors.text }}>Đang dùng</Text>
+              <Switch value={f.active} onValueChange={(v) => setForm({ ...f, active: v })} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
             </View>
             <View style={s.row}>
               <Button title="Hủy" variant="outline" onPress={() => setForm(null)} style={{ flex: 1 }} />
               <Button title="Lưu" onPress={() => void save()} loading={saving} style={{ flex: 2 }} />
             </View>
           </Card>
-        ) : <Button title="+ Thêm kế hoạch thuốc" onPress={() => { setNotice(""); setForm(emptyForm()); }} style={{ marginBottom: 12 }} />}
+  );
 
-        {plans === null ? <Loading /> : plans.length === 0 ? <Empty text="Chưa có kế hoạch thuốc." /> : plans.map((p) => (
-          <Card key={p.medicationPlanId} style={{ padding: 12, opacity: p.isActive ? 1 : 0.6 }}>
+  return (
+    <>
+      <Stack.Screen options={{ title: name ? `Kế hoạch thuốc · Cụ ${name.split(" ").pop()}` : "Kế hoạch thuốc" }} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+        {!!error && <Notice text={error} tone="error" />}
+        {!!notice && <Notice text={notice} />}
+        {plans === null ? <Loading /> : plans.length === 0 ? <Empty text="Chưa có kế hoạch thuốc." /> : plans.map((p) => form?.id === p.medicationPlanId ? <View key={p.medicationPlanId}>{formCard(form)}</View> : (
+          <Card key={p.medicationPlanId} style={{ opacity: p.isActive ? 1 : 0.6 }}>
             <View style={[s.row, { justifyContent: "space-between" }]}>
-              <Text style={{ fontWeight: "700", color: colors.text, flex: 1 }}>{p.medicationName} · {p.dosage}</Text>
+              <Text style={{ fontWeight: "700", fontSize: 15.5, color: colors.text, flex: 1 }}>{p.medicationName}</Text>
               <Badge text={p.isActive ? "Đang dùng" : "Ngừng"} tone={p.isActive ? "green" : "gray"} />
             </View>
-            <Text style={s.muted}>Giờ uống: {p.scheduleTimes.join(", ")}{p.instructions ? ` · ${p.instructions}` : ""}</Text>
-            <Text style={s.muted}>Từ {p.startDate}{p.endDate ? ` đến ${p.endDate}` : " (dài hạn)"} · {p.pendingDoseCount} liều chờ</Text>
-            <View style={[s.row, { marginTop: 8 }]}>
-              <Button small variant="outline" title="Sửa" onPress={() => { setNotice(""); setForm({ id: p.medicationPlanId, name: p.medicationName, dosage: p.dosage, instructions: p.instructions ?? "", times: p.scheduleTimes.join(", "), startDate: p.startDate, endDate: p.endDate ?? "", active: p.isActive }); }} />
-              {p.isActive && <Button small variant="outline" title="Sinh lịch liều" onPress={() => void generate(p)} />}
+            <Text style={[s.muted, { marginTop: 2 }]}>{p.dosage}{p.instructions ? ` · ${p.instructions}` : ""}</Text>
+            <View style={[s.row, { gap: 6, marginTop: 8, flexWrap: "wrap" }]}>
+              {p.scheduleTimes.map((x) => (
+                <View key={x} style={[s.row, { gap: 4, backgroundColor: colors.primarySoft, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 }]}>
+                  <Ionicons name="time-outline" size={12} color={colors.primaryDark} />
+                  <Text style={{ color: colors.primaryDark, fontSize: 12, fontWeight: "700" }}>{x}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={[s.row, { gap: 4, marginTop: 8 }]}>
+              <Ionicons name="calendar-outline" size={13} color={colors.muted} />
+              <Text style={[s.muted, { fontSize: 12.5 }]}>{p.startDate}{p.endDate ? ` – ${p.endDate}` : " – dài hạn"} · {p.pendingDoseCount} liều chờ</Text>
+            </View>
+            <View style={[s.row, { marginTop: 12, gap: 8 }]}>
+              <Button small variant="outline" icon="create-outline" style={{ flex: 1 }} title="Sửa" onPress={() => { setNotice(""); setForm({ id: p.medicationPlanId, name: p.medicationName, dosage: p.dosage, instructions: p.instructions ?? "", times: p.scheduleTimes.join(", "), startDate: p.startDate, endDate: p.endDate ?? "", active: p.isActive }); }} />
+              {p.isActive && <Button small variant="soft" icon="refresh" style={{ flex: 1 }} title="Sinh lịch liều" onPress={() => void generate(p)} />}
             </View>
           </Card>
         ))}
+        {form?.id === null ? formCard(form) : (
+          <Pressable onPress={() => { setNotice(""); setForm(emptyForm()); }}>
+            <View style={[s.card, s.row, { justifyContent: "center", gap: 6, borderStyle: "dashed", borderWidth: 1.5, borderColor: "#5eead4", backgroundColor: colors.primaryTint, paddingVertical: 16 }]}>
+              <Ionicons name="add" size={20} color={colors.primaryDark} />
+              <Text style={{ fontWeight: "700", color: colors.primaryDark }}>Thêm kế hoạch thuốc</Text>
+            </View>
+          </Pressable>
+        )}
       </ScrollView>
     </>
   );

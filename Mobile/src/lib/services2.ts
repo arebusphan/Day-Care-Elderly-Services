@@ -1,7 +1,7 @@
 // API cho các chức năng ngoài care log (cùng endpoint với FE web)
 import { api } from "./api";
 import type {
-  AbsenceReport, AttendanceRecord, ChatMessage, Conversation, ElderlyProfile, FamilyOverview, Invoice, MedicationPlan, MyScheduleDay,
+  AbsenceReport, AttendanceRecord, ChatMessage, FamilyFeedbackPage, SaveFeedback, ServiceFeedback, Conversation, ElderlyProfile, FamilyOverview, Invoice, MedicationPlan, MyScheduleDay,
   NotificationList, PickupPersonFull, RegistrationResult, SaveElderlyProfile, SaveMedicationPlan, SavePickupPerson, ServicePackage,
   StaffOverview, StaffRequest, StaffRequestType,
 } from "./types2";
@@ -51,4 +51,6 @@ export const familyMoreApi = {
   packages: () => api.get<ServicePackage[]>("/api/family/packages"),
   register: (body: Record<string, unknown>) => api.post<RegistrationResult>("/api/family/packages/register", body),
   invoices: () => api.get<Invoice[]>("/api/family/billing/invoices"),
+  feedback: (elderlyId: number) => api.get<FamilyFeedbackPage>("/api/family/feedback", { elderlyId }),
+  saveFeedback: (body: SaveFeedback) => api.put<ServiceFeedback>("/api/family/feedback", body),
 };

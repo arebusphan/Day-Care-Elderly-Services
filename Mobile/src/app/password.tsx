@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView } from "react-native";
-import { Button, Field, Notice } from "@/components/ui";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ScrollView, View } from "react-native";
+import { Text } from "@/components/AppText";
+import { Button, Card, colors, Field, Notice, s } from "@/components/ui";
 import { accountApi } from "@/lib/services2";
 
 export default function ChangePassword() {
@@ -23,15 +25,39 @@ export default function ChangePassword() {
     finally { setSaving(false); }
   };
 
+  const score = [next.length >= 8, /[A-Za-z]/.test(next) && /[0-9]/.test(next), /[^A-Za-z0-9]/.test(next), next.length >= 12].filter(Boolean).length;
+  const strength = score >= 3 ? ["Mạnh", "#10b981", "#047857"] : score === 2 ? ["Trung bình", "#f59e0b", "#b45309"] : ["Yếu", "#f43f5e", "#e11d48"];
+
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-      {!!error && <Notice text={error} tone="error" />}
-      {done && <Notice text="Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới." />}
-      <Field label="Mật khẩu hiện tại" value={current} onChangeText={setCurrent} secureTextEntry />
-      <Field label="Mật khẩu mới (≥ 8 ký tự, có chữ và số)" value={next} onChangeText={setNext} secureTextEntry />
-      <Field label="Nhập lại mật khẩu mới" value={confirm} onChangeText={setConfirm} secureTextEntry />
-      <Button title="Đổi mật khẩu" onPress={() => void submit()} loading={saving} />
-      {done && <Button title="Quay lại" variant="outline" onPress={() => router.back()} style={{ marginTop: 10 }} />}
+      <Card style={{ padding: 18 }}>
+        <View style={[s.row, { gap: 12, marginBottom: 12 }]}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="lock-closed-outline" size={22} color={colors.primaryDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }}>Bảo vệ tài khoản</Text>
+            <Text style={s.muted}>Mật khẩu ≥ 8 ký tự, có chữ và số</Text>
+          </View>
+        </View>
+        <Field label="Mật khẩu hiện tại" value={current} onChangeText={setCurrent} secureTextEntry />
+        <Field label="Mật khẩu mới" value={next} onChangeText={setNext} secureTextEntry />
+        {!!next && (
+          <View style={[s.row, { gap: 6, marginTop: -4, marginBottom: 12 }]}>
+            <View style={{ flex: 1, height: 8, borderRadius: 99, backgroundColor: "#e2e8f0", overflow: "hidden" }}>
+              <View style={{ width: `${Math.max(20, score * 25)}%`, height: 8, borderRadius: 99, backgroundColor: strength[1] }} />
+            </View>
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: strength[2] }}>{strength[0]}</Text>
+          </View>
+        )}
+        <Field label="Nhập lại mật khẩu mới" value={confirm} onChangeText={setConfirm} secureTextEntry />
+        {!!error && <Notice text={error} tone="error" />}
+        {done && <Notice text="Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới." />}
+      </Card>
+      <View style={[s.row, { gap: 10 }]}>
+        <Button title="Quay lại" variant="outline" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Button title="Đổi mật khẩu" onPress={() => void submit()} loading={saving} style={{ flex: 1 }} />
+      </View>
     </ScrollView>
   );
 }

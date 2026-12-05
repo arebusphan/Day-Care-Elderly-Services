@@ -1,5 +1,7 @@
 import React from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image, Pressable, View } from "react-native";
+import { Text } from "./AppText";
 import { careTypeLabels, dataFieldLabels, formatField, HIDDEN_FIELDS, readWarnings } from "@/lib/labels";
 import { timeLabel } from "@/lib/api";
 import type { CareLogEntry } from "@/lib/types";
@@ -21,23 +23,23 @@ export function EntryCard({ entry, action, onOpenPhoto }: { entry: CareLogEntry;
           {action}
         </View>
       </View>
-      <Text style={{ marginTop: 8, fontSize: 15, color: colors.text }}>{entry.description}</Text>
+      <Text style={{ marginTop: 8, fontSize: 14.5, lineHeight: 21, color: colors.text }}>{entry.description}</Text>
       {!!entry.notes && <Text style={{ marginTop: 4, color: "#475569" }}>{entry.notes}</Text>}
       {warnings.length > 0 && (
-        <View style={{ marginTop: 8, backgroundColor: colors.warnSoft, borderRadius: 8, padding: 8 }}>
-          {warnings.map((w) => <Text key={w} style={{ color: colors.warn, fontSize: 13 }}>⚠ {w}</Text>)}
+        <View style={{ marginTop: 8, backgroundColor: "#fff1f2", borderRadius: 12, padding: 10, gap: 4 }}>
+          {warnings.map((w) => <View key={w} style={[s.row, { gap: 6, alignItems: "flex-start" }]}><Ionicons name="warning-outline" size={15} color="#e11d48" /><Text style={{ color: "#be123c", fontSize: 13, flex: 1 }}>{w}</Text></View>)}
         </View>
       )}
       {fields.length > 0 && (
         <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {fields.map(([k, v]) => <Text key={k} style={{ fontSize: 12, color: "#334155", backgroundColor: "#f1f5f9", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>{dataFieldLabels[k]?.label ?? k}: {formatField(k, v)}</Text>)}
+          {fields.map(([k, v]) => <Text key={k} style={{ fontSize: 12, color: "#334155", backgroundColor: "#f1f5f9", borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, fontWeight: "600" }}>{dataFieldLabels[k]?.label ?? k}: {formatField(k, v)}</Text>)}
         </View>
       )}
       {entry.photos?.length > 0 && (
         <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {entry.photos.map((p) => (
             <Pressable key={p.photoId} onPress={() => onOpenPhoto?.(p.url)}>
-              <Image source={{ uri: p.url }} style={{ width: 72, height: 72, borderRadius: 8, backgroundColor: "#e2e8f0" }} />
+              <Image source={{ uri: p.url }} style={{ width: 76, height: 76, borderRadius: 12, backgroundColor: "#e2e8f0" }} />
             </Pressable>
           ))}
         </View>

@@ -1,5 +1,6 @@
 import { Redirect } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/AppText";
 import { Button, Loading, s } from "@/components/ui";
 import { roleOf, useAuth } from "@/lib/auth";
 

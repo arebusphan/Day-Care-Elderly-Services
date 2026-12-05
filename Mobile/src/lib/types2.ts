@@ -93,4 +93,25 @@ export interface Invoice {
   serviceTypeLabel: string; roomTypeLabel: string; totalDays: number; datesDescription?: string; packagePrice: number;
   supportSurcharge: number; roomSurcharge: number; totalAmount: number; paymentMethod: string; status: "paid" | "pending" | "refunded"; invoiceVatNo?: string;
 }
-export const money = (n: number) => `${Math.round(n).toLocaleString("vi-VN")} đ`;
+export const money = (n: number) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
+
+// Phiếu đánh giá dịch vụ hằng tháng (GET/PUT /api/family/feedback)
+export type FeedbackQuestion = { key: string; text: string };
+export type FeedbackSection = { key: string; title: string; hint: string | null; questions: FeedbackQuestion[] };
+export type FeedbackStaffRating = { staffId: number; staffName?: string; stars: number; comment?: string | null; tags: string[] };
+export type FeedbackRecommend = "Yes" | "Maybe" | "No";
+export type ServiceFeedback = {
+  feedbackId: number; elderlyId: number; month: string; answers: Record<string, number>; overallScore: number;
+  expectationPercent: number | null; recommend: FeedbackRecommend | null; bestThing: string | null; improveThing: string | null;
+  isLow: boolean; createdAt: string; updatedAt: string | null; staffRatings: FeedbackStaffRating[];
+};
+export type FamilyFeedbackPage = {
+  month: string; editable: boolean; elderlyName: string; relation: string | null; daysAttended: number;
+  sections: FeedbackSection[]; staffTags: string[]; feedback: ServiceFeedback | null;
+  staffCandidates: { staffId: number; fullName: string; position: string | null }[];
+};
+export type SaveFeedback = {
+  elderlyId: number; answers: Record<string, number>; overallScore: number; expectationPercent: number | null;
+  recommend: FeedbackRecommend; bestThing: string | null; improveThing: string | null;
+  staffRatings: { staffId: number; stars: number; comment: string | null; tags: string[] }[];
+};

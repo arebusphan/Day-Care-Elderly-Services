@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, View } from "react-native";
+import { Text } from "./AppText";
 import { Button, Field, Notice, s } from "./ui";
 
 /**
@@ -35,14 +36,15 @@ export function Sheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.4)" }}>
-        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18 }}>
-          <Text style={[s.title, { marginBottom: 6 }]}>{title}</Text>
+        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingTop: 10 }}>
+          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cbd5e1", marginBottom: 14 }} />
+          <Text style={{ fontSize: 18, fontWeight: "800", color: "#0f172a", marginBottom: 6 }}>{title}</Text>
           {!!message && <Text style={[s.muted, { marginBottom: 12, fontSize: 14 }]}>{message}</Text>}
           {!!error && <Notice text={error} tone="error" />}
           {!!inputLabel && <Field label={inputLabel} value={text} onChangeText={setText} placeholder={inputPlaceholder} multiline autoFocus />}
           <View style={[s.row, { marginTop: 4 }]}>
             <Button title="Hủy" variant="outline" onPress={onCancel} style={{ flex: 1 }} />
-            <Button title={confirmText} variant={danger ? "dark" : "primary"} onPress={() => void confirm()} loading={saving} style={{ flex: 2 }} />
+            <Button title={confirmText} variant={danger ? "danger" : "primary"} onPress={() => void confirm()} loading={saving} style={{ flex: 2 }} />
           </View>
         </View>
       </KeyboardAvoidingView>

@@ -1,52 +1,60 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "./AppText";
 import { useAuth } from "@/lib/auth";
-import { accountApi } from "@/lib/services2";
-import { Avatar, Badge, Card, colors, MenuRow, s } from "./ui";
+import { accountApi, staffMoreApi } from "@/lib/services2";
+import { Avatar, Badge, Card, colors, s } from "./ui";
 
-type Item = { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; href: string; badge?: string };
+type Item = { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; href: string; value?: string };
 
-/** Tab "Tôi": thông tin tài khoản, lối tắt (lịch, hóa đơn...), thông báo, đổi mật khẩu, đăng xuất */
+/** Tab "Tôi" (giống bản Figma): thẻ hồ sơ, menu có icon trong ô xám, thẻ đăng xuất */
 export function MeScreen({ extra }: { extra: Item[] }) {
   const { user, logout } = useAuth();
   const [unread, setUnread] = useState(0);
+  const [group, setGroup] = useState("");
+  const isStaff = !!user?.roles.includes("Staff");
   useFocusEffect(useCallback(() => {
     accountApi.notifications(true, 1).then((r) => setUnread(r.unreadCount)).catch(() => setUnread(0));
-  }, []));
+    if (isStaff) staffMoreApi.overview().then((o) => setGroup(o.group?.groupName ?? "")).catch(() => setGroup(""));
+  }, [isStaff]));
 
   const items: Item[] = [
+    { label: "Thông báo", icon: "notifications-outline", href: "/notifications", value: unread ? `${unread} mới` : undefined },
     ...extra,
-    { label: "Thông báo", icon: "notifications-outline", href: "/notifications", badge: unread ? String(unread) : undefined },
-    { label: "Đổi mật khẩu", icon: "key-outline", href: "/password" },
+    { label: "Đổi mật khẩu", icon: "lock-closed-outline", href: "/password" },
   ];
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Card>
-        <View style={s.row}>
-          <Avatar name={user?.fullName ?? "?"} size={52} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.title}>{user?.fullName}</Text>
-            <Text style={s.muted}>{user?.email}</Text>
-            <View style={{ marginTop: 4 }}><Badge text={user?.roles.includes("Staff") ? "Nhân viên" : "Gia đình"} tone="teal" /></View>
-          </View>
+      <Card style={{ padding: 18, flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Avatar name={user?.fullName ?? "?"} size={60} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{user?.fullName}</Text>
+          <Text style={[s.muted, { marginTop: 4 }]}>{user?.email}</Text>
+          <View style={{ marginTop: 8 }}><Badge text={isStaff ? `Nhân viên chăm sóc${group ? ` · ${group}` : ""}` : "Gia đình"} tone={isStaff ? "blue" : "teal"} /></View>
         </View>
       </Card>
-      <Card style={{ padding: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         {items.map((it, i) => (
-          <Pressable key={it.href} onPress={() => router.push(it.href as never)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderTopWidth: i ? 1 : 0, borderColor: colors.border, backgroundColor: pressed ? "#f1f5f9" : "transparent" }]}>
-            <Ionicons name={it.icon} size={22} color={colors.primary} />
-            <Text style={{ flex: 1, fontSize: 15, color: colors.text }}>{it.label}</Text>
-            {it.badge && <Badge text={it.badge} tone="red" />}
-            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          <Pressable key={it.href} onPress={() => router.push(it.href as never)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: i === items.length - 1 ? 0 : 1, borderColor: "#f1f5f9", opacity: pressed ? 0.7 : 1 }]}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name={it.icon} size={19} color={colors.primaryDark} />
+            </View>
+            <Text style={{ flex: 1, fontSize: 14.5, fontWeight: "600", color: colors.text }}>{it.label}</Text>
+            {!!it.value && <Text style={s.muted}>{it.value}</Text>}
+            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
           </Pressable>
         ))}
       </Card>
-      <Card style={{ paddingVertical: 0 }}>
-        <MenuRow icon="log-out-outline" label="Đăng xuất" danger last onPress={() => void logout().then(() => router.replace("/login"))} />
-      </Card>
+      <Pressable onPress={() => void logout().then(() => router.replace("/login"))}>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+          <Text style={{ fontWeight: "700", color: colors.danger, fontSize: 14.5 }}>Đăng xuất</Text>
+        </Card>
+      </Pressable>
+      <Text style={[s.muted, { textAlign: "center" }]}>An Tâm Care · phiên bản 1.0.0</Text>
     </ScrollView>
   );
 }

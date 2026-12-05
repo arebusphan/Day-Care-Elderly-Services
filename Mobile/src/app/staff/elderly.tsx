@@ -1,14 +1,16 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Avatar, Badge, Button, Card, Chips, Empty, Field, ListRow, Loading, Notice, s, Segments } from "@/components/ui";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useLayoutEffect, useState } from "react";
+import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/AppText";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
 import type { Attendance, ElderlyInGroup, MyGroup, PickupPerson } from "@/lib/types";
 
 /** Staff: các cụ được phân công hôm nay + điểm danh. Bấm vào cụ đã check-in để ghi care log. */
 export default function StaffHome() {
-  const [filter, setFilter] = useState<"all" | "present" | "waiting">("all");
+  const [filter, setFilter] = useState<"all" | "present" | "waiting" | "left">("all");
   const [group, setGroup] = useState<MyGroup | null>(null);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,40 +45,50 @@ export default function StaffHome() {
   const people = group?.elderlyList ?? [];
   const byId = new Map(attendance.map((a) => [a.elderlyId, a]));
   const presentIds = new Set(attendance.filter((a) => a.checkInAt && !a.checkOutAt).map((a) => a.elderlyId));
-  const shown = filter === "present" ? people.filter((p) => presentIds.has(p.elderlyId)) : filter === "waiting" ? people.filter((p) => !byId.get(p.elderlyId)?.checkInAt) : people;
+  const leftCount = people.filter((p) => !!byId.get(p.elderlyId)?.checkOutAt).length;
+  const shown = filter === "present" ? people.filter((p) => presentIds.has(p.elderlyId)) : filter === "waiting" ? people.filter((p) => !byId.get(p.elderlyId)?.checkInAt) : filter === "left" ? people.filter((p) => !!byId.get(p.elderlyId)?.checkOutAt) : people;
   const waiting = people.filter((p) => !byId.get(p.elderlyId)?.checkInAt).length;
+  const navigation = useNavigation();
+  const hereCount = people.filter((p) => !!byId.get(p.elderlyId)?.checkInAt && !byId.get(p.elderlyId)?.checkOutAt).length;
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerRight: () => people.length ? <Text style={{ marginRight: 16, fontSize: 13, fontWeight: "600", color: colors.muted }}>{hereCount}/{people.length} có mặt</Text> : null });
+  }, [navigation, hereCount, people.length]);
   const open = (p: ElderlyInGroup) => router.push({ pathname: "/care/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
 
   return (
     <>
       <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        <Segments value={filter} onChange={setFilter} items={[
-          { value: "all", label: `Tất cả ${people.length}` }, { value: "present", label: `Có mặt ${presentIds.size}` }, { value: "waiting", label: `Chưa đến ${waiting}` },
+        <Chips value={filter} onChange={setFilter} options={[
+          { value: "all", label: `Tất cả ${people.length}` }, { value: "waiting", label: `Chưa đến ${waiting}` }, { value: "present", label: `Có mặt ${presentIds.size}` }, { value: "left", label: `Đã về ${leftCount}` },
         ]} />
-        <View style={{ height: 12 }} />
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} />}
-        {loading ? <Loading /> : shown.length === 0 ? <Empty text={people.length === 0 ? "Hôm nay chưa có phân công." : "Không có cụ nào."} /> : (
-          <Card style={{ paddingVertical: 4 }}>
-            {shown.map((p, i) => {
-              const a = byId.get(p.elderlyId);
-              const checkedIn = !!a?.checkInAt;
-              const out = !!a?.checkOutAt;
-              const sub = out ? `Về ${timeLabel(a!.checkOutAt!)}` : checkedIn ? `Đến ${timeLabel(a!.checkInAt!)}${p.mobilityStatus === "Support" ? " · cần hỗ trợ" : ""}` : p.mobilityStatus === "Support" ? "Cần hỗ trợ" : undefined;
-              return (
-                <ListRow key={p.elderlyId} last={i === shown.length - 1}
-                  left={<Avatar name={p.fullName} active={checkedIn && !out} />}
-                  title={p.fullName} sub={sub}
-                  onPress={checkedIn && !out ? () => open(p) : undefined}
-                  right={!checkedIn
-                    ? <Button small title="Điểm danh" onPress={() => void checkIn(p)} loading={busy === p.elderlyId} />
-                    : out ? <Badge text="Đã về" />
-                    : <Button small variant="outline" title="Trả cụ" onPress={() => setCheckout(p)} />} />
-              );
-            })}
-          </Card>
-        )}
-        {presentIds.size > 0 && <Text style={[s.muted, { textAlign: "center" }]}>Chạm vào cụ đang có mặt để ghi care log</Text>}
+        {presentIds.size > 0 && <Text style={[s.muted, { marginBottom: 8 }]}>Chạm vào cụ đang có mặt để ghi care log</Text>}
+        {loading ? <Loading /> : shown.length === 0 ? <Empty text={people.length === 0 ? "Hôm nay chưa có phân công." : "Không có cụ nào."} /> : shown.map((p) => {
+          const a = byId.get(p.elderlyId);
+          const checkedIn = !!a?.checkInAt;
+          const out = !!a?.checkOutAt;
+          const here = checkedIn && !out;
+          return (
+            <Pressable key={p.elderlyId} onPress={here ? () => open(p) : undefined} disabled={!here}>
+              <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>
+                <Avatar name={p.fullName} size={44} active={!out} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
+                  <View style={[s.row, { gap: 6, marginTop: 4, flexWrap: "wrap" }]}>
+                    <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "teal" : checkedIn ? "green" : "gray"} />
+                    {(out || checkedIn) && <Text style={[s.muted, { fontSize: 12 }]}>{timeLabel(out ? a!.checkOutAt! : a!.checkInAt!)}</Text>}
+                    {p.mobilityStatus === "Support" && <Badge text="Cần hỗ trợ" tone="orange" />}
+                  </View>
+                </View>
+                {!checkedIn
+                  ? <Button small title="Điểm danh" onPress={() => void checkIn(p)} loading={busy === p.elderlyId} />
+                  : here ? <Button small variant="outline" title="Trả cụ" onPress={() => setCheckout(p)} />
+                  : <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+              </Card>
+            </Pressable>
+          );
+        })}
       </ScrollView>
       <CheckoutModal person={checkout} onClose={() => setCheckout(null)} onDone={(msg) => { setCheckout(null); setNotice(msg); void load(); }} />
     </>
@@ -114,22 +126,32 @@ function CheckoutModal({ person, onClose, onDone }: { person: ElderlyInGroup | n
   return (
     <Modal visible={!!person} transparent animationType="slide" onShow={() => void onShow()} onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.4)" }}>
-        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18 }}>
-          <Text style={s.title}>Trả cụ · {person?.fullName}</Text>
-          <Text style={[s.muted, { marginBottom: 12 }]}>Chọn người đón</Text>
+        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingTop: 10 }}>
+          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cbd5e1", marginBottom: 12 }} />
+          <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
+            <Text style={{ fontSize: 18, fontWeight: "800", color: colors.text, flex: 1 }} numberOfLines={1}>Trả cụ {person?.fullName}</Text>
+            <Pressable onPress={onClose} hitSlop={8}><Ionicons name="close" size={22} color={colors.muted} /></Pressable>
+          </View>
+          <Text style={s.label}>Chọn người đón</Text>
           {!!error && <Notice text={error} tone="error" />}
-          {persons === null ? <Loading /> : (
-            <Chips
-              value={pickId}
-              onChange={setPickId}
-              options={[...persons.map((p) => ({ value: String(p.pickupPersonId), label: `${p.fullName}${p.relationship ? ` (${p.relationship})` : ""}` })), { value: "other", label: "Người khác (ngoại lệ)" }]}
-            />
-          )}
+          {persons === null ? <Loading /> : [...persons.map((p) => ({ id: String(p.pickupPersonId), name: p.fullName, sub: p.relationship ?? p.phoneNumber })), { id: "other", name: "Người khác (ngoài danh sách)", sub: "Cần ghi lý do" }].map((o) => {
+            const on = pickId === o.id;
+            return (
+              <Pressable key={o.id} onPress={() => setPickId(o.id)} style={[s.row, { gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : "#fff", marginBottom: 8 }]}>
+                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? colors.primary : "#cbd5e1", alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}</View>
+                {o.id !== "other" && <Avatar name={o.name} size={34} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{o.name}</Text>
+                  <Text style={[s.muted, { fontSize: 12.5 }]}>{o.sub}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
           {!!pickId && pickId !== "other" && <Field label="4 số cuối CCCD người đón" value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />}
           {pickId === "other" && <Field label="Lý do (gia đình và quản lý sẽ được báo)" value={reason} onChangeText={setReason} multiline />}
           <View style={[s.row, { marginTop: 8 }]}>
             <Button title="Hủy" variant="outline" onPress={onClose} style={{ flex: 1 }} />
-            <Button title="Xác nhận" onPress={() => void submit()} loading={saving} disabled={!pickId && (persons?.length ?? 0) > 0} style={{ flex: 2 }} />
+            <Button title="Xác nhận trả cụ" onPress={() => void submit()} loading={saving} disabled={!pickId && (persons?.length ?? 0) > 0} style={{ flex: 2 }} />
           </View>
         </View>
       </View>

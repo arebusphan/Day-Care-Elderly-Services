@@ -32,7 +32,8 @@
           "cameraPermission": "Cho phép chụp ảnh để đính kèm nhật ký chăm sóc.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "daycare",
     "experiments": {

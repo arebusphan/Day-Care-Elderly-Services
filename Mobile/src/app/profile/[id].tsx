@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { Button, Card, Chips, colors, Field, Loading, Notice, s } from "@/components/ui";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/AppText";
+import { Avatar, Badge, Button, Card, Chips, colors, Field, KeyValue, Loading, Notice, s } from "@/components/ui";
 import { Sheet } from "@/components/Sheet";
 import { familyMoreApi } from "@/lib/services2";
 import type { ElderlyProfile, SaveElderlyProfile } from "@/lib/types2";
@@ -51,12 +53,14 @@ export default function Profile() {
   };
 
   const info = (k: string, v?: string | null) => (
-    <View key={k} style={{ marginBottom: 8 }}><Text style={s.muted}>{k}</Text><Text style={{ color: colors.text, fontSize: 15 }}>{v || "—"}</Text></View>
+    <View key={k} style={{ marginBottom: 10 }}><Text style={[s.muted, { fontSize: 12.5 }]}>{k}</Text><Text style={{ color: colors.text, fontSize: 15, marginTop: 2 }}>{v || "—"}</Text></View>
   );
 
   return (
     <>
-      <Stack.Screen options={{ title: isNew ? "Thêm người thân" : form ? "Sửa hồ sơ" : "Hồ sơ người thân" }} />
+      <Stack.Screen options={{ title: isNew ? "Thêm người thân" : form ? "Sửa hồ sơ" : "Hồ sơ người thân", headerRight: () => !form && profile ? (
+        <Pressable onPress={() => { setNotice(""); setForm(toForm(profile)); }} hitSlop={8} style={{ paddingHorizontal: 8 }}><Ionicons name="create-outline" size={20} color={colors.primaryDark} /></Pressable>
+      ) : null }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} />}
@@ -84,21 +88,29 @@ export default function Profile() {
           </Card>
         ) : !profile ? (error ? null : <Loading />) : (
           <>
+            <View style={{ alignItems: "center", marginBottom: 12 }}>
+              <Avatar name={profile.fullName} size={76} />
+              <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 8 }}>Cụ {profile.fullName}</Text>
+              <Text style={s.muted}>{[profile.relationship, profile.age ? `${profile.age} tuổi` : null, profile.gender].filter(Boolean).join(" · ")}</Text>
+            </View>
             <Card>
-              <Text style={[s.title, { marginBottom: 10 }]}>{profile.fullName}</Text>
-              {info("Ngày sinh", `${(profile.dateOfBirth ?? "").slice(0, 10)}${profile.age ? ` (${profile.age} tuổi)` : ""}`)}
-              {info("Giới tính", profile.gender)}
-              {info("Quan hệ", profile.relationship)}
-              {info("Địa chỉ", profile.address)}
-              {info("Liên hệ khẩn cấp", `${profile.emergencyContactName} · ${profile.emergencyContactPhone}`)}
-              {info("Vận động", isSupport(profile.mobilityStatus) ? "Cần hỗ trợ" : "Tự đi lại")}
-              {info("Dị ứng", profile.allergies)}
-              {info("Tiền sử bệnh", profile.medicalHistory)}
-              {info("Ghi chú y tế", profile.medicalNotes)}
-              {info("Lưu ý chăm sóc", profile.careNotes)}
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primaryDark }}>THÔNG TIN CHUNG</Text>
+              <KeyValue label="Ngày sinh" value={profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString("vi-VN") : "—"} />
+              <KeyValue label="Địa chỉ" value={profile.address || "—"} />
+              <KeyValue label="Liên hệ khẩn cấp" value={[profile.emergencyContactName, profile.emergencyContactPhone].filter(Boolean).join(" · ") || "—"} last />
             </Card>
-            <Button title="Sửa hồ sơ" onPress={() => { setNotice(""); setForm(toForm(profile)); }} style={{ marginBottom: 10 }} />
-            <Button title="Xóa hồ sơ" variant="danger" onPress={() => setConfirmDelete(true)} />
+            <Card>
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primaryDark }}>SỨC KHỎE</Text>
+              <KeyValue label="Vận động" value={<Badge text={isSupport(profile.mobilityStatus) ? "Cần hỗ trợ" : "Tự đi lại"} tone={isSupport(profile.mobilityStatus) ? "orange" : "green"} />} />
+              <KeyValue label="Dị ứng" value={profile.allergies || "Không"} />
+              <KeyValue label="Tiền sử bệnh" value={profile.medicalHistory || "—"} />
+              {!!profile.medicalNotes && <KeyValue label="Ghi chú y tế" value={profile.medicalNotes} />}
+              <KeyValue label="Lưu ý chăm sóc" value={profile.careNotes || "—"} last />
+            </Card>
+            <View style={[s.row, { gap: 10 }]}>
+              <Button title="Sửa hồ sơ" icon="create-outline" onPress={() => { setNotice(""); setForm(toForm(profile)); }} style={{ flex: 1 }} />
+              <Button title="Xóa hồ sơ" icon="trash-outline" variant="dangerOutline" onPress={() => setConfirmDelete(true)} style={{ flex: 1 }} />
+            </View>
           </>
         )}
       </ScrollView>

@@ -1,7 +1,10 @@
-import { router, useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Card, Chips, colors, Empty, Loading, Notice, s, Segments } from "@/components/ui";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/AppText";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, Card, Chips, colors, Empty, KeyValue, Loading, Notice, s, Segments } from "@/components/ui";
 import { familyMoreApi } from "@/lib/services2";
 import { money, type ElderlyProfile, type RegistrationResult, type ServicePackage } from "@/lib/types2";
 
@@ -50,6 +53,7 @@ export default function Register() {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<RegistrationResult | null>(null);
   const [error, setError] = useState("");
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     Promise.all([familyMoreApi.packages(), familyMoreApi.profiles()]).then(([pk, pr]) => {
@@ -72,7 +76,7 @@ export default function Register() {
       const r = await familyMoreApi.register({
         packageId: String(pkg.packageId), elderlyId: elderly.elderlyId, registrationType: type,
         monthlyPattern: type === "monthly" ? pattern : undefined, startDate: dates[0] ?? start, endDate: type === "monthly" ? end : dates[dates.length - 1],
-        roomType: room, totalDays: dates.length, ...q, totalAmount: total, selectedDates: dates, paymentMethod: "Chuyển khoản QR (VietQR / VNPay)",
+        roomType: room, totalDays: dates.length, ...q, totalAmount: total, selectedDates: dates, paymentMethod: "Thanh toán demo (test)",
       });
       setResult(r); setConfirm(false);
     } catch (err) { setError(err instanceof Error ? err.message : "Không đăng ký được."); setConfirm(false); }
@@ -83,29 +87,50 @@ export default function Register() {
   if (!pkg) return <View style={{ padding: 16 }}>{!!error && <Notice text={error} tone="error" />}<Empty text="Không tìm thấy gói dịch vụ." /></View>;
   if (result) return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Card>
-        <Text style={[s.title, { color: colors.primary }]}>Đăng ký thành công</Text>
-        <Text style={{ color: colors.text, marginTop: 8 }}>Mã đăng ký: {result.registrationCode}</Text>
-        <Text style={{ color: colors.text }}>Hóa đơn: {result.invoiceNo}</Text>
-        <Text style={{ color: colors.text }}>Tổng tiền: {money(result.totalAmount)}</Text>
+      <Card style={{ alignItems: "center", paddingVertical: 24 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.okSoft, alignItems: "center", justifyContent: "center" }}><Ionicons name="checkmark" size={34} color={colors.ok} /></View>
+        <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 12 }}>Đăng ký thành công</Text>
+        <Text style={[s.muted, { marginTop: 4 }]}>Gói {pkg.packageName} · Cụ {elderly?.fullName}</Text>
+        <View style={{ alignSelf: "stretch", marginTop: 16 }}>
+          <KeyValue label="Mã đăng ký" value={result.registrationCode} />
+          <KeyValue label="Hóa đơn" value={result.invoiceNo} />
+          <KeyValue label="Tổng tiền" value={money(result.totalAmount)} last />
+        </View>
       </Card>
       <Button title="Xem hóa đơn" onPress={() => router.replace("/invoices")} style={{ marginBottom: 10 }} />
       <Button title="Về danh sách gói" variant="outline" onPress={() => router.back()} />
     </ScrollView>
   );
 
-  const line = (k: string, v: string, bold = false) => (
-    <View key={k} style={[s.row, { justifyContent: "space-between", marginTop: 4 }]}><Text style={s.muted}>{k}</Text><Text style={{ color: colors.text, fontWeight: bold ? "700" : "400" }}>{v}</Text></View>
-  );
+  const radio = (value: "large" | "small", title: string, sub: string) => {
+    const on = room === value;
+    return (
+      <Pressable key={value} onPress={() => setRoom(value)} style={[s.row, { gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : "#fff", marginBottom: 8 }]}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? colors.primary : "#cbd5e1", backgroundColor: "#fff" }} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: "700", color: colors.text, fontSize: 13.5 }}>{title}</Text>
+          <Text style={s.muted}>{sub}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const endOfLife = pkg.endOfLifeRoomIncluded || pkg.packageName.toLowerCase().includes("giai đoạn cuối");
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <Text style={[s.title, { marginBottom: 12 }]}>{pkg.packageName}</Text>
-      {!!error && <Notice text={error} tone="error" />}
-      {people.length === 0 ? <Empty text="Hãy thêm hồ sơ người thân trước khi đăng ký." /> : (
-        <>
-          <Card>
+    <>
+      <Stack.Screen options={{
+        headerTitle: () => (
+          <View style={{ alignItems: "center" }}>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }} numberOfLines={1}>Đăng ký gói {pkg.packageName}</Text>
+            <Text style={{ fontSize: 12, fontWeight: "500", color: colors.muted }}>{money(pkg.pricePerDay)} / ngày</Text>
+          </View>
+        ),
+      }} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+        {!!error && <Notice text={error} tone="error" />}
+        {people.length === 0 ? <Empty text="Hãy thêm hồ sơ người thân trước khi đăng ký." /> : (
+          <>
             <Text style={s.label}>Người thân</Text>
-            <Chips value={elderlyId} onChange={setElderlyId} options={people.map((p) => ({ value: String(p.elderlyId), label: p.fullName }))} />
+            <Chips value={elderlyId} onChange={setElderlyId} options={people.map((p) => ({ value: String(p.elderlyId), label: `Cụ ${p.fullName}` }))} />
             <Text style={s.label}>Hình thức</Text>
             <Segments value={type} onChange={setType} items={[{ value: "monthly", label: "Theo tháng" }, { value: "daily", label: "Theo ngày" }]} />
             <View style={{ height: 12 }} />
@@ -115,7 +140,7 @@ export default function Register() {
                 <Chips value={pattern} onChange={setPattern} options={(Object.keys(patternLabels) as Pattern[]).map((p) => ({ value: p, label: patternLabels[p] }))} />
                 <Text style={s.label}>Ngày bắt đầu</Text>
                 <Chips value={start} onChange={setStart} options={upcoming(14).map((d) => ({ value: d, label: dayLabel(d) }))} />
-                <Text style={s.muted}>Từ {dayLabel(start)} đến {dayLabel(end)} · {dates.length} buổi</Text>
+                <Text style={[s.muted, { marginBottom: 12 }]}>Từ {dayLabel(start)} đến {dayLabel(end)} · {dates.length} buổi</Text>
               </>
             ) : (
               <>
@@ -125,41 +150,41 @@ export default function Register() {
                     const on = picked.includes(d);
                     return (
                       <Pressable key={d} onPress={() => setPicked(on ? picked.filter((x) => x !== d) : [...picked, d].sort())}
-                        style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : "#fff" }}>
-                        <Text style={{ color: on ? "#fff" : colors.text, fontSize: 13 }}>{dayLabel(d)}</Text>
+                        style={{ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : "#fff" }}>
+                        <Text style={{ color: on ? "#fff" : colors.text, fontSize: 13, fontWeight: "600" }}>{dayLabel(d)}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <Text style={[s.muted, { marginTop: 8 }]}>Đã chọn {picked.length} ngày</Text>
+                <Text style={[s.muted, { marginTop: 8, marginBottom: 12 }]}>Đã chọn {picked.length} ngày</Text>
               </>
             )}
-            <Text style={[s.label, { marginTop: 12 }]}>Phòng nghỉ trưa</Text>
-            <Chips value={room} onChange={setRoom} options={[{ value: "large", label: "Phòng chung" }, { value: "small", label: "Phòng 1–2 người" }]} />
-          </Card>
-          <Card>
-            <Text style={[s.title, { fontSize: 16 }]}>Chi phí</Text>
-            {q ? (
-              <>
-                {line("Giá gói", money(q.packagePrice))}
-                {q.supportSurcharge > 0 && line("Phụ phí cần hỗ trợ", money(q.supportSurcharge))}
-                {q.roomSurcharge > 0 && line("Phụ phí phòng 1–2 người", money(q.roomSurcharge))}
-                {line("Tổng cộng", money(total), true)}
-                <Text style={[s.muted, { marginTop: 6 }]}>Ngày vắng không được hoàn tiền.</Text>
-              </>
-            ) : <Text style={s.muted}>Chọn ngày để xem chi phí.</Text>}
-          </Card>
-          {confirm ? (
-            <Card style={{ borderColor: colors.primary, borderWidth: 1 }}>
-              <Text style={{ color: colors.text, marginBottom: 10 }}>Xác nhận đăng ký {pkg.packageName} cho {elderly?.fullName}, thanh toán {money(total)}?</Text>
-              <View style={s.row}>
-                <Button title="Quay lại" variant="outline" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-                <Button title="Thanh toán" onPress={() => void submit()} loading={saving} style={{ flex: 2 }} />
-              </View>
+            <Text style={s.label}>Phòng nghỉ trưa</Text>
+            {radio("large", "Phòng chung", "Đã gồm trong gói")}
+            {radio("small", "Phòng 1–2 người", endOfLife ? "Đã gồm trong gói" : type === "daily" ? `+ ${money(60000)} / ngày` : `+ ${money(pattern === "all" ? 1200000 : 660000)} / tháng`)}
+            <Card style={{ marginTop: 8 }}>
+              {q ? (
+                <>
+                  <KeyValue label={type === "monthly" ? `${patternLabels[pattern]} × 1 tháng` : `${dates.length} ngày lẻ`} value={money(q.packagePrice)} />
+                  {q.supportSurcharge > 0 && <KeyValue label="Phụ phí cần hỗ trợ" value={money(q.supportSurcharge)} />}
+                  <KeyValue label="Phòng nghỉ trưa" value={money(q.roomSurcharge)} />
+                  <KeyValue label="Tổng" value={<Text style={{ fontSize: 18, fontWeight: "800", color: colors.primaryDark }}>{money(total)}</Text>} last />
+                  <Text style={[s.muted, { marginTop: 6 }]}>Ngày vắng không được hoàn tiền.</Text>
+                </>
+              ) : <Text style={s.muted}>Chọn ngày để xem chi phí.</Text>}
             </Card>
-          ) : <Button title="Tiếp tục" disabled={!q} onPress={() => setConfirm(true)} />}
-        </>
+            {confirm && <Notice tone="warn" text={`Xác nhận đăng ký ${pkg.packageName} cho ${elderly?.fullName}, thanh toán DEMO ${money(total)}? (không trừ tiền thật, chỉ để test)`} />}
+          </>
+        )}
+      </ScrollView>
+      {people.length > 0 && (
+        <View style={[s.row, { gap: 10, backgroundColor: "#fff", borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom }]}>
+          <Button title="Quay lại" variant="outline" onPress={() => (confirm ? setConfirm(false) : router.back())} style={{ flex: 1 }} />
+          {confirm
+            ? <Button title="Thanh toán demo" icon="wallet-outline" onPress={() => void submit()} loading={saving} style={{ flex: 2 }} />
+            : <Button title="Tiếp tục" disabled={!q} onPress={() => setConfirm(true)} style={{ flex: 2 }} />}
+        </View>
       )}
-    </ScrollView>
+    </>
   );
 }
