@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Avatar, Badge, Button, Card, colors, Empty, Field, IconTile, Loading, Notice, s, Section, Segments } from "@/components/ui";
 import { Sheet } from "@/components/Sheet";
-import { timeLabel } from "@/lib/api";
+import { dmLabel, timeLabel } from "@/lib/api";
 import { familyMoreApi } from "@/lib/services2";
 import type { AbsenceReport, AttendanceRecord, PickupPersonFull } from "@/lib/types2";
 
@@ -74,7 +74,7 @@ export default function Manage() {
   const recent = history.slice(0, 5);
   const histRow = (h: AttendanceRecord, i: number, arr: AttendanceRecord[]) => (
     <View key={h.attendanceId} style={[s.row, { gap: 12, paddingVertical: 12, borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderColor: "#f1f5f9" }]}>
-      <Text style={{ width: 44, fontWeight: "700", color: colors.text }}>{new Date(`${h.attendanceDate.slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}</Text>
+      <Text style={{ width: 44, fontWeight: "700", color: colors.text }}>{dmLabel(`${h.attendanceDate.slice(0, 10)}T00:00:00`)}</Text>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 12.5, color: colors.text }}>{h.checkInAt ? `Đến ${timeLabel(h.checkInAt)}` : "Không đến"}</Text>
         <Text style={s.muted}>Về {h.checkOutAt ? timeLabel(h.checkOutAt) : "—"}</Text>

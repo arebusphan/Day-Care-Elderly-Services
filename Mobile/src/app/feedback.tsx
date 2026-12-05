@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { Text } from "@/components/AppText";
 import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s, Section } from "@/components/ui";
 import { familyMoreApi } from "@/lib/services2";
@@ -47,6 +47,9 @@ export default function Feedback() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Có lỗi / thông báo thì cuộn lên đầu cho người dùng thấy
+  useEffect(() => { if (error || notice) scroller.current?.scrollTo({ y: 0, animated: true }); }, [error, notice]);
 
   useEffect(() => {
     familyMoreApi.overview().then((o) => {
@@ -89,15 +92,16 @@ export default function Feedback() {
         bestThing: best.trim() || null, improveThing: improve.trim() || null,
         staffRatings: Object.entries(staff).filter(([, r]) => r.stars > 0).map(([id, r]) => ({ staffId: Number(id), stars: r.stars, comment: null, tags: r.tags })),
       });
-      setNotice(page.feedback ? "Đã cập nhật đánh giá." : "Cảm ơn gia đình đã gửi đánh giá.");
+      const msg = page.feedback ? "Đã cập nhật đánh giá." : "Cảm ơn gia đình đã gửi đánh giá.";
       await load(elderlyId);
+      setNotice(msg);
     } catch (err) { setError(err instanceof Error ? err.message : "Không gửi được đánh giá."); }
     finally { setSaving(false); }
   };
 
   const [y, m] = (page?.month ?? "").split("-");
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {members.length > 1 && (
         <View style={[s.row, { gap: 8, flexWrap: "wrap", marginBottom: 12 }]}>
           {members.map((x) => <Pill key={x.elderlyId} label={`Cụ ${x.fullName}`} on={x.elderlyId === elderlyId} onPress={() => setElderlyId(x.elderlyId)} />)}
@@ -130,8 +134,8 @@ export default function Feedback() {
                 <View key={q.key} style={{ paddingVertical: 12, borderBottomWidth: i === sec.questions.length - 1 ? 0 : 1, borderColor: "#f1f5f9" }}>
                   <Text style={{ fontSize: 13.5, color: colors.text, marginBottom: 8 }}>{q.text}</Text>
                   <View style={[s.row, { justifyContent: "space-between" }]}>
-                    <Stars value={answers[q.key] ?? 0} disabled={locked} onChange={(v) => setAnswers({ ...answers, [q.key]: v })} />
-                    <Pill label="Không áp dụng" on={answers[q.key] === 0} disabled={locked} onPress={() => setAnswers({ ...answers, [q.key]: 0 })} />
+                    <Stars value={answers[q.key] ?? 0} disabled={locked} onChange={(v) => setAnswers((cur) => ({ ...cur, [q.key]: v }))} />
+                    <Pill label="Không áp dụng" on={answers[q.key] === 0} disabled={locked} onPress={() => setAnswers((cur) => ({ ...cur, [q.key]: 0 }))} />
                   </View>
                 </View>
               ))}
@@ -167,7 +171,7 @@ export default function Feedback() {
               <Section title="Chấm nhân viên (không bắt buộc)" />
               {page.staffCandidates.map((c) => {
                 const r = staff[c.staffId] ?? { stars: 0, tags: [] };
-                const set = (v: StaffRate) => setStaff({ ...staff, [c.staffId]: v });
+                const set = (v: StaffRate) => setStaff((cur) => ({ ...cur, [c.staffId]: v }));
                 return (
                   <Card key={c.staffId}>
                     <View style={[s.row, { gap: 12 }]}>

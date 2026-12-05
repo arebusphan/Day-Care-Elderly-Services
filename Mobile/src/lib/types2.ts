@@ -91,7 +91,8 @@ export interface RegistrationResult { registrationCode: string; invoiceNo: strin
 export interface Invoice {
   id: string; registrationCode: string; createdAt: string; elderlyName: string; relationship?: string; packageName: string;
   serviceTypeLabel: string; roomTypeLabel: string; totalDays: number; datesDescription?: string; packagePrice: number;
-  supportSurcharge: number; roomSurcharge: number; totalAmount: number; paymentMethod: string; status: "paid" | "pending" | "refunded"; invoiceVatNo?: string;
+  supportSurcharge: number; roomSurcharge: number; totalAmount: number; paymentMethod: string; status: "paid" | "pending" | "refunded" | "cancelled" | "expired"; invoiceVatNo?: string;
+  refundStatus?: string; refundAmount?: number; cancellationFeeAmount?: number;
 }
 export const money = (n: number) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
 

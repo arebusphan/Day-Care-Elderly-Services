@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Avatar, Badge, Card, Chips, colors, Empty, IconTile, Loading, Notice, s, Section, Segments, TimelineItem, type Tone } from "@/components/ui";
-import { timeLabel } from "@/lib/api";
+import { dmLabel, timeLabel } from "@/lib/api";
 import { careTypeLabels, incidentStatusLabels, incidentTypeLabels, severityLabels } from "@/lib/labels";
 import { familyApi } from "@/lib/services";
 import { familyMoreApi } from "@/lib/services2";
@@ -23,7 +23,7 @@ const METRICS: { key: Metric; chip: string; label: string; unit: string }[] = [
 ];
 const statusBadge: Record<MemberStatus, [string, Tone]> = { Present: ["Có mặt", "green"], Left: ["Đã về", "teal"], NotArrived: ["Chưa đến", "gray"], Absent: ["Vắng", "orange"] };
 const itemBadge: Record<ScheduleStatus, [string, Tone]> = { Done: ["Xong", "green"], Skipped: ["Bỏ qua", "gray"], Overdue: ["Chưa ghi nhận", "orange"], Pending: ["Sắp tới", "gray"] };
-const dm = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+const dm = (iso: string) => dmLabel(iso);
 const todayLabel = () => { const d = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }); return d.charAt(0).toUpperCase() + d.slice(1); };
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
 

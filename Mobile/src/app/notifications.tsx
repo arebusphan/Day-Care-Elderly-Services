@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { dmLabel } from "@/lib/api";
 import { Text } from "@/components/AppText";
 import { Card, Chips, colors, Empty, IconTile, Loading, Notice, s, type Tone } from "@/components/ui";
 import { accountApi } from "@/lib/services2";
@@ -30,7 +31,7 @@ const ago = (v: string) => {
   if (min < 60) return `${min} phút`;
   if (min < 24 * 60) return `${Math.floor(min / 60)} giờ`;
   const d = Math.floor(min / 1440);
-  return d === 1 ? "Hôm qua" : d < 7 ? `${d} ngày` : new Date(v).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  return d === 1 ? "Hôm qua" : d < 7 ? `${d} ngày` : dmLabel(v);
 };
 
 /** Thông báo trong app (cảnh báo chỉ số, sự cố, thuốc, đơn nghỉ...). Bấm để đánh dấu đã đọc. */

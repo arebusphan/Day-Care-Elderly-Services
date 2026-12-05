@@ -7,7 +7,8 @@ import { Badge, Card, Chips, colors, Empty, KeyValue, Loading, Notice, s } from 
 import { familyMoreApi } from "@/lib/services2";
 import { money, type Invoice } from "@/lib/types2";
 
-const statusText = { paid: "Đã thanh toán", pending: "Chờ thanh toán", refunded: "Đã hoàn" } as const;
+const statusText: Record<string, string> = { paid: "Đã thanh toán", pending: "Chờ thanh toán", refunded: "Đã hoàn", cancelled: "Đã hủy", expired: "Hết hạn" };
+const refundText: Record<string, string> = { Pending: "Chờ hoàn tiền", Completed: "Đã hoàn tiền", Processing: "Đang hoàn tiền" };
 type Filter = "all" | Invoice["status"];
 
 /** Gia đình › Hóa đơn & chi phí: thẻ tổng xanh ngọc, lọc theo trạng thái, bấm thẻ để xem chi tiết */
@@ -46,7 +47,7 @@ export default function Invoices() {
           <Card>
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Text style={{ fontWeight: "700", fontSize: 15, color: colors.text, flex: 1 }}>{i.id}</Text>
-              <Badge text={statusText[i.status] ?? i.status} tone={i.status === "paid" ? "green" : i.status === "pending" ? "orange" : "gray"} />
+              <Badge text={statusText[i.status.toLowerCase()] ?? i.status} tone={i.status === "paid" ? "green" : i.status === "pending" ? "orange" : "gray"} />
             </View>
             <Text style={[s.muted, { marginTop: 2 }]}>Cụ {i.elderlyName} · {i.packageName} – {i.serviceTypeLabel}</Text>
             <View style={[s.row, { justifyContent: "space-between", marginTop: 8 }]}>
@@ -63,6 +64,8 @@ export default function Invoices() {
                 <KeyValue label="Giá gói" value={money(i.packagePrice)} />
                 {i.supportSurcharge > 0 && <KeyValue label="Phụ phí hỗ trợ" value={money(i.supportSurcharge)} />}
                 {i.roomSurcharge > 0 && <KeyValue label="Phụ phí phòng nhỏ" value={money(i.roomSurcharge)} />}
+                {!!i.refundStatus && i.refundStatus !== "None" && <KeyValue label={refundText[i.refundStatus] ?? "Hoàn tiền"} value={money(i.refundAmount ?? 0)} />}
+                {!!i.cancellationFeeAmount && <KeyValue label="Phí hủy" value={money(i.cancellationFeeAmount)} />}
                 <KeyValue label="Thanh toán" value={i.paymentMethod} last />
               </View>
             )}

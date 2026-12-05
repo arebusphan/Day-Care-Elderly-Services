@@ -10,8 +10,8 @@ import { money, type ElderlyProfile, type RegistrationResult, type ServicePackag
 
 type RegType = "monthly" | "daily";
 type Pattern = "all" | "mwf" | "tts";
-const patternDays: Record<Pattern, number[]> = { all: [1, 2, 3, 4, 5, 6], mwf: [1, 3, 5], tts: [2, 4, 6] };
-const patternLabels: Record<Pattern, string> = { all: "Cả tuần (T2–T7)", mwf: "T2 · T4 · T6", tts: "T3 · T5 · T7" };
+const patternDays: Record<Pattern, number[]> = { all: [1, 2, 3, 4, 5], mwf: [1, 3, 5], tts: [2, 4, 6] };
+const patternLabels: Record<Pattern, string> = { all: "5 ngày/tuần (T2–T6)", mwf: "T2 · T4 · T6", tts: "T3 · T5 · T7" };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parse = (v: string) => new Date(`${v}T00:00:00`);
 const dayLabel = (v: string) => parse(v).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -23,19 +23,22 @@ const datesIn = (start: string, end: string, days: number[]) => {
   return out;
 };
 
-/** Cùng công thức với BE PackagePricing (server kiểm tra lại tổng tiền) */
-function quote(pkg: ServicePackage, elderly: ElderlyProfile, type: RegType, pattern: Pattern, days: number, room: "large" | "small") {
+/** Cùng công thức với BE PackagePricing (server kiểm tra lại tổng tiền, lệch là từ chối):
+ *  - theo ngày: giá/ngày × số ngày
+ *  - theo tháng: giá tháng chuẩn × số buổi đã chọn / số buổi chuẩn của lịch đó trong tháng bắt đầu
+ *  - phụ phí hỗ trợ (chỉ gói Cơ bản) 75.000đ và phòng 1–2 người 60.000đ tính theo từng buổi */
+function quote(pkg: ServicePackage, elderly: ElderlyProfile, type: RegType, pattern: Pattern, days: number, room: "large" | "small", start: string) {
   const basic = pkg.packageName.toLowerCase().includes("cơ bản");
-  const endOfLife = pkg.endOfLifeRoomIncluded || pkg.packageName.toLowerCase().includes("giai đoạn cuối");
   const support = basic && (elderly.mobilityStatus === "Support" || elderly.mobilityStatus === "Cần hỗ trợ");
-  const small = room === "small" && !endOfLife;
-  if (type === "daily") return { packagePrice: pkg.pricePerDay * days, supportSurcharge: support ? 75000 * days : 0, roomSurcharge: small ? 60000 * days : 0 };
-  const full = pattern === "all";
-  return {
-    packagePrice: full ? pkg.priceMonthFullWeek : pkg.priceMonth3Days,
-    supportSurcharge: support ? (full ? 1500000 : 825000) : 0,
-    roomSurcharge: small ? (full ? 1200000 : 660000) : 0,
-  };
+  const small = room === "small" && !pkg.endOfLifeRoomIncluded;
+  let packagePrice = pkg.pricePerDay * days;
+  if (type === "monthly") {
+    const s = parse(start);
+    const first = iso(new Date(s.getFullYear(), s.getMonth(), 1)), last = iso(new Date(s.getFullYear(), s.getMonth() + 1, 0));
+    const standard = datesIn(first, last, patternDays[pattern]).length || (pattern === "all" ? 20 : 12);
+    packagePrice = Math.round(((pattern === "all" ? pkg.priceMonthFullWeek : pkg.priceMonth3Days) * days) / standard);
+  }
+  return { packagePrice, supportSurcharge: support ? 75000 * days : 0, roomSurcharge: small ? 60000 * days : 0 };
 }
 
 /** Gia đình › Đăng ký gói dịch vụ cho người thân */
@@ -50,6 +53,7 @@ export default function Register() {
   const [picked, setPicked] = useState<string[]>([]);
   const [room, setRoom] = useState<"large" | "small">("large");
   const [confirm, setConfirm] = useState(false);
+  const [policy, setPolicy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<RegistrationResult | null>(null);
   const [error, setError] = useState("");
@@ -66,7 +70,7 @@ export default function Register() {
   const elderly = people?.find((p) => String(p.elderlyId) === elderlyId) ?? null;
   const end = type === "monthly" ? monthEnd(start) : picked[picked.length - 1] ?? "";
   const dates = useMemo(() => (type === "monthly" ? datesIn(start, monthEnd(start), patternDays[pattern]) : [...picked].sort()), [type, start, pattern, picked]);
-  const q = pkg && elderly && dates.length > 0 ? quote(pkg, elderly, type, pattern, dates.length, room) : null;
+  const q = pkg && elderly && dates.length > 0 ? quote(pkg, elderly, type, pattern, dates.length, room, start) : null;
   const total = q ? q.packagePrice + q.supportSurcharge + q.roomSurcharge : 0;
 
   const submit = async () => {
@@ -76,7 +80,7 @@ export default function Register() {
       const r = await familyMoreApi.register({
         packageId: String(pkg.packageId), elderlyId: elderly.elderlyId, registrationType: type,
         monthlyPattern: type === "monthly" ? pattern : undefined, startDate: dates[0] ?? start, endDate: type === "monthly" ? end : dates[dates.length - 1],
-        roomType: room, totalDays: dates.length, ...q, totalAmount: total, selectedDates: dates, paymentMethod: "Thanh toán demo (test)",
+        roomType: room, totalDays: dates.length, ...q, totalAmount: total, selectedDates: dates, paymentMethod: "Thanh toán demo (test)", cancellationPolicyAccepted: policy,
       });
       setResult(r); setConfirm(false);
     } catch (err) { setError(err instanceof Error ? err.message : "Không đăng ký được."); setConfirm(false); }
@@ -114,7 +118,7 @@ export default function Register() {
       </Pressable>
     );
   };
-  const endOfLife = pkg.endOfLifeRoomIncluded || pkg.packageName.toLowerCase().includes("giai đoạn cuối");
+  const endOfLife = pkg.endOfLifeRoomIncluded;
   return (
     <>
       <Stack.Screen options={{
@@ -161,11 +165,11 @@ export default function Register() {
             )}
             <Text style={s.label}>Phòng nghỉ trưa</Text>
             {radio("large", "Phòng chung", "Đã gồm trong gói")}
-            {radio("small", "Phòng 1–2 người", endOfLife ? "Đã gồm trong gói" : type === "daily" ? `+ ${money(60000)} / ngày` : `+ ${money(pattern === "all" ? 1200000 : 660000)} / tháng`)}
+            {radio("small", "Phòng 1–2 người", endOfLife ? "Đã gồm trong gói" : `+ ${money(60000)} / buổi`)}
             <Card style={{ marginTop: 8 }}>
               {q ? (
                 <>
-                  <KeyValue label={type === "monthly" ? `${patternLabels[pattern]} × 1 tháng` : `${dates.length} ngày lẻ`} value={money(q.packagePrice)} />
+                  <KeyValue label={type === "monthly" ? `${patternLabels[pattern]} · ${dates.length} buổi` : `${dates.length} ngày lẻ`} value={money(q.packagePrice)} />
                   {q.supportSurcharge > 0 && <KeyValue label="Phụ phí cần hỗ trợ" value={money(q.supportSurcharge)} />}
                   <KeyValue label="Phòng nghỉ trưa" value={money(q.roomSurcharge)} />
                   <KeyValue label="Tổng" value={<Text style={{ fontSize: 18, fontWeight: "800", color: colors.primaryDark }}>{money(total)}</Text>} last />
@@ -173,6 +177,12 @@ export default function Register() {
                 </>
               ) : <Text style={s.muted}>Chọn ngày để xem chi phí.</Text>}
             </Card>
+            <Pressable onPress={() => setPolicy(!policy)} style={[s.row, { gap: 10, alignItems: "flex-start", marginBottom: 12 }]}>
+              <Ionicons name={policy ? "checkbox" : "square-outline"} size={22} color={policy ? colors.primary : colors.faint} />
+              <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, color: colors.text }}>
+                <Text style={{ fontWeight: "700" }}>Tôi đã đọc chính sách hủy và hoàn phí.</Text> Hủy trước buổi kế tiếp ít nhất 24 giờ: hoàn phí các buổi chưa dùng. Hủy trong 24 giờ: trung tâm giữ 50% phí buổi kế tiếp, các buổi còn lại hoàn theo tỷ lệ. Buổi đã bắt đầu tính là đã dùng.
+              </Text>
+            </Pressable>
             {confirm && <Notice tone="warn" text={`Xác nhận đăng ký ${pkg.packageName} cho ${elderly?.fullName}, thanh toán DEMO ${money(total)}? (không trừ tiền thật, chỉ để test)`} />}
           </>
         )}
@@ -181,8 +191,8 @@ export default function Register() {
         <View style={[s.row, { gap: 10, backgroundColor: "#fff", borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom }]}>
           <Button title="Quay lại" variant="outline" onPress={() => (confirm ? setConfirm(false) : router.back())} style={{ flex: 1 }} />
           {confirm
-            ? <Button title="Thanh toán demo" icon="wallet-outline" onPress={() => void submit()} loading={saving} style={{ flex: 2 }} />
-            : <Button title="Tiếp tục" disabled={!q} onPress={() => setConfirm(true)} style={{ flex: 2 }} />}
+            ? <Button title="Thanh toán demo" icon="wallet-outline" disabled={!policy} onPress={() => void submit()} loading={saving} style={{ flex: 2 }} />
+            : <Button title="Tiếp tục" disabled={!q || !policy} onPress={() => setConfirm(true)} style={{ flex: 2 }} />}
         </View>
       )}
     </>

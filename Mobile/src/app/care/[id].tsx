@@ -7,7 +7,7 @@ import { Text, TextInput } from "@/components/AppText";
 import { EntryCard } from "@/components/EntryCard";
 import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section, Segments } from "@/components/ui";
-import { timeLabel } from "@/lib/api";
+import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, incidentStatusLabels, incidentTypeLabels, MANUAL_TYPES, roleLabels, severityLabels, statusLabels } from "@/lib/labels";
 import { staffApi } from "@/lib/services";
@@ -406,7 +406,7 @@ export default function StaffElderly() {
                           <Text style={{ fontWeight: "700", color: colors.text, flex: 1 }}>{incidentTypeLabels[inc.incidentType] ?? inc.incidentType}</Text>
                           <Badge text={incidentStatusLabels[inc.status] ?? inc.status} tone={inc.status === "Resolved" ? "green" : inc.status === "InProgress" ? "orange" : "red"} />
                         </View>
-                        <Text style={s.muted}>Mức {(severityLabels[inc.severity] ?? inc.severity).toLowerCase()} · {new Date(inc.occurredAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</Text>
+                        <Text style={s.muted}>Mức {(severityLabels[inc.severity] ?? inc.severity).toLowerCase()} · {timeLabel(inc.occurredAt)} {dmLabel(inc.occurredAt)}</Text>
                         <Text style={{ marginTop: 4, color: colors.text, fontSize: 13.5 }}>{inc.description}</Text>
                         {!!inc.resolutionNotes && <Text style={[s.muted, { marginTop: 4 }]}>Kết quả: {inc.resolutionNotes}</Text>}
                         {inc.status !== "Resolved" && (

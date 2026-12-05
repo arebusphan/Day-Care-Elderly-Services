@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { dmLabel } from "@/lib/api";
 import { Text, TextInput } from "./AppText";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { messageApi } from "@/lib/services2";
@@ -47,7 +48,7 @@ export function ConversationList({ me, startOptions }: { me: "staff" | "family";
   const when = (v: string | null) => {
     if (!v) return "";
     const d = new Date(v);
-    return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+    return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : dmLabel(d);
   };
 
   const match = (v: string | null | undefined) => (v ?? "").toLowerCase().includes(q.trim().toLowerCase());

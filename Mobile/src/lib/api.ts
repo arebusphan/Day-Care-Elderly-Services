@@ -110,3 +110,5 @@ export const today = () => {
 };
 export const timeLabel = (value?: string | null) => value ? new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—";
 export const dateLabel = (value: string) => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
+/** "dd/MM" (toLocaleDateString vi-VN không có năm ra "dd-MM" trên web) */
+export const dmLabel = (value: string | Date) => { const d = new Date(value); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
