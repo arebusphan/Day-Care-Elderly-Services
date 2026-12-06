@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { authService } from "../services/authService";
+import { AUTH_KEYS, clearAuth, saveAuth } from "../services/api";
+
+/** Email lần đăng nhập trước (điền sẵn ở form đăng nhập) */
+export const LAST_EMAIL_KEY = "auth_last_email";
 import type {
   ApiResponse,
   AuthResponseDto,
@@ -93,9 +97,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(null);
       setUser(null);
     };
+    // Phiên được làm mới tự động bằng refresh token (Ghi nhớ đăng nhập)
+    const handleRefreshed = (e: Event) => {
+      const data = (e as CustomEvent<AuthResponseDto>).detail;
+      if (data?.token) setToken(data.token);
+      if (data?.user) setUser(data.user);
+    };
 
     window.addEventListener("auth:logout", handleExternalLogout);
-    return () => window.removeEventListener("auth:logout", handleExternalLogout);
+    window.addEventListener("auth:refreshed", handleRefreshed);
+    return () => {
+      window.removeEventListener("auth:logout", handleExternalLogout);
+      window.removeEventListener("auth:refreshed", handleRefreshed);
+    };
   }, []);
 
   const openAuthModal = (mode: AuthModalMode = "login") => {
@@ -122,8 +136,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { token: receivedToken, user: receivedUser, isNewUser } = res.data;
     setToken(receivedToken);
     setUser(receivedUser);
-    localStorage.setItem("auth_token", receivedToken);
-    localStorage.setItem("auth_user", JSON.stringify(receivedUser));
+    // Đăng nhập lại không ghi nhớ thì bỏ refresh token cũ của trình duyệt này
+    if (!res.data.refreshToken) localStorage.removeItem(AUTH_KEYS.refresh);
+    saveAuth(res.data);
+    localStorage.setItem(LAST_EMAIL_KEY, receivedUser.email);
     closeAuthModal();
 
     return { user: receivedUser, isNewUser: Boolean(isNewUser) };
@@ -147,8 +163,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("auth_user");
+    const refreshToken = localStorage.getItem(AUTH_KEYS.refresh);
+    if (refreshToken) void authService.revokeRefreshToken(refreshToken);
+    clearAuth();
     setToken(null);
     setUser(null);
   };

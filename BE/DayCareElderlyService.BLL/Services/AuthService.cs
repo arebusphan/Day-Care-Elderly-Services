@@ -17,19 +17,22 @@ public class AuthService : IAuthService
     private readonly ITokenService _tokenService;
     private readonly IGoogleTokenValidator _googleValidator;
     private readonly IConfiguration _configuration;
+    private readonly RefreshTokenStore _refreshTokens;
 
     public AuthService(
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
         IGoogleTokenValidator googleValidator,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        RefreshTokenStore refreshTokens)
     {
         _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _googleValidator = googleValidator;
         _configuration = configuration;
+        _refreshTokens = refreshTokens;
     }
 
     public GoogleAuthConfigDto GetGoogleAuthConfig()
@@ -85,7 +88,7 @@ public class AuthService : IAuthService
             return ApiResponse<AuthResponseDto>.Fail("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
         }
 
-        return CreateAuthResponse(user, "Đăng nhập thành công.");
+        return await WithRefreshAsync(CreateAuthResponse(user, "Đăng nhập thành công."), user, request.RememberMe, request.DeviceName);
     }
 
     public async Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginRequestDto request, CancellationToken ct = default)
@@ -131,7 +134,7 @@ public class AuthService : IAuthService
                 await _unitOfWork.SaveChangesAsync();
             }
 
-            return CreateAuthResponse(existingUser, "Đăng nhập bằng Google thành công.", isNewUser: false);
+            return await WithRefreshAsync(CreateAuthResponse(existingUser, "Đăng nhập bằng Google thành công.", isNewUser: false), existingUser, request.RememberMe, request.DeviceName);
         }
 
         var defaultRole = await EnsureFamilyMemberRoleAsync();
@@ -153,7 +156,7 @@ public class AuthService : IAuthService
         {
             await _unitOfWork.Users.AddAsync(newUser);
             await _unitOfWork.SaveChangesAsync();
-            return CreateAuthResponse(newUser, "Tạo tài khoản và đăng nhập bằng Google thành công.", isNewUser: true);
+            return await WithRefreshAsync(CreateAuthResponse(newUser, "Tạo tài khoản và đăng nhập bằng Google thành công.", isNewUser: true), newUser, request.RememberMe, request.DeviceName);
         }
         catch (DbUpdateException)
         {
@@ -166,7 +169,7 @@ public class AuthService : IAuthService
                     return ApiResponse<AuthResponseDto>.Fail("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
                 }
 
-                return CreateAuthResponse(racedUser, "Đăng nhập bằng Google thành công.", isNewUser: false);
+                return await WithRefreshAsync(CreateAuthResponse(racedUser, "Đăng nhập bằng Google thành công.", isNewUser: false), racedUser, request.RememberMe, request.DeviceName);
             }
 
             throw;
@@ -204,6 +207,32 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
 
         return ApiResponse.Ok("Đổi mật khẩu thành công.");
+    }
+
+    /// <summary>Đổi refresh token (còn hạn, chưa thu hồi, tài khoản còn hoạt động, chưa đổi mật khẩu) lấy access token + refresh token mới.</summary>
+    public async Task<ApiResponse<AuthResponseDto>> RefreshAsync(string refreshToken, CancellationToken ct = default)
+    {
+        var token = await _refreshTokens.FindValidAsync(refreshToken, ct);
+        if (token == null)
+        {
+            return ApiResponse<AuthResponseDto>.Fail("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+
+        var user = token.User;
+        await _refreshTokens.RevokeAsync(token, ct);
+        return await WithRefreshAsync(CreateAuthResponse(user, "Đã làm mới phiên đăng nhập."), user, true, token.DeviceName);
+    }
+
+    /// <summary>Đăng xuất: thu hồi refresh token của thiết bị này.</summary>
+    public Task LogoutAsync(string refreshToken, CancellationToken ct = default) => _refreshTokens.RevokeRawAsync(refreshToken, ct);
+
+    private async Task<ApiResponse<AuthResponseDto>> WithRefreshAsync(ApiResponse<AuthResponseDto> response, User user, bool rememberMe, string? deviceName)
+    {
+        if (!rememberMe || response.Data == null) return response;
+        var (token, expiresAt) = await _refreshTokens.IssueAsync(user, deviceName);
+        response.Data.RefreshToken = token;
+        response.Data.RefreshTokenExpiresAt = expiresAt;
+        return response;
     }
 
     private List<string> GetConfiguredGoogleClientIds()

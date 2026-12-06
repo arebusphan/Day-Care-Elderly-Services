@@ -75,6 +75,7 @@ builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>(c => c.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddScoped<RefreshTokenStore>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IElderlyService, ElderlyService>();
@@ -240,6 +241,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await InvoiceSchema.EnsureAsync(context);
     await CancellationRefundSchema.EnsureAsync(context);
     await ShuttleSchema.EnsureAsync(context);
+    await RefreshTokenSchema.EnsureAsync(context);
 }
 
 // Idempotent schema sync + demo seed (Development only; không xóa data thật)

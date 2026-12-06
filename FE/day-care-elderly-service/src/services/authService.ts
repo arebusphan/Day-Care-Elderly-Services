@@ -47,6 +47,11 @@ export const authService = {
     return response.data;
   },
 
+  /** Đăng xuất: thu hồi refresh token của trình duyệt này (lỗi mạng thì bỏ qua) */
+  async revokeRefreshToken(refreshToken: string): Promise<void> {
+    await api.post("/api/auth/logout", { refreshToken }).catch(() => undefined);
+  },
+
   async changePassword(payload: {
     currentPassword: string;
     newPassword: string;

@@ -72,6 +72,36 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Làm mới phiên đăng nhập bằng refresh token ("Ghi nhớ đăng nhập"). Trả token mới + refresh token mới (token cũ bị thu hồi).
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto request, CancellationToken ct)
+    {
+        var result = await _authService.RefreshAsync(request.RefreshToken, ct);
+        if (!result.Success)
+        {
+            return Unauthorized(result);
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Đăng xuất: thu hồi refresh token của thiết bị này (luôn trả 200).
+    /// </summary>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequestDto request, CancellationToken ct)
+    {
+        await _authService.LogoutAsync(request.RefreshToken, ct);
+        return Ok(ApiResponse.Ok("Đã đăng xuất."));
+    }
+
+    /// <summary>
     /// Lấy cấu hình đăng nhập Google công khai cho Frontend (ClientId)
     /// </summary>
     [HttpGet("google-config")]

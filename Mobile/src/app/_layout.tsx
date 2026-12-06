@@ -1,11 +1,24 @@
 import {
   BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold, BeVietnamPro_700Bold, BeVietnamPro_800ExtraBold, useFonts,
 } from "@expo-google-fonts/be-vietnam-pro";
-import { Stack } from "expo-router";
+import { router, Stack, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { AuthProvider } from "@/lib/auth";
+import { useEffect } from "react";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { FONTS } from "@/components/AppText";
 import { colors, Loading } from "@/components/ui";
+
+/** Mất phiên (đăng xuất / hết hạn mà không làm mới được) khi đang ở màn con → về màn đăng nhập */
+function AuthGuard() {
+  const { user, ready } = useAuth();
+  const segments = useSegments();
+  const first = segments[0] as string | undefined;
+  const publicScreen = !first || first === "login" || first === "forgot";
+  useEffect(() => {
+    if (ready && !user && !publicScreen) router.replace("/login");
+  }, [ready, user, publicScreen]);
+  return null;
+}
 
 /**
  * Stack gốc: 2 nhóm tab (staff, family) + các màn chi tiết mở đè lên tab (ẩn thanh tab khi vào chi tiết).
@@ -17,6 +30,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
+      <AuthGuard />
       <Stack
         screenOptions={{
           headerTintColor: colors.text,

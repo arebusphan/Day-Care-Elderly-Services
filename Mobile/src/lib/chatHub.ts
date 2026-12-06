@@ -1,5 +1,5 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
-import { getToken } from "./api";
+import { getFreshToken, getToken } from "./api";
 import { API_URL } from "./config";
 import type { ChatMessage } from "./types2";
 
@@ -20,7 +20,7 @@ const notifyState = () => { const live = isChatConnected(); stateListeners.forEa
 
 function build(): HubConnection {
   const conn = new HubConnectionBuilder()
-    .withUrl(`${API_URL}/hubs/chat`, { accessTokenFactory: () => getToken() ?? "", withCredentials: false })
+    .withUrl(`${API_URL}/hubs/chat`, { accessTokenFactory: async () => (await getFreshToken()) ?? "", withCredentials: false })
     .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
     .configureLogging(LogLevel.None)
     .build();

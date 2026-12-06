@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authService } from "../services/authService";
+import { AUTH_KEYS } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/apiError";
 import { PASSWORD_RULE_TEXT, validateChangePassword } from "../lib/authValidation";
 
@@ -27,6 +29,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const { user, login } = useAuth();
 
   const close = (o: boolean) => {
     if (!o) {
@@ -47,6 +50,10 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     try {
       const res = await authService.changePassword(form);
       if (res.success) {
+        // Đổi mật khẩu làm mọi "Ghi nhớ đăng nhập" cũ hết hiệu lực → máy này đăng nhập lại ngầm để giữ phiên
+        if (user && localStorage.getItem(AUTH_KEYS.refresh)) {
+          await login({ email: user.email, password: form.newPassword, rememberMe: true, deviceName: "Web" }).catch(() => undefined);
+        }
         toast.success(res.message || "Đã đổi mật khẩu.");
         close(false);
       } else {

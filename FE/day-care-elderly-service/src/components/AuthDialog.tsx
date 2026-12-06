@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "../context/AuthContext";
+import { LAST_EMAIL_KEY, useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/apiError";
 import { PASSWORD_RULE_TEXT, validateLogin, validateRegister } from "../lib/authValidation";
 import ForgotPasswordForm from "./ForgotPasswordForm";
@@ -44,7 +44,9 @@ export const AuthDialog: React.FC = () => {
   const navigate = useNavigate();
 
   // Login form state
-  const [loginEmail, setLoginEmail] = useState("");
+  const [loginEmail, setLoginEmail] = useState(() => localStorage.getItem(LAST_EMAIL_KEY) ?? "");
+  // Ghi nhớ đăng nhập 30 ngày (refresh token); mặc định bật
+  const [rememberMe, setRememberMe] = useState(true);
   const [loginPassword, setLoginPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -86,6 +88,8 @@ export const AuthDialog: React.FC = () => {
       const loggedUser = await login({
         email: loginEmail.trim(),
         password: loginPassword,
+        rememberMe,
+        deviceName: "Web",
       });
 
       const roleDisplay = loggedUser.roles.join(", ") || "Người dùng";
@@ -141,7 +145,7 @@ export const AuthDialog: React.FC = () => {
 
     try {
       setLoading(true);
-      const { user, isNewUser } = await loginWithGoogle({ idToken });
+      const { user, isNewUser } = await loginWithGoogle({ idToken, rememberMe, deviceName: "Web" });
       toast.success(
         isNewUser
           ? `Tạo tài khoản bằng Gmail thành công (${user.email})!`
@@ -302,6 +306,16 @@ export const AuthDialog: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-sm text-slate-600 select-none cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                Ghi nhớ đăng nhập trên máy này (30 ngày)
+              </label>
 
               <Button
                 type="submit"

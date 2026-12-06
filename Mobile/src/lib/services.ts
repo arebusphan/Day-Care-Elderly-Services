@@ -8,7 +8,10 @@ import type {
 type PickedPhoto = { uri: string; fileName?: string | null; mimeType?: string | null; file?: File };
 
 export const authApi = {
-  login: (email: string, password: string) => api.post<AuthResult>("/api/auth/login", { email, password }),
+  login: (email: string, password: string, rememberMe = false, deviceName?: string) =>
+    api.post<AuthResult>("/api/auth/login", { email, password, rememberMe, deviceName }),
+  /** Thu hồi refresh token khi đăng xuất */
+  logout: (refreshToken: string) => api.post<unknown>("/api/auth/logout", { refreshToken }),
 };
 
 export const staffApi = {
