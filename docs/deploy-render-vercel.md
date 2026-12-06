@@ -3,7 +3,7 @@
 ## 1. Database (Azure SQL) — đã làm 01/12/2026
 - Server `daycareadmin.database.windows.net`, database `DayCareElderlyDB` (gói Free, tự tạm dừng khi hết hạn mức, không tính tiền).
 - Đã chạy `database/schema-full.sql` + `database/seed-reference-data.sql` → dữ liệu sạch (xem `database/README.md`).
-- Khi BE khởi động, script `Apply_AddService.sql` tự tạo bảng `AddService` và đồng bộ 9 dịch vụ bổ sung.
+- Khi BE khởi động, các script `Apply_AddService.sql` và `Apply_AddInvoices.sql` tự đồng bộ bảng dịch vụ bổ sung và bảng hóa đơn trên cả Development và Production.
 - Tường lửa: Azure portal → SQL server `daycareadmin` → Security → Networking → Firewall rules.
   Thêm IP gửi đi của Render (Render → service → **Connect** → **Outbound** liệt kê các IP), mỗi IP một dòng.
 
@@ -16,7 +16,7 @@
 |---|---|
 | `ConnectionStrings__DefaultConnection` | `Server=tcp:daycareadmin.database.windows.net,1433;Initial Catalog=DayCareElderlyDB;User ID=daycareadmin;Password=<MẬT KHẨU>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;` |
 | `JwtSettings__SecretKey` | chuỗi ngẫu nhiên ≥ 64 ký tự (bấm **Generate** trên Render). **Không** dùng key trong appsettings.json |
-| `Cors__AllowedOrigins__0` | `https://<tên-app>.vercel.app` (không có `/` ở cuối) |
+| `Cors__AllowedOrigins__0` | `https://day-care-elderly-servicess.vercel.app` (không có `/` ở cuối) |
 | `Cloudinary__CloudName` / `Cloudinary__ApiKey` / `Cloudinary__ApiSecret` | lấy ở Cloudinary dashboard (đang lưu trong user-secrets máy dev) |
 | `PayOS__ClientId` / `PayOS__ApiKey` / `PayOS__ChecksumKey` | lấy ở PayOS dashboard (nên tạo key mới vì key cũ đã nằm trong git) |
 | `Anthropic__ApiKey` | chưa dùng (phân ca đã bỏ AI); để dành cho chatbox AI sau này |
@@ -53,7 +53,7 @@
   - `VITE_API_BASE_URL` = `https://<tên>.onrender.com` (không có `/` ở cuối).
   - `VITE_GOOGLE_CLIENT_ID` = Google OAuth Client ID (tùy chọn — nếu bỏ trống, FE tự đọc từ BE `/api/Auth/google-config`).
 - `vercel.json` đã chuyển mọi đường dẫn về `index.html` để F5 ở `/dashboard/...` không bị 404.
-- Deploy xong: lấy domain `https://<tên-app>.vercel.app` điền vào `Cors__AllowedOrigins__0` trên Render rồi deploy lại BE.
+- Domain FE chính thức: `https://day-care-elderly-servicess.vercel.app`. `vercel.json` chuyển domain cũ có một chữ `s` sang domain này; nếu Vercel Project Settings đang đặt domain cũ làm đích chuyển hướng, hãy đổi domain chính sang `servicess` và gỡ redirect ngược.
 
 ## 4. Sau khi chạy được
 1. Đăng nhập `admin@daycare.com` / `Admin@123456` → **đổi mật khẩu ngay**.

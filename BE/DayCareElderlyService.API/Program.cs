@@ -237,6 +237,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await AddServiceSchema.EnsureAsync(context);
+    await InvoiceSchema.EnsureAsync(context);
 }
 
 // Idempotent schema sync + demo seed (Development only; không xóa data thật)
