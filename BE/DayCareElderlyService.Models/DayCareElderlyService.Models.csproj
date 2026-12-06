@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Migrations\Apply_AddPackageActivitySchedule.sql" LogicalName="Apply_AddPackageActivitySchedule.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddService.sql" LogicalName="Apply_AddService.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddInvoices.sql" LogicalName="Apply_AddInvoices.sql" />
+    <EmbeddedResource Include="Migrations\Apply_AddCancellationRefundColumns.sql" LogicalName="Apply_AddCancellationRefundColumns.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddShuttleAssistanceFields.sql" LogicalName="Apply_AddShuttleAssistanceFields.sql" />
   </ItemGroup>
 
