@@ -4,11 +4,11 @@ import { Image, Pressable, View } from "react-native";
 import { Text } from "./AppText";
 import { careTypeLabels, dataFieldLabels, formatField, HIDDEN_FIELDS, readWarnings } from "@/lib/labels";
 import { timeLabel } from "@/lib/api";
-import type { CareLogEntry } from "@/lib/types";
+import type { CareLogEntry, Photo } from "@/lib/types";
 import { Badge, colors, s } from "./ui";
 
-/** Hiện 1 mục care log: loại, giờ, nội dung, chỉ số (nhãn tiếng Việt), cảnh báo, ảnh */
-export function EntryCard({ entry, action, onOpenPhoto }: { entry: CareLogEntry; action?: React.ReactNode; onOpenPhoto?: (url: string) => void }) {
+/** Hiện 1 mục care log: loại, giờ, nội dung, chỉ số (nhãn tiếng Việt), cảnh báo, ảnh / video (bấm để mở) */
+export function EntryCard({ entry, action, onOpenPhoto, onDeleteMedia }: { entry: CareLogEntry; action?: React.ReactNode; onOpenPhoto?: (url: string) => void; onDeleteMedia?: (p: Photo) => void }) {
   const warnings = readWarnings(entry.data);
   const fields = Object.entries(entry.data ?? {}).filter(([k, v]) => !HIDDEN_FIELDS.has(k) && v !== null && v !== undefined && v !== "");
   return (
@@ -38,9 +38,21 @@ export function EntryCard({ entry, action, onOpenPhoto }: { entry: CareLogEntry;
       {entry.photos?.length > 0 && (
         <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {entry.photos.map((p) => (
-            <Pressable key={p.photoId} onPress={() => onOpenPhoto?.(p.url)}>
-              <Image source={{ uri: p.url }} style={{ width: 76, height: 76, borderRadius: 12, backgroundColor: "#e2e8f0" }} />
-            </Pressable>
+            <View key={p.photoId}>
+              <Pressable onPress={() => onOpenPhoto?.(p.url)}>
+                {p.mediaType === "Video" ? (
+                  <View style={{ width: 76, height: 76, borderRadius: 12, backgroundColor: "#0f172a", alignItems: "center", justifyContent: "center" }}>
+                    <Ionicons name="play-circle" size={34} color="#fff" />
+                    {!!p.durationSec && <Text style={{ position: "absolute", bottom: 4, right: 6, color: "#fff", fontSize: 11, fontWeight: "600" }}>{Math.round(p.durationSec)}s</Text>}
+                  </View>
+                ) : <Image source={{ uri: p.url }} style={{ width: 76, height: 76, borderRadius: 12, backgroundColor: "#e2e8f0" }} />}
+              </Pressable>
+              {!!onDeleteMedia && (
+                <Pressable onPress={() => onDeleteMedia(p)} hitSlop={6} accessibilityLabel="Xoá" style={{ position: "absolute", top: -6, right: -6, backgroundColor: colors.danger, borderRadius: 999, width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="close" size={14} color="#fff" />
+                </Pressable>
+              )}
+            </View>
           ))}
         </View>
       )}

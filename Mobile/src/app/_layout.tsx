@@ -45,6 +45,7 @@ export default function RootLayout() {
         <Stack.Screen name="register" options={{ title: "Đăng ký gói" }} />
         <Stack.Screen name="invoices" options={{ title: "Hóa đơn & chi phí" }} />
         <Stack.Screen name="feedback" options={{ title: "Đánh giá dịch vụ" }} />
+        <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
       </Stack>
     </AuthProvider>
   );

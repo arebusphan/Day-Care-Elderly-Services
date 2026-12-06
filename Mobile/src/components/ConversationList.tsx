@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { dmLabel } from "@/lib/api";
 import { Text, TextInput } from "./AppText";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { onChatMessage } from "@/lib/chatHub";
 import { messageApi } from "@/lib/services2";
 import type { Conversation } from "@/lib/types2";
 import { Avatar, Badge, Card, colors, Empty, ListRow, Loading, Notice, Section, s } from "./ui";
@@ -28,7 +29,8 @@ export function ConversationList({ me, startOptions }: { me: "staff" | "family";
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được tin nhắn."); }
     finally { setLoading(false); }
   }, [startOptions]);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  // Đang mở tab: có tin mới (SignalR) thì cập nhật danh sách + số chưa đọc
+  useFocusEffect(useCallback(() => { void load(); return onChatMessage(() => void load()); }, [load]));
 
   const open = (c: Conversation) => router.push({ pathname: "/chat/[id]", params: { id: String(c.conversationId), title: `${c.elderlyName} · ${me === "staff" ? c.familyName : c.staffName}` } });
   const start = async (elderlyId: number) => {

@@ -8,8 +8,9 @@ import { Sheet } from "@/components/Sheet";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { familyMoreApi } from "@/lib/services2";
 import type { AbsenceReport, AttendanceRecord, PickupPersonFull } from "@/lib/types2";
+import { ShuttleTab } from "@/components/ShuttleTab";
 
-type Tab = "pickup" | "absence" | "history";
+type Tab = "pickup" | "absence" | "history" | "shuttle";
 type PickupForm = { id: number | null; fullName: string; relationship: string; phoneNumber: string; idCardLast4: string };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayLabel = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -17,9 +18,12 @@ const attendanceLabels: Record<string, string> = { Present: "Có mặt", Checked
 
 /** Gia đình › Người được đón, báo vắng, lịch sử điểm danh của 1 người thân */
 export default function Manage() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, tab: initialTab } = useLocalSearchParams<{ id: string; name?: string; tab?: Tab }>();
   const elderlyId = Number(id);
-  const [tab, setTab] = useState<Tab>("pickup");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "pickup");
+  const showMessage = useCallback((text: string, tone: "ok" | "error") => {
+    if (tone === "ok") { setNotice(text); setError(""); } else { setError(text); setNotice(""); }
+  }, []);
   const [pickups, setPickups] = useState<PickupPersonFull[] | null>(null);
   const [absences, setAbsences] = useState<AbsenceReport[]>([]);
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
@@ -41,6 +45,7 @@ export default function Manage() {
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được dữ liệu."); setPickups([]); }
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
 
   const savePickup = async () => {
     if (!form) return;
@@ -89,13 +94,13 @@ export default function Manage() {
       <View style={{ backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingBottom: 12 }}>
         {!!name && <Text style={[s.muted, { textAlign: "center", marginBottom: 8, marginTop: -4 }]}>Cụ {name}</Text>}
         <Segments value={tab} onChange={(t) => { setTab(t); setError(""); setNotice(""); }} items={[
-          { value: "pickup", label: "Người đón" }, { value: "absence", label: "Báo vắng" }, { value: "history", label: "Điểm danh" },
+          { value: "pickup", label: "Người đón" }, { value: "shuttle", label: "Đưa đón" }, { value: "absence", label: "Báo vắng" }, { value: "history", label: "Điểm danh" },
         ]} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} />}
-        {pickups === null ? <Loading /> : tab === "pickup" ? (
+        {tab === "shuttle" ? <ShuttleTab elderlyId={elderlyId} onMessage={showMessage} /> : pickups === null ? <Loading /> : tab === "pickup" ? (
           <>
             <Notice tone="info" icon="shield-outline" text="Nhân viên chỉ giao cụ cho người trong danh sách, đối chiếu 4 số cuối CCCD." />
             {form && (

@@ -8,6 +8,7 @@ let token: string | null = null;
 let onUnauthorized: () => void = () => {};
 
 export const setToken = (value: string | null) => { token = value; };
+export const getToken = () => token;
 // Màn hình con chạy effect trước AuthProvider: chờ đọc xong token đã lưu rồi mới gọi API
 let markRestored: () => void = () => {};
 const restored = new Promise<void>((resolve) => { markRestored = resolve; });
@@ -69,7 +70,11 @@ export const api = {
     const form = new FormData();
     photos.forEach((p, i) => {
       if (Platform.OS === "web" && p.file) form.append(field, p.file);
-      else form.append(field, { uri: p.uri, name: p.fileName || `anh-${Date.now()}-${i}.jpg`, type: p.mimeType || "image/jpeg" } as unknown as Blob);
+      else {
+        const type = p.mimeType || "image/jpeg";
+        const ext = type.startsWith("video/") ? (type.includes("quicktime") ? "mov" : "mp4") : "jpg";
+        form.append(field, { uri: p.uri, name: p.fileName || `tep-${Date.now()}-${i}.${ext}`, type } as unknown as Blob);
+      }
     });
     if (Platform.OS === "web") return request<T>("POST", path, form, true);
     return uploadNative<T>(path, form);
@@ -87,7 +92,7 @@ async function uploadNative<T>(path: string, form: FormData): Promise<T> {
     xhr.open("POST", API_URL + path);
     xhr.setRequestHeader("Accept", "application/json");
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    xhr.timeout = 120_000;
+    xhr.timeout = 300_000; // video tới 50MB
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
     xhr.onerror = () => resolve({ status: 0, text: "" });
     xhr.ontimeout = () => resolve({ status: 0, text: "" });

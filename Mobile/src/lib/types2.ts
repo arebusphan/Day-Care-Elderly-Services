@@ -93,6 +93,7 @@ export interface Invoice {
   serviceTypeLabel: string; roomTypeLabel: string; totalDays: number; datesDescription?: string; packagePrice: number;
   supportSurcharge: number; roomSurcharge: number; totalAmount: number; paymentMethod: string; status: "paid" | "pending" | "refunded" | "cancelled" | "expired"; invoiceVatNo?: string;
   refundStatus?: string; refundAmount?: number; cancellationFeeAmount?: number;
+  registrationId?: number; canCancel?: boolean;
 }
 export const money = (n: number) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
 
