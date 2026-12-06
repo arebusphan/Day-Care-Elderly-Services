@@ -12,6 +12,7 @@ import FamilyOverviewView from "./FamilyOverviewView";
 import FamilyMessagesView from "./FamilyMessagesView";
 import FamilyFeedbackView from "./FamilyFeedbackView";
 import FamilyAdditionalServicesView from "./FamilyAdditionalServicesView";
+import FamilyMyServicesView from "./FamilyMyServicesView";
 
 export const FamilyDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -26,6 +27,7 @@ export const FamilyDashboard: React.FC = () => {
     { id: "feedback", label: "Đánh Giá Dịch Vụ" },
 
     { id: "services", label: "Gói Dịch Vụ & Đăng Ký" },
+    { id: "my_services", label: "Dịch Vụ Của Tôi" },
     { id: "addons", label: "Dịch Vụ Bổ Sung" },
     { id: "billing", label: "Hóa Đơn & Chi Phí" },
 
@@ -117,7 +119,17 @@ export const FamilyDashboard: React.FC = () => {
               onNavigateToBilling={() => setActiveTab("billing")}
             />
           ) : activeTab === "addons" ? (
-            <FamilyAdditionalServicesView onNavigateToMessages={() => setActiveTab("messages")} />
+            <FamilyAdditionalServicesView
+              onNavigateToMessages={() => setActiveTab("messages")}
+              onNavigateToMyServices={() => setActiveTab("my_services")}
+              onNavigateToProfile={() => setActiveTab("my_elderly")}
+            />
+          ) : activeTab === "my_services" ? (
+            <FamilyMyServicesView
+              onNavigateToPackages={() => setActiveTab("services")}
+              onNavigateToAddServices={() => setActiveTab("addons")}
+              onNavigateToBilling={() => setActiveTab("billing")}
+            />
           ) : activeTab === "billing" ? (
             <BillingView onNavigateToServices={() => setActiveTab("services")} />
           ) : activeTab === "attendence" ? (

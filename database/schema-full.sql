@@ -705,6 +705,33 @@ CREATE TABLE [CareGroupMembers] (
 GO
 
 
+CREATE TABLE [AddServiceRegistrations] (
+    [AddServiceRegistrationId] int NOT NULL IDENTITY,
+    [AddServiceId] int NOT NULL,
+    [ElderlyId] int NOT NULL,
+    [FamilyUserId] int NOT NULL,
+    [Status] nvarchar(20) NOT NULL DEFAULT N'Pending',
+    [RequestNote] nvarchar(500) NULL,
+    [CenterNote] nvarchar(500) NULL,
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [ReviewedAt] datetime2(0) NULL,
+    CONSTRAINT [PK_AddServiceRegistrations] PRIMARY KEY ([AddServiceRegistrationId]),
+    CONSTRAINT [FK_AddServiceRegistrations_AddService] FOREIGN KEY ([AddServiceId]) REFERENCES [AddService] ([AddServiceId]),
+    CONSTRAINT [FK_AddServiceRegistrations_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]) ON DELETE CASCADE,
+    CONSTRAINT [FK_AddServiceRegistrations_FamilyUser] FOREIGN KEY ([FamilyUserId]) REFERENCES [Users] ([UserId]),
+    CONSTRAINT [CK_AddServiceRegistrations_Status] CHECK ([Status] IN (N'Pending', N'Approved', N'Rejected', N'Cancelled', N'Completed'))
+);
+GO
+
+
+CREATE INDEX [IX_AddServiceRegistrations_Family_Created] ON [AddServiceRegistrations] ([FamilyUserId], [CreatedAt]);
+GO
+
+
+CREATE INDEX [IX_AddServiceRegistrations_Elderly_Status] ON [AddServiceRegistrations] ([ElderlyId], [Status]);
+GO
+
+
 CREATE INDEX [IX_AbsenceReports_ReportedBy] ON [AbsenceReports] ([ReportedBy]);
 GO
 

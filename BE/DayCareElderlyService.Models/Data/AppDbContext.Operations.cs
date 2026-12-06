@@ -20,6 +20,7 @@ public partial class AppDbContext
     public virtual DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
     public virtual DbSet<IncidentDefinition> IncidentDefinitions { get; set; }
     public virtual DbSet<AddService> AddServices { get; set; }
+    public virtual DbSet<AddServiceRegistration> AddServiceRegistrations { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -38,6 +39,31 @@ public partial class AppDbContext
             entity.Property(e => e.PriceNote).HasMaxLength(200);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+        });
+
+        modelBuilder.Entity<AddServiceRegistration>(entity =>
+        {
+            entity.HasKey(e => e.AddServiceRegistrationId);
+            entity.HasIndex(e => new { e.FamilyUserId, e.CreatedAt }, "IX_AddServiceRegistrations_Family_Created");
+            entity.HasIndex(e => new { e.ElderlyId, e.Status }, "IX_AddServiceRegistrations_Elderly_Status");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Pending");
+            entity.Property(e => e.RequestNote).HasMaxLength(500);
+            entity.Property(e => e.CenterNote).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.ReviewedAt).HasPrecision(0);
+
+            entity.HasOne(e => e.AddService).WithMany()
+                .HasForeignKey(e => e.AddServiceId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AddServiceRegistrations_AddService");
+            entity.HasOne(e => e.Elderly).WithMany()
+                .HasForeignKey(e => e.ElderlyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_AddServiceRegistrations_Elderly");
+            entity.HasOne(e => e.FamilyUser).WithMany()
+                .HasForeignKey(e => e.FamilyUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AddServiceRegistrations_FamilyUser");
         });
 
         modelBuilder.Entity<IncidentDefinition>(entity =>

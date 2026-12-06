@@ -535,6 +535,25 @@ GO
 PRINT N'-> Đã hoàn thành cấu trúc bảng.';
 
 -- ===================================================================================
+-- Bảng lưu yêu cầu dịch vụ bổ sung gắn với người thân của gia đình
+CREATE TABLE dbo.AddServiceRegistrations (
+    AddServiceRegistrationId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AddServiceRegistrations PRIMARY KEY,
+    AddServiceId INT NOT NULL,
+    ElderlyId INT NOT NULL,
+    FamilyUserId INT NOT NULL,
+    Status NVARCHAR(20) NOT NULL CONSTRAINT DF_AddServiceRegistrations_Status DEFAULT N'Pending',
+    RequestNote NVARCHAR(500) NULL,
+    CenterNote NVARCHAR(500) NULL,
+    CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_AddServiceRegistrations_CreatedAt DEFAULT SYSDATETIME(),
+    ReviewedAt DATETIME2(0) NULL,
+    CONSTRAINT FK_AddServiceRegistrations_AddService FOREIGN KEY (AddServiceId) REFERENCES dbo.AddService (AddServiceId),
+    CONSTRAINT FK_AddServiceRegistrations_Elderly FOREIGN KEY (ElderlyId) REFERENCES dbo.ElderlyMembers (ElderlyId) ON DELETE CASCADE,
+    CONSTRAINT FK_AddServiceRegistrations_FamilyUser FOREIGN KEY (FamilyUserId) REFERENCES dbo.Users (UserId),
+    CONSTRAINT CK_AddServiceRegistrations_Status CHECK (Status IN (N'Pending', N'Approved', N'Rejected', N'Cancelled', N'Completed'))
+);
+CREATE INDEX IX_AddServiceRegistrations_Family_Created ON dbo.AddServiceRegistrations (FamilyUserId, CreatedAt);
+CREATE INDEX IX_AddServiceRegistrations_Elderly_Status ON dbo.AddServiceRegistrations (ElderlyId, Status);
+
 -- 5. CHÈN DỮ LIỆU MẪU FULL THỰC TẾ (SEED DATA)
 -- ===================================================================================
 PRINT N'--- Bắt đầu chèn dữ liệu thực tế ---';

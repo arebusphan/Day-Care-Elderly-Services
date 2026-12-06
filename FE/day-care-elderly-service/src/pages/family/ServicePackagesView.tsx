@@ -1609,8 +1609,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Chọn cụ */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 mb-5 shadow-sm">
           <label className="block text-base font-semibold text-slate-700 mb-2">
-            Đăng ký cho:
+            Chọn người thân sẽ sử dụng gói:
           </label>
+          <p className="mb-3 text-sm text-slate-500">Gói dịch vụ, lịch chăm sóc và hóa đơn sẽ được gắn với hồ sơ người thân đã chọn.</p>
           <select
             value={selectedElderlyId ?? ""}
             onChange={(e) => setSelectedElderlyId(e.target.value ? Number(e.target.value) : null)}

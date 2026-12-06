@@ -25,6 +25,27 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddSe
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddService') AND name = N'IX_AddService_Active_Order')
     CREATE INDEX IX_AddService_Active_Order ON dbo.AddService (IsActive, DisplayOrder);
 
+IF OBJECT_ID(N'dbo.AddServiceRegistrations', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AddServiceRegistrations (
+        AddServiceRegistrationId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AddServiceRegistrations PRIMARY KEY,
+        AddServiceId INT NOT NULL,
+        ElderlyId INT NOT NULL,
+        FamilyUserId INT NOT NULL,
+        Status NVARCHAR(20) NOT NULL CONSTRAINT DF_AddServiceRegistrations_Status DEFAULT N'Pending',
+        RequestNote NVARCHAR(500) NULL,
+        CenterNote NVARCHAR(500) NULL,
+        CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_AddServiceRegistrations_CreatedAt DEFAULT SYSDATETIME(),
+        ReviewedAt DATETIME2(0) NULL,
+        CONSTRAINT FK_AddServiceRegistrations_AddService FOREIGN KEY (AddServiceId) REFERENCES dbo.AddService (AddServiceId),
+        CONSTRAINT FK_AddServiceRegistrations_Elderly FOREIGN KEY (ElderlyId) REFERENCES dbo.ElderlyMembers (ElderlyId) ON DELETE CASCADE,
+        CONSTRAINT FK_AddServiceRegistrations_FamilyUser FOREIGN KEY (FamilyUserId) REFERENCES dbo.Users (UserId),
+        CONSTRAINT CK_AddServiceRegistrations_Status CHECK (Status IN (N'Pending', N'Approved', N'Rejected', N'Cancelled', N'Completed'))
+    );
+    CREATE INDEX IX_AddServiceRegistrations_Family_Created ON dbo.AddServiceRegistrations (FamilyUserId, CreatedAt);
+    CREATE INDEX IX_AddServiceRegistrations_Elderly_Status ON dbo.AddServiceRegistrations (ElderlyId, Status);
+END;
+
 MERGE dbo.AddService WITH (HOLDLOCK) AS target
 USING (VALUES
     (N'DIABETES_CARE', N'Chăm sóc người mắc bệnh tiểu đường', N'Chăm sóc sức khỏe',
