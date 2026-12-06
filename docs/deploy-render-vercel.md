@@ -3,6 +3,7 @@
 ## 1. Database (Azure SQL) — đã làm 01/12/2026
 - Server `daycareadmin.database.windows.net`, database `DayCareElderlyDB` (gói Free, tự tạm dừng khi hết hạn mức, không tính tiền).
 - Đã chạy `database/schema-full.sql` + `database/seed-reference-data.sql` → dữ liệu sạch (xem `database/README.md`).
+- Khi BE khởi động, script `Apply_AddService.sql` tự tạo bảng `AddService` và đồng bộ 9 dịch vụ bổ sung.
 - Tường lửa: Azure portal → SQL server `daycareadmin` → Security → Networking → Firewall rules.
   Thêm IP gửi đi của Render (Render → service → **Connect** → **Outbound** liệt kê các IP), mỗi IP một dòng.
 

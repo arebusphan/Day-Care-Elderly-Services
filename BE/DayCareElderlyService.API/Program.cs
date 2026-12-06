@@ -232,6 +232,13 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Danh mục dịch vụ bổ sung cố định: tạo bảng và đồng bộ nội dung trên cả DB mới lẫn DB đang chạy.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await AddServiceSchema.EnsureAsync(context);
+}
+
 // Idempotent schema sync + demo seed (Development only; không xóa data thật)
 if (app.Environment.IsDevelopment())
 {

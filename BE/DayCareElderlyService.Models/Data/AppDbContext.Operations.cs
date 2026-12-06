@@ -19,9 +19,27 @@ public partial class AppDbContext
     public virtual DbSet<ShuttleRegistration> ShuttleRegistrations { get; set; }
     public virtual DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
     public virtual DbSet<IncidentDefinition> IncidentDefinitions { get; set; }
+    public virtual DbSet<AddService> AddServices { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AddService>(entity =>
+        {
+            entity.ToTable("AddService");
+            entity.HasKey(e => e.AddServiceId);
+            entity.HasIndex(e => e.Code, "UQ_AddService_Code").IsUnique();
+            entity.HasIndex(e => new { e.IsActive, e.DisplayOrder }, "IX_AddService_Active_Order");
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.ServiceName).HasMaxLength(150);
+            entity.Property(e => e.Category).HasMaxLength(80);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.DetailsJson).HasMaxLength(4000);
+            entity.Property(e => e.TargetAudience).HasMaxLength(500);
+            entity.Property(e => e.PriceNote).HasMaxLength(200);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
+        });
+
         modelBuilder.Entity<IncidentDefinition>(entity =>
         {
             entity.HasKey(e => e.DefinitionId);

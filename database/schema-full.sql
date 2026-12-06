@@ -1,4 +1,21 @@
-﻿CREATE TABLE [ElderlyMembers] (
+CREATE TABLE [AddService] (
+    [AddServiceId] int NOT NULL IDENTITY,
+    [Code] nvarchar(50) NOT NULL,
+    [ServiceName] nvarchar(150) NOT NULL,
+    [Category] nvarchar(80) NOT NULL,
+    [Description] nvarchar(1000) NOT NULL,
+    [DetailsJson] nvarchar(4000) NOT NULL DEFAULT N'[]',
+    [TargetAudience] nvarchar(500) NOT NULL,
+    [PriceNote] nvarchar(200) NOT NULL,
+    [DisplayOrder] int NOT NULL DEFAULT 0,
+    [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+    [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    CONSTRAINT [PK_AddService] PRIMARY KEY ([AddServiceId])
+);
+GO
+
+
+CREATE TABLE [ElderlyMembers] (
     [ElderlyId] int NOT NULL IDENTITY,
     [FullName] nvarchar(150) NOT NULL,
     [DateOfBirth] date NULL,
@@ -1000,3 +1017,9 @@ CREATE UNIQUE INDEX [UQ_Users_Email] ON [Users] ([Email]);
 GO
 
 
+
+CREATE UNIQUE INDEX [UQ_AddService_Code] ON [AddService] ([Code]);
+GO
+
+CREATE INDEX [IX_AddService_Active_Order] ON [AddService] ([IsActive], [DisplayOrder]);
+GO

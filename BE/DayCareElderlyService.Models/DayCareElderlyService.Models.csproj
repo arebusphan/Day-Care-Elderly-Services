@@ -15,9 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Script schema chạy lặp lại được; BE tự áp dụng khi khởi động (Data/OperationsSchema.cs) -->
+    <!-- Script schema chạy lặp lại được; AddService được áp dụng khi API khởi động. -->
     <EmbeddedResource Include="Migrations\Apply_AddOperationsFeatures.sql" LogicalName="Apply_AddOperationsFeatures.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddPackageActivitySchedule.sql" LogicalName="Apply_AddPackageActivitySchedule.sql" />
+    <EmbeddedResource Include="Migrations\Apply_AddService.sql" LogicalName="Apply_AddService.sql" />
   </ItemGroup>
 
 </Project>
