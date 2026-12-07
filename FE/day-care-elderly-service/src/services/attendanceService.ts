@@ -29,9 +29,9 @@ export interface PickupPerson {
 }
 
 export const DROPOFF_STATUS: Record<string, { label: string; className: string }> = {
-  Pending: { label: "Chờ gia đình xác nhận", className: "bg-amber-50 text-amber-700" },
-  Confirmed: { label: "Gia đình đã xác nhận", className: "bg-teal-50 text-teal-700" },
-  AutoConfirmed: { label: "Tự xác nhận (quá hạn)", className: "bg-slate-100 text-slate-600" },
+  Pending: { label: "Chờ gia đình checkout", className: "bg-amber-50 text-amber-700" },
+  Confirmed: { label: "Gia đình đã checkout", className: "bg-teal-50 text-teal-700" },
+  AutoConfirmed: { label: "Tự checkout (sau 21:00)", className: "bg-slate-100 text-slate-600" },
 };
 
 /** Alias tương thích màn CenterShuttleView cũ */
@@ -102,6 +102,11 @@ const attendanceService = {
   },
   async confirmDropoff(attendanceId: number, agree: boolean) {
     const response = await api.post<ApiResponse<AttendanceDetail>>(`/api/attendance/${attendanceId}/dropoff-confirm`, { agree });
+    return response.data;
+  },
+  /** Gia đình checkout NCT đi xe đưa đón khi cụ đã về nhà */
+  async familyShuttleCheckOut(elderlyId: number) {
+    const response = await api.post<ApiResponse<unknown>>("/api/attendance/family-shuttle-check-out", { elderlyId, toShuttle: true });
     return response.data;
   },
 };

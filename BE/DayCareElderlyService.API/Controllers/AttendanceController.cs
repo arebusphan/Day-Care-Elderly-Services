@@ -306,6 +306,26 @@ public class AttendanceController : ControllerBase
         }
     }
 
+    /// <summary>Gia đình: checkout NCT đi xe đưa đón khi cụ đã về nhà.</summary>
+    [HttpPost("family-shuttle-check-out")]
+    [Authorize(Roles = "FamilyMember")]
+    public async Task<IActionResult> FamilyShuttleCheckOut([FromBody] CheckOutRequestDto request)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<CheckOutResponseDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.FamilyShuttleCheckOutAsync(userId.Value, request);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi gia đình checkout xe đưa đón ElderlyId {ElderlyId}", request.ElderlyId);
+            return StatusCode(500, ApiResponse<CheckOutResponseDto>.Fail("Lỗi máy chủ khi checkout xe đưa đón."));
+        }
+    }
+
     /// <summary>Staff: xác nhận checkout hàng loạt → gửi noti gia đình (+ confirm SHUTTLE nếu có).</summary>
     [HttpPost("confirm-check-out")]
     public async Task<IActionResult> ConfirmCheckOut()

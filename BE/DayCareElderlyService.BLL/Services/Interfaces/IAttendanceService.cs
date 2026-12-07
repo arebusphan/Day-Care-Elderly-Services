@@ -14,6 +14,11 @@ public interface IAttendanceService
 
     Task<AttendanceActionResult<CheckOutResponseDto>> CheckOutAsync(int userId, CheckOutRequestDto request);
 
+    /// <summary>
+    /// Gia đình checkout NCT đi xe đưa đón (SHUTTLE) khi cụ đã về nhà — staff không checkout các case này.
+    /// </summary>
+    Task<AttendanceActionResult<CheckOutResponseDto>> FamilyShuttleCheckOutAsync(int userId, CheckOutRequestDto request);
+
     Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckOutAsync(int userId);
 
     Task<AttendanceActionResult<List<AttendanceListItemDto>>> GetListAsync(int userId, DateOnly? date);

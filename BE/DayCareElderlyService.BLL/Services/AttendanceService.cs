@@ -205,29 +205,25 @@ public class AttendanceService : IAttendanceService
         }
 
         var hasShuttle = await HasApprovedShuttleAsync(record.ElderlyId);
+        // NCT đi xe đưa đón: gia đình checkout khi về nhà — staff không checkout.
+        if (hasShuttle)
+            return FailCheckOut(400, "Người cao tuổi dùng xe đưa đón: gia đình sẽ checkout khi cụ về nhà. Staff không cần checkout.");
+
         if (request.ToShuttle && !hasShuttle)
             return FailCheckOut(400, "Người cao tuổi chưa có đăng ký xe đưa đón (SHUTTLE) đã duyệt.");
 
-        // Chỉ khi bấm "Checkout xe đưa đón" + có SHUTTLE approved → cần family confirm
-        record.IsDropoffConfirmationRequired = request.ToShuttle && hasShuttle;
+        // Checkout thường (không SHUTTLE)
+        record.IsDropoffConfirmationRequired = false;
         record.DropoffConfirmStatus = null;
         record.DropoffConfirmDeadline = null;
         record.DropoffConfirmedAt = null;
         record.DropoffConfirmedBy = null;
 
-        if (record.IsDropoffConfirmationRequired)
-        {
-            record.Notes = "Giao cho xe đưa đón của trung tâm.";
-            var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
-            record.DropoffConfirmDeadline = deadline;
-            record.DropoffConfirmStatus = now >= deadline ? "AutoConfirmed" : "Pending";
-            if (record.DropoffConfirmStatus == "AutoConfirmed")
-                record.DropoffConfirmedAt = now;
-        }
-        else
-        {
-            record.Notes = null;
-        }
+        record.DropoffConfirmStatus = null;
+        record.DropoffConfirmDeadline = null;
+        record.DropoffConfirmedAt = null;
+        record.DropoffConfirmedBy = null;
+        record.Notes = null;
 
         record.CheckOutAt = now;
         record.CheckOutTime = TimeOnly.FromDateTime(now);
@@ -249,6 +245,74 @@ public class AttendanceService : IAttendanceService
         {
             StatusCode = 200,
             Body = ApiResponse<CheckOutResponseDto>.Ok(MapCheckOut(record), "Đã ghi nhận check-out (chưa gửi thông báo). Nhấn \"Xác nhận checkout\" khi hoàn tất.")
+        };
+    }
+
+    public async Task<AttendanceActionResult<CheckOutResponseDto>> FamilyShuttleCheckOutAsync(int userId, CheckOutRequestDto request)
+    {
+        var user = await _context.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return FailCheckOut(401, "Không xác thực được người dùng. Vui lòng đăng nhập lại.");
+        if (!user.IsActive) return FailCheckOut(403, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        if (!HasRole(user, "FamilyMember"))
+            return FailCheckOut(403, "Chỉ tài khoản gia đình mới checkout xe đưa đón.");
+
+        if (!await IsFamilyLinkedAsync(userId, request.ElderlyId))
+            return FailCheckOut(403, "Bạn không có quyền checkout người cao tuổi này.");
+
+        if (!await HasApprovedShuttleAsync(request.ElderlyId))
+            return FailCheckOut(400, "Người cao tuổi chưa có đăng ký xe đưa đón (SHUTTLE) đã duyệt.");
+
+        if (!await IsUserApprovedShuttleForElderlyAsync(userId, request.ElderlyId))
+            return FailCheckOut(403, "Chỉ tài khoản đã đăng ký dịch vụ xe đưa đón mới được checkout.");
+
+        var today = VietnamTime.Today;
+        var now = VietnamTime.Now;
+        var record = await _context.AttendanceRecords
+            .Include(a => a.Elderly)
+            .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
+
+        if (record == null || !record.IsCheckInConfirmed || record.Status == "Absent")
+            return FailCheckOut(400, "Người cao tuổi chưa được điểm danh có mặt hôm nay.");
+
+        if (record.CheckOutAt != null)
+            return FailCheckOut(409, "Đã checkout rồi.");
+
+        if (record.CheckInAt == null)
+        {
+            record.CheckInAt = now;
+            record.CheckInTime = TimeOnly.FromDateTime(now);
+        }
+
+        var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
+        record.Notes = "Gia đình checkout khi nhận cụ về nhà (xe đưa đón).";
+        record.IsDropoffConfirmationRequired = true;
+        record.DropoffConfirmDeadline = deadline;
+        record.DropoffConfirmStatus = "Confirmed";
+        record.DropoffConfirmedAt = now;
+        record.DropoffConfirmedBy = userId;
+        record.CheckOutAt = now;
+        record.CheckOutTime = TimeOnly.FromDateTime(now);
+        record.CheckedOutBy = userId;
+        record.Status = "CheckedOut";
+        record.IsCheckOutConfirmed = true; // gia đình tự checkout = đã chốt luôn
+        record.UpdatedAt = now;
+        record.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "FAMILY_SHUTTLE_CHECK_OUT", nameof(AttendanceRecord),
+            record.AttendanceId.ToString(), new { record.ElderlyId, record.AttendanceDate });
+
+        var name = record.Elderly?.FullName ?? "Người cao tuổi";
+        await CareLogShared.NotifyManagersAsync(_context,
+            $"Gia đình đã checkout · {name}",
+            $"{name} đã được gia đình checkout (xe đưa đón) lúc {now:HH:mm} ngày {now:dd/MM/yyyy}.",
+            "Attendance", nameof(AttendanceRecord), record.AttendanceId);
+        await _context.SaveChangesAsync();
+
+        return new AttendanceActionResult<CheckOutResponseDto>
+        {
+            StatusCode = 200,
+            Body = ApiResponse<CheckOutResponseDto>.Ok(MapCheckOut(record), "Đã checkout — cảm ơn bạn đã xác nhận cụ về nhà.")
         };
     }
 
@@ -939,7 +1003,12 @@ public class AttendanceService : IAttendanceService
     public async Task<int> AutoConfirmDropoffDueAsync(CancellationToken cancellationToken = default)
     {
         var now = VietnamTime.Now;
-        var due = await _context.AttendanceRecords
+        var today = VietnamTime.Today;
+        var deadlineToday = today.ToDateTime(new TimeOnly(21, 0));
+        var count = 0;
+
+        // 1) Bản ghi Pending confirm cũ (nếu còn)
+        var duePending = await _context.AttendanceRecords
             .Include(a => a.Elderly)
             .Where(a =>
                 a.IsDropoffConfirmationRequired
@@ -948,27 +1017,22 @@ public class AttendanceService : IAttendanceService
                 && a.DropoffConfirmDeadline <= now)
             .ToListAsync(cancellationToken);
 
-        if (due.Count == 0) return 0;
-
-        foreach (var record in due)
+        foreach (var record in duePending)
         {
             record.DropoffConfirmStatus = "AutoConfirmed";
             record.DropoffConfirmedAt = record.DropoffConfirmDeadline;
             record.DropoffConfirmedBy = null;
+            count++;
 
-            // Gửi noti cho đúng các gia đình có đăng ký SHUTTLE approved cho người này.
             var shuttleFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
             if (shuttleFamilyUserIds.Count > 0)
             {
-                var deadlineText = record.DropoffConfirmDeadline?.ToString("HH:mm") ?? "21:00";
                 var elderlyName = record.Elderly?.FullName ?? "Người cao tuổi";
-                var message = $"{elderlyName} đã được hệ thống tự xác nhận đã về nhà do quá hạn {deadlineText}.";
-
                 await CareLogShared.AddNotificationsAsync(
                     _context,
                     shuttleFamilyUserIds,
                     "Đã tự xác nhận đã về nhà",
-                    message,
+                    $"{elderlyName} đã được hệ thống tự xác nhận đã về nhà do quá hạn 21:00.",
                     "DropoffConfirm",
                     "Attendance",
                     record.AttendanceId
@@ -976,8 +1040,55 @@ public class AttendanceService : IAttendanceService
             }
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
-        return due.Count;
+        // 2) SHUTTLE còn đang Present sau 21:00 mà gia đình chưa checkout → tự checkout
+        if (now >= deadlineToday)
+        {
+            var stillPresent = await _context.AttendanceRecords
+                .Include(a => a.Elderly)
+                .Where(a =>
+                    a.AttendanceDate == today
+                    && a.IsCheckInConfirmed
+                    && a.Status == "Present"
+                    && a.CheckOutAt == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var record in stillPresent)
+            {
+                if (!await HasApprovedShuttleAsync(record.ElderlyId))
+                    continue;
+
+                record.CheckOutAt = now;
+                record.CheckOutTime = TimeOnly.FromDateTime(now);
+                record.Status = "CheckedOut";
+                record.IsCheckOutConfirmed = true;
+                record.IsDropoffConfirmationRequired = true;
+                record.DropoffConfirmDeadline = deadlineToday;
+                record.DropoffConfirmStatus = "AutoConfirmed";
+                record.DropoffConfirmedAt = now;
+                record.DropoffConfirmedBy = null;
+                record.Notes = "Hệ thống tự checkout xe đưa đón do gia đình chưa checkout trước 21:00.";
+                count++;
+
+                var shuttleFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
+                var elderlyName = record.Elderly?.FullName ?? "Người cao tuổi";
+                if (shuttleFamilyUserIds.Count > 0)
+                {
+                    await CareLogShared.AddNotificationsAsync(
+                        _context,
+                        shuttleFamilyUserIds,
+                        "Đã tự checkout xe đưa đón",
+                        $"{elderlyName} đã được hệ thống tự checkout (xe đưa đón) do quá 21:00 mà chưa có xác nhận về nhà.",
+                        "DropoffConfirm",
+                        "Attendance",
+                        record.AttendanceId
+                    );
+                }
+            }
+        }
+
+        if (count > 0)
+            await _context.SaveChangesAsync(cancellationToken);
+        return count;
     }
 
     public async Task<AttendanceActionResult<List<AttendanceListItemDto>>> GetHistoryByElderlyAsync(int userId, int elderlyId)

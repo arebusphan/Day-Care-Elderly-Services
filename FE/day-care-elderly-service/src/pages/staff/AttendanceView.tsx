@@ -20,12 +20,13 @@ const statusLabel = (item?: AttendanceItem) => {
   if (item.checkOutAt && !item.isCheckOutConfirmed) return "Đã checkout (chưa xác nhận)";
   if (item.checkOutAt && item.isCheckOutConfirmed) {
     if (item.isDropoffConfirmationRequired) {
-      if (item.dropoffConfirmStatus === "Pending") return "Chờ gia đình xác nhận";
-      if (item.dropoffConfirmStatus === "Confirmed") return "Gia đình đã xác nhận";
-      return "Tự xác nhận (quá hạn)";
+      if (item.dropoffConfirmStatus === "Pending") return "Chờ gia đình checkout";
+      if (item.dropoffConfirmStatus === "Confirmed") return "Gia đình đã checkout";
+      return "Tự checkout (quá hạn)";
     }
     return "Đã check-out";
   }
+  if (item.hasApprovedShuttle) return "Chờ gia đình checkout (xe đưa đón)";
   return "Đang có mặt";
 };
 
@@ -156,7 +157,7 @@ const AttendanceView: React.FC = () => {
         <div>
           <h2 className="text-lg font-bold text-slate-900">Điểm danh người cao tuổi</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Check-in / Vắng → Xác nhận điểm danh → Checkout → Xác nhận checkout. Có SHUTTLE: checkout xe đưa đón, gia đình xác nhận về nhà.
+            Check-in / Vắng → Chốt sổ điểm danh → Checkout → Xác nhận checkout. NCT đi xe đưa đón: gia đình tự checkout khi về nhà (staff không checkout).
           </p>
         </div>
         <span className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700">
@@ -299,21 +300,25 @@ const AttendanceView: React.FC = () => {
                             </button>
                           )}
 
-                          {inCheckOutPhase && !item.checkOutAt && (
+                          {inCheckOutPhase && !item.checkOutAt && showShuttleCheckout && (
+                            <span className="rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800">
+                              Chờ gia đình checkout (xe đưa đón)
+                            </span>
+                          )}
+
+                          {inCheckOutPhase && !item.checkOutAt && !showShuttleCheckout && (
                             <button
                               disabled={busy}
                               onClick={() =>
                                 void runRow(
                                   person.elderlyId,
-                                  () => attendanceService.checkOut(person.elderlyId, showShuttleCheckout),
-                                  showShuttleCheckout
-                                    ? `Đã checkout xe đưa đón ${person.fullName}`
-                                    : `Đã checkout ${person.fullName}`,
+                                  () => attendanceService.checkOut(person.elderlyId, false),
+                                  `Đã checkout ${person.fullName}`,
                                 )
                               }
                               className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                             >
-                              {showShuttleCheckout ? "Checkout xe đưa đón" : "Checkout"}
+                              Checkout
                             </button>
                           )}
 
