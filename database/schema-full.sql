@@ -631,6 +631,12 @@ CREATE TABLE [SupplyTransactions] (
     [SupplyTransactionId] int NOT NULL IDENTITY,
     [IncidentId] int NULL,
     [UnitPrice] decimal(18,2) NULL,
+    [ElderlyId] int NULL,
+    [PaymentStatus] nvarchar(20) NOT NULL DEFAULT N'Pending',
+    [SettledAt] datetime2(0) NULL,
+    [SettledBy] int NULL,
+    [PaymentMethod] nvarchar(30) NULL,
+    [PaymentNote] nvarchar(500) NULL,
     [SupplyId] int NOT NULL,
     [TransactionType] nvarchar(30) NOT NULL,
     [Quantity] decimal(18,2) NOT NULL,
@@ -638,7 +644,9 @@ CREATE TABLE [SupplyTransactions] (
     [RecordedBy] int NOT NULL,
     [Notes] nvarchar(1000) NULL,
     CONSTRAINT [PK_SupplyTransactions] PRIMARY KEY ([SupplyTransactionId]),
+    CONSTRAINT [FK_SupplyTransactions_ElderlyMembers] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId]),
     CONSTRAINT [FK_SupplyTransactions_IncidentReports] FOREIGN KEY ([IncidentId]) REFERENCES [IncidentReports] ([IncidentId]),
+    CONSTRAINT [FK_SupplyTransactions_SettledBy] FOREIGN KEY ([SettledBy]) REFERENCES [Users] ([UserId]),
     CONSTRAINT [FK_SupplyTransactions_Supplies] FOREIGN KEY ([SupplyId]) REFERENCES [MedicalSupplies] ([SupplyId]),
     CONSTRAINT [FK_SupplyTransactions_Users] FOREIGN KEY ([RecordedBy]) REFERENCES [Users] ([UserId])
 );
@@ -1025,6 +1033,10 @@ GO
 
 
 CREATE INDEX [IX_SupplyTransactions_IncidentId] ON [SupplyTransactions] ([IncidentId]);
+GO
+
+
+CREATE INDEX [IX_SupplyTransactions_Elderly_OccurredAt] ON [SupplyTransactions] ([ElderlyId], [OccurredAt] DESC);
 GO
 
 

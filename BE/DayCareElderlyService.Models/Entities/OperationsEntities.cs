@@ -30,13 +30,33 @@ public partial class IncidentReport
 
 public partial class SupplyTransaction
 {
-    /// <summary>Sự cố đã dùng vật tư này (null nếu là nhập / xuất kho thường)</summary>
+    /// <summary>Sự cố đã dùng vật tư này (null nếu là nhập / xuất kho thường hoặc dùng chăm sóc trực tiếp)</summary>
     public int? IncidentId { get; set; }
 
     /// <summary>Đơn giá tại thời điểm dùng — để tính phí riêng</summary>
     public decimal? UnitPrice { get; set; }
 
+    /// <summary>Người cao tuổi sử dụng vật tư (null nếu là nhập / xuất kho nội bộ trung tâm)</summary>
+    public int? ElderlyId { get; set; }
+
+    /// <summary>Trạng thái thanh toán tại trung tâm: Pending (chờ thanh toán) | Completed (đã hoàn thành)</summary>
+    public string PaymentStatus { get; set; } = "Pending";
+
+    /// <summary>Thời điểm gia đình thanh toán và Staff xác nhận hoàn thành</summary>
+    public DateTime? SettledAt { get; set; }
+
+    /// <summary>Staff / Manager xác nhận đã thanh toán</summary>
+    public int? SettledBy { get; set; }
+
+    /// <summary>Hình thức thanh toán tại quầy: Cash | Transfer</summary>
+    public string? PaymentMethod { get; set; }
+
+    /// <summary>Ghi chú biên nhận khi thanh toán</summary>
+    public string? PaymentNote { get; set; }
+
     public virtual IncidentReport? Incident { get; set; }
+    public virtual ElderlyMember? Elderly { get; set; }
+    public virtual User? SettledByNavigation { get; set; }
 }
 
 public partial class MedicalSupply

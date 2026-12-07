@@ -106,7 +106,7 @@ public class IncidentReportTests
         var incident = CreateSampleIncident();
         var supplyTx = new SupplyTransaction
         {
-            TransactionId = 501,
+            SupplyTransactionId = 501,
             SupplyId = 12,
             IncidentId = incident.IncidentId,
             TransactionType = "INCIDENT",

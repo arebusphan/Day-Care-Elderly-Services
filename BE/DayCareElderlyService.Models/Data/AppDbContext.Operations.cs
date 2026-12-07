@@ -112,12 +112,28 @@ public partial class AppDbContext
         modelBuilder.Entity<SupplyTransaction>(entity =>
         {
             entity.Property(e => e.UnitPrice).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PaymentStatus).HasMaxLength(20).HasDefaultValue("Pending");
+            entity.Property(e => e.SettledAt).HasPrecision(0);
+            entity.Property(e => e.PaymentMethod).HasMaxLength(30);
+            entity.Property(e => e.PaymentNote).HasMaxLength(500);
             entity.HasIndex(e => e.IncidentId, "IX_SupplyTransactions_IncidentId");
+            entity.HasIndex(e => new { e.ElderlyId, e.OccurredAt }, "IX_SupplyTransactions_Elderly_OccurredAt")
+                .IsDescending(false, true);
 
             entity.HasOne(d => d.Incident).WithMany(p => p.SupplyTransactions)
                 .HasForeignKey(d => d.IncidentId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_SupplyTransactions_IncidentReports");
+
+            entity.HasOne(d => d.Elderly).WithMany()
+                .HasForeignKey(d => d.ElderlyId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SupplyTransactions_ElderlyMembers");
+
+            entity.HasOne(d => d.SettledByNavigation).WithMany()
+                .HasForeignKey(d => d.SettledBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SupplyTransactions_SettledBy");
         });
 
         modelBuilder.Entity<MedicalSupply>(entity =>
