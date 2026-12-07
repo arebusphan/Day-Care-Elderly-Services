@@ -63,9 +63,7 @@ public class MedicalSupplyAnalyticsService : IMedicalSupplyAnalyticsService
         {
             var query = _context.SupplyTransactions
                 .AsNoTracking()
-                .Where(t => t.TransactionType == SupplyStock.TypeIncident
-                    || t.TransactionType == SupplyStock.TypeCareUsage
-                    || t.TransactionType == SupplyStock.TypeOut);
+                .Where(t => t.TransactionType == SupplyStock.TypeIncident || t.TransactionType == SupplyStock.TypeOut);
 
             if (months.HasValue && months.Value > 0)
             {

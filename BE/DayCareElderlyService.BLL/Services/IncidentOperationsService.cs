@@ -38,32 +38,55 @@ public class IncidentOperationsService : IIncidentOperationsService
             return ApiResponse<List<IncidentSupplyUsageDto>>.Fail("Không tìm thấy sự cố.", new List<string> { "INCIDENT_NOT_FOUND" });
         }
 
-        var deduct = await SupplyStock.ValidateAndDeductItemsAsync(
-            _context,
-            dto.Items.Select(i => new SupplyStock.DeductLine(i.SupplyId, i.Quantity)),
-            SupplyStock.TypeIncident,
-            userId,
-            dto.Notes,
-            incident.ElderlyId,
-            incident.IncidentId);
-        if (!deduct.Success)
+        var items = dto.Items
+            .GroupBy(i => i.SupplyId)
+            .Select(g => new { SupplyId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToList();
+        var supplyIds = items.Select(i => i.SupplyId).ToList();
+        var supplies = await _context.MedicalSupplies.Where(s => supplyIds.Contains(s.SupplyId)).ToListAsync();
+
+        var errors = new List<string>();
+        foreach (var item in items)
         {
-            return ApiResponse<List<IncidentSupplyUsageDto>>.Fail(deduct.ErrorMessage!, deduct.Errors);
+            var supply = supplies.FirstOrDefault(s => s.SupplyId == item.SupplyId);
+            if (supply == null) errors.Add($"Không tìm thấy vật tư #{item.SupplyId}.");
+            else if (!supply.IsActive) errors.Add($"Vật tư \"{supply.SupplyName}\" đã ngừng sử dụng.");
+            else if (item.Quantity <= 0) errors.Add($"Số lượng \"{supply.SupplyName}\" phải lớn hơn 0.");
+            else if (supply.QuantityInStock < item.Quantity)
+                errors.Add($"\"{supply.SupplyName}\" chỉ còn {supply.QuantityInStock:0.##} {supply.Unit}.");
+        }
+        if (errors.Count > 0)
+        {
+            return ApiResponse<List<IncidentSupplyUsageDto>>.Fail(string.Join(" ", errors), errors);
         }
 
-        incident.SupplyChargeAmount += deduct.TotalCharge;
+        decimal charge = 0;
+        foreach (var item in items)
+        {
+            var supply = supplies.First(s => s.SupplyId == item.SupplyId);
+            await SupplyStock.ApplyAsync(_context, supply, -item.Quantity, SupplyStock.TypeIncident, userId, dto.Notes,
+                incident.IncidentId, supply.UnitPrice);
+            charge += supply.UnitPrice * item.Quantity;
+        }
+
+        incident.SupplyChargeAmount += charge;
         incident.IsSupplyConfirmed = true;
 
+        var usedText = string.Join(", ", items.Select(i =>
+        {
+            var s = supplies.First(x => x.SupplyId == i.SupplyId);
+            return $"{s.SupplyName} × {i.Quantity:0.##} {s.Unit}";
+        }));
         await CareLogShared.NotifyFamilyAsync(_context, incident.ElderlyId,
             $"Vật tư dùng khi xử lý sự cố của {incident.Elderly.FullName}",
-            deduct.TotalCharge > 0
-                ? $"{deduct.UsedSummary}. Phí vật tư tính riêng: {deduct.TotalCharge:N0} đ (tổng {incident.SupplyChargeAmount:N0} đ). Thanh toán khi đón cụ tại trung tâm."
-                : $"{deduct.UsedSummary}. Không phát sinh phí.",
+            charge > 0
+                ? $"{usedText}. Phí vật tư tính riêng: {charge:N0} đ (tổng {incident.SupplyChargeAmount:N0} đ)."
+                : $"{usedText}. Không phát sinh phí.",
             "IncidentSupply", nameof(IncidentReport), incident.IncidentId);
 
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "RECORD_INCIDENT_SUPPLIES", nameof(IncidentReport),
-            incident.IncidentId.ToString(), new { dto.Items, Charge = deduct.TotalCharge });
+            incident.IncidentId.ToString(), new { Items = items, Charge = charge });
 
         return await GetSupplyUsageAsync(incidentId);
     }

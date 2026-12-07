@@ -141,7 +141,7 @@ public class OverviewController : ControllerBase
             .CountAsync(r => r.CreatedAt >= fromAt && r.CreatedAt < toAt);
 
         var supplyUsage = await _context.SupplyTransactions.AsNoTracking()
-            .Where(t => t.OccurredAt >= fromAt && t.OccurredAt < toAt && (t.TransactionType == "OUT" || t.TransactionType == "INCIDENT" || t.TransactionType == "CARE_USAGE"))
+            .Where(t => t.OccurredAt >= fromAt && t.OccurredAt < toAt && (t.TransactionType == "OUT" || t.TransactionType == "INCIDENT"))
             .GroupBy(t => new { t.SupplyId, t.Supply.SupplyName, t.Supply.Unit })
             .Select(g => new { g.Key.SupplyId, g.Key.SupplyName, g.Key.Unit, Quantity = g.Sum(x => x.Quantity) })
             .OrderByDescending(x => x.Quantity)

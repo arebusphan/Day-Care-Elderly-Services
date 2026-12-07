@@ -98,7 +98,6 @@ builder.Services.AddScoped<IIncidentOperationsService, IncidentOperationsService
 builder.Services.AddScoped<AiShiftSuggestionService>();
 builder.Services.AddScoped<IMedicalSupplyService, MedicalSupplyService>();
 builder.Services.AddScoped<IMedicalSupplyAnalyticsService, MedicalSupplyAnalyticsService>();
-builder.Services.AddScoped<ISupplySettlementService, SupplySettlementService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IHomeHandoverService, HomeHandoverService>();
 
@@ -244,7 +243,6 @@ await using (var scope = app.Services.CreateAsyncScope())
     await CancellationRefundSchema.EnsureAsync(context);
     await ShuttleSchema.EnsureAsync(context);
     await RefreshTokenSchema.EnsureAsync(context);
-    await SupplySettlementSchema.EnsureAsync(context);
 }
 
 // Idempotent schema sync + demo seed (Development only; không xóa data thật)

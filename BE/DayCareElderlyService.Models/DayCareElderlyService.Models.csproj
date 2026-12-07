@@ -23,7 +23,6 @@
     <EmbeddedResource Include="Migrations\Apply_AddCancellationRefundColumns.sql" LogicalName="Apply_AddCancellationRefundColumns.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddShuttleAssistanceFields.sql" LogicalName="Apply_AddShuttleAssistanceFields.sql" />
     <EmbeddedResource Include="Migrations\Apply_AddRefreshTokens.sql" LogicalName="Apply_AddRefreshTokens.sql" />
-    <EmbeddedResource Include="Migrations\Apply_AddSupplySettlement.sql" LogicalName="Apply_AddSupplySettlement.sql" />
   </ItemGroup>
 
 </Project>

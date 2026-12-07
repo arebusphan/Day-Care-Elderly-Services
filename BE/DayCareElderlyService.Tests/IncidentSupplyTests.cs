@@ -89,7 +89,7 @@ public class IncidentSupplyTests
         {
             IncidentId = 101,
             ElderlyId = 5,
-            IncidentType = "Ngã trầy xước nhẹ ở hành lang",
+            Title = "Ngã trầy xước nhẹ ở hành lang",
             Severity = "Low",
             SupplyChargeAmount = 0m,
             IsSupplyConfirmed = false
