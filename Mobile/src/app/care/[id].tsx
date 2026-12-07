@@ -12,7 +12,9 @@ import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, incidentStatusLabels, incidentTypeLabels, MANUAL_TYPES, roleLabels, severityLabels, statusLabels } from "@/lib/labels";
 import { staffApi } from "@/lib/services";
 import { staffMoreApi } from "@/lib/services2";
+import { staffExtraApi } from "@/lib/services3";
 import type { StaffOverview } from "@/lib/types2";
+import type { ScheduleWeek } from "@/lib/types3";
 import { bpLevel, entryLevel, levelBadge, levelOf } from "@/lib/vitals";
 import type { CareLogDay, Dose, Incident, ScheduleDay, ScheduleItem } from "@/lib/types";
 
@@ -39,7 +41,9 @@ export default function StaffElderly() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [sheet, setSheet] = useState<null | { kind: "skip"; item: ScheduleItem } | { kind: "medical" } | { kind: "close" } | { kind: "resolve"; incident: Incident } | { kind: "dose"; dose: Dose; status: "Refused" | "Missed" }>(null);
+  const [sheet, setSheet] = useState<null | { kind: "skip"; item: ScheduleItem } | { kind: "medical" } | { kind: "close" } | { kind: "resolve"; incident: Incident } | { kind: "dose"; dose: Dose; status: "Refused" | "Missed" } | { kind: "media"; photoId: number; video: boolean }>(null);
+  const [week, setWeek] = useState<ScheduleWeek | null>(null);
+  const [video, setVideo] = useState<Picked | null>(null);
 
   // Form nhật ký
   const [link, setLink] = useState<ScheduleItem | null>(null);
@@ -69,6 +73,7 @@ export default function StaffElderly() {
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { staffMoreApi.overview().then(setOverview).catch(() => undefined); }, []);
+  useEffect(() => { staffExtraApi.week(elderlyId).then(setWeek).catch(() => setWeek(null)); }, [elderlyId, day?.entries.length]);
 
   const run = async (fn: () => Promise<string>) => {
     setSaving(true); setError(""); setNotice("");
@@ -103,6 +108,22 @@ export default function StaffElderly() {
     if (!result.canceled) setPhotos((cur) => [...cur, ...result.assets].slice(0, MAX_PHOTOS));
   };
 
+  // ── Video (1 video/mục, ≤ 60 giây, ≤ 50MB, giống web) ──
+  const addVideo = async (camera: boolean) => {
+    setError("");
+    if (camera) {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) { setError("Chưa cho phép dùng camera. Bật quyền camera cho Expo Go trong Cài đặt."); return; }
+    }
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["videos"], videoMaxDuration: 60, quality: 0.7 };
+    const result = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    if (result.canceled) return;
+    const v = result.assets[0];
+    if (v.duration && v.duration > 61_000) { setError("Video tối đa 60 giây."); return; }
+    if (v.fileSize && v.fileSize > 50 * 1024 * 1024) { setError("Video tối đa 50MB."); return; }
+    setVideo({ ...v, mimeType: v.mimeType || "video/mp4" });
+  };
+
   const submitEntry = () => run(async () => {
     if (!description.trim()) throw new Error("Nhập nội dung ghi nhận.");
     if (link && description.trim() === `${link.activityName}:`) throw new Error("Ghi thêm nội dung sau tên hoạt động.");
@@ -115,8 +136,12 @@ export default function StaffElderly() {
       try { const up = await staffApi.uploadPhotos(entry.careLogId, photos); msg += ` kèm ${up.length} ảnh`; }
       catch (err) { msg += ` nhưng tải ảnh lỗi (${err instanceof Error ? err.message : "lỗi"})`; }
     }
+    if (video) {
+      try { await staffExtraApi.uploadVideo(entry.careLogId, video); msg += " kèm video"; }
+      catch (err) { msg += ` nhưng tải video lỗi (${err instanceof Error ? err.message : "lỗi"})`; }
+    }
     const wasLinked = !!link;
-    setDescription(""); setNotes(""); setInternal(false); setPhotos([]); setLink(null);
+    setDescription(""); setNotes(""); setInternal(false); setPhotos([]); setVideo(null); setLink(null);
     if (wasLinked) setTab("schedule");
     return msg + ".";
   });
@@ -230,6 +255,18 @@ export default function StaffElderly() {
                     </Card>
                   );
                 })}
+                {!!week && week.items.length > 0 && (
+                  <>
+                    <Section title="Tuần này" right={<Text style={s.muted}>{dmLabel(`${week.weekStart.slice(0, 10)}T00:00:00`)} – {dmLabel(`${week.weekEnd.slice(0, 10)}T00:00:00`)}</Text>} />
+                    <Card style={{ paddingVertical: 4 }}>
+                      <KeyValue label="Phút hoạt động" value={`${week.activityMinutesDone}/${week.activityMinutesPlanned} phút`} />
+                      {week.items.map((w, i) => (
+                        <KeyValue key={w.activityName} last={i === week.items.length - 1} label={w.activityName}
+                          value={`${w.doneSessions}/${w.plannedSessions} buổi${w.skippedSessions ? ` · bỏ ${w.skippedSessions}` : ""}`} />
+                      ))}
+                    </Card>
+                  </>
+                )}
               </>
             ))}
 
@@ -264,6 +301,18 @@ export default function StaffElderly() {
                         ))}
                       </View>
                     )}
+                    {video ? (
+                      <View style={[s.row, { gap: 10, marginBottom: 12, backgroundColor: "#f1f5f9", borderRadius: 12, padding: 10 }]}>
+                        <Ionicons name="videocam" size={22} color={colors.primaryDark} />
+                        <Text style={{ flex: 1, color: colors.text, fontSize: 13 }} numberOfLines={1}>Video{video.duration ? ` ${Math.round(video.duration / 1000)} giây` : ""}{video.fileSize ? ` · ${(video.fileSize / 1048576).toFixed(1)}MB` : ""}</Text>
+                        <Pressable onPress={() => setVideo(null)} hitSlop={8}><Ionicons name="close-circle" size={22} color={colors.danger} /></Pressable>
+                      </View>
+                    ) : (
+                      <View style={[s.row, { marginBottom: 12, gap: 8 }]}>
+                        <Button small title="Quay video" icon="videocam-outline" variant="soft" onPress={() => void addVideo(true)} style={{ flex: 1 }} />
+                        <Button small title="Chọn video" icon="film-outline" variant="outline" onPress={() => void addVideo(false)} style={{ flex: 1 }} />
+                      </View>
+                    )}
                     <View style={[s.row, { justifyContent: "space-between", backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }]}>
                       <Text style={{ color: colors.text, fontWeight: "600", fontSize: 13, flex: 1 }}>Ghi chú nội bộ (gia đình không xem)</Text>
                       <Switch value={internal} onValueChange={setInternal} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
@@ -288,6 +337,7 @@ export default function StaffElderly() {
                     </Card>
                   ) : (
                     <EntryCard key={entry.careLogId} entry={entry} onOpenPhoto={openPhoto}
+                      onDeleteMedia={!closed && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
                       action={!closed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
                         ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
                         : undefined} />
@@ -436,11 +486,11 @@ export default function StaffElderly() {
 
       <Sheet
         visible={!!sheet}
-        title={sheet?.kind === "skip" ? "Bỏ qua hoạt động" : sheet?.kind === "medical" ? "Xác nhận y tế xong?" : sheet?.kind === "close" ? "Chốt care log hôm nay?" : sheet?.kind === "resolve" ? "Đóng sự cố" : sheet?.kind === "dose" ? (sheet.status === "Refused" ? "Cụ từ chối uống" : "Thiếu thuốc") : ""}
+        title={sheet?.kind === "skip" ? "Bỏ qua hoạt động" : sheet?.kind === "medical" ? "Xác nhận y tế xong?" : sheet?.kind === "close" ? "Chốt care log hôm nay?" : sheet?.kind === "resolve" ? "Đóng sự cố" : sheet?.kind === "dose" ? (sheet.status === "Refused" ? "Cụ từ chối uống" : "Thiếu thuốc") : sheet?.kind === "media" ? (sheet.video ? "Xoá video này?" : "Xoá ảnh này?") : ""}
         message={sheet?.kind === "skip" ? `${sheet.item.startTime} · ${sheet.item.activityName}` : sheet?.kind === "medical" ? "Xác nhận đã đo chỉ số và xử lý hết liều thuốc tới giờ." : sheet?.kind === "close" ? "Sau khi chốt sẽ không ghi thêm được trong ngày." : sheet?.kind === "dose" ? `${sheet.dose.medicationName} · ${sheet.dose.dosage}` : undefined}
         inputLabel={sheet?.kind === "skip" ? "Lý do (gia đình xem được)" : sheet?.kind === "resolve" ? "Kết quả xử lý" : sheet?.kind === "dose" ? "Lý do" : undefined}
-        confirmText={sheet?.kind === "close" ? "Chốt care log" : sheet?.kind === "skip" ? "Bỏ qua" : "Xác nhận"}
-        danger={sheet?.kind === "close"}
+        confirmText={sheet?.kind === "close" ? "Chốt care log" : sheet?.kind === "skip" ? "Bỏ qua" : sheet?.kind === "media" ? "Xoá" : "Xác nhận"}
+        danger={sheet?.kind === "close" || sheet?.kind === "media"}
         onCancel={() => setSheet(null)}
         onConfirm={async (text) => {
           const current = sheet;
@@ -450,8 +500,9 @@ export default function StaffElderly() {
           if (current.kind === "close") await staffApi.closeDay(elderlyId);
           if (current.kind === "resolve") await staffApi.updateIncident(current.incident.incidentId, "Resolved", text);
           if (current.kind === "dose") await staffApi.updateDose(current.dose.medicationRecordId, current.status, text);
+          if (current.kind === "media") await staffExtraApi.deleteMedia(current.photoId);
           setSheet(null);
-          setNotice(current.kind === "skip" ? `Đã bỏ qua "${current.item.activityName}".` : current.kind === "medical" ? "Đã xác nhận phần y tế." : current.kind === "close" ? "Đã chốt care log hôm nay." : current.kind === "resolve" ? "Đã đóng sự cố." : "Đã cập nhật liều thuốc.");
+          setNotice(current.kind === "skip" ? `Đã bỏ qua "${current.item.activityName}".` : current.kind === "medical" ? "Đã xác nhận phần y tế." : current.kind === "close" ? "Đã chốt care log hôm nay." : current.kind === "resolve" ? "Đã đóng sự cố." : current.kind === "media" ? (current.video ? "Đã xoá video." : "Đã xoá ảnh.") : "Đã cập nhật liều thuốc.");
           await load();
         }}
       />

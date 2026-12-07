@@ -1,5 +1,6 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type { ChatMessage } from "./messageService";
+import { getFreshToken } from "./api";
 
 /**
  * Kết nối SignalR dùng chung cho chat thời gian thực (BE: /hubs/chat).
@@ -22,7 +23,8 @@ let stopTimer: number | null = null;
 function build(): HubConnection {
   const conn = new HubConnectionBuilder()
     .withUrl(`${API_BASE_URL}/hubs/chat`, {
-      accessTokenFactory: () => localStorage.getItem("auth_token") ?? "",
+      // Token sắp hết hạn thì làm mới trước (Ghi nhớ đăng nhập)
+      accessTokenFactory: async () => (await getFreshToken()) ?? "",
       // Không gửi cookie → không cần đổi CORS (BE đang cho phép theo origin, không AllowCredentials)
       withCredentials: false,
     })

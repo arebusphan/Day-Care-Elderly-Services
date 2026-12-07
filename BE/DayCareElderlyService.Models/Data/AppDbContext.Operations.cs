@@ -18,6 +18,7 @@ public partial class AppDbContext
     public virtual DbSet<ServiceFeedbackStaffRating> ServiceFeedbackStaffRatings { get; set; }
     public virtual DbSet<ShuttleRegistration> ShuttleRegistrations { get; set; }
     public virtual DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
+    public virtual DbSet<RefreshToken> RefreshTokens { get; set; }
     public virtual DbSet<IncidentDefinition> IncidentDefinitions { get; set; }
     public virtual DbSet<AddService> AddServices { get; set; }
     public virtual DbSet<AddServiceRegistration> AddServiceRegistrations { get; set; }
@@ -316,6 +317,25 @@ public partial class AppDbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_PasswordResetCodes_User");
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(e => e.RefreshTokenId);
+            entity.HasIndex(e => e.TokenHash, "UX_RefreshTokens_TokenHash").IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.RevokedAt }, "IX_RefreshTokens_User");
+            entity.Property(e => e.TokenHash).HasMaxLength(64);
+            entity.Property(e => e.PasswordStamp).HasMaxLength(64);
+            entity.Property(e => e.DeviceName).HasMaxLength(120);
+            entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.ExpiresAt).HasPrecision(0);
+            entity.Property(e => e.LastUsedAt).HasPrecision(0);
+            entity.Property(e => e.RevokedAt).HasPrecision(0);
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_RefreshTokens_User");
         });
     }
 }

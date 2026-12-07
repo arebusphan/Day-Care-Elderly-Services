@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, colors, Field, GRADIENT, Notice, s } from "@/components/ui";
-import { useAuth } from "@/lib/auth";
+import { LAST_EMAIL_KEY, useAuth } from "@/lib/auth";
+import { storage } from "@/lib/storage";
 import { API_URL } from "@/lib/config";
 
 /** Đăng nhập (giống bản Figma): đầu trang gradient xanh ngọc + logo, thẻ trắng đè lên */
@@ -17,12 +18,18 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Ghi nhớ đăng nhập 30 ngày trên máy này (mặc định bật)
+  const [remember, setRemember] = useState(true);
+
+  useEffect(() => {
+    void storage.get(LAST_EMAIL_KEY).then((saved) => { if (saved) setEmail((cur) => cur || saved); }).catch(() => undefined);
+  }, []);
 
   const submit = async () => {
     if (!email.trim() || !password) { setError("Nhập email và mật khẩu."); return; }
     setLoading(true); setError("");
     try {
-      await login(email, password);
+      await login(email, password, remember);
       router.replace("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
@@ -52,9 +59,16 @@ export default function Login() {
             {!!error && <Notice text={error} tone="error" />}
             <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="ten@email.com" />
             <Field label="Mật khẩu" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" placeholder="••••••••" onSubmitEditing={() => void submit()} />
-            <Pressable onPress={() => router.push({ pathname: "/forgot", params: { email } })} hitSlop={8} style={{ alignSelf: "flex-end", marginTop: -2, marginBottom: 16 }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>Quên mật khẩu?</Text>
-            </Pressable>
+            <View style={[s.row, { justifyContent: "space-between", marginTop: -2, marginBottom: 16 }]}>
+              <Pressable onPress={() => setRemember((v) => !v)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: remember }}
+                style={[s.row, { gap: 8 }]}>
+                <Ionicons name={remember ? "checkbox" : "square-outline"} size={20} color={remember ? colors.primary : colors.faint} />
+                <Text style={{ fontSize: 13, color: colors.text }}>Ghi nhớ đăng nhập</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push({ pathname: "/forgot", params: { email } })} hitSlop={8}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>Quên mật khẩu?</Text>
+              </Pressable>
+            </View>
             <Button title="Đăng nhập" onPress={() => void submit()} loading={loading} style={{ paddingVertical: 14 }} />
           </Card>
           <Text style={[s.muted, { textAlign: "center", marginTop: 10 }]}>Chưa có tài khoản? Liên hệ trung tâm để được cấp.</Text>

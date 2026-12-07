@@ -8,6 +8,8 @@ import { timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { familyApi } from "@/lib/services";
 import { familyMoreApi } from "@/lib/services2";
+import { familyExtraApi } from "@/lib/services3";
+import type { HomeHandover } from "@/lib/types3";
 import type { FamilyElderly, ScheduleDay, ScheduleStatus } from "@/lib/types";
 import { memberStatusLabels, type FamilyOverview, type MemberStatus } from "@/lib/types2";
 import { bpLevel, levelBadge, levelOf } from "@/lib/vitals";
@@ -32,12 +34,14 @@ export default function FamilyOverviewScreen() {
   const [plans, setPlans] = useState<Record<number, ScheduleDay | null>>({});
   const [people, setPeople] = useState<Record<number, FamilyElderly>>({});
   const [selected, setSelected] = useState<string>("");
+  const [pendingHandovers, setPendingHandovers] = useState<HomeHandover[]>([]);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     try {
       const [o, list] = await Promise.all([familyMoreApi.overview(), familyApi.elderly().catch(() => [] as FamilyElderly[])]);
       setData(o); setError("");
       setPeople(Object.fromEntries(list.map((p) => [p.elderlyId, p])));
+      familyExtraApi.handovers().then((h) => setPendingHandovers(h.filter((x) => x.confirmStatus === "Pending"))).catch(() => setPendingHandovers([]));
       const sc = await Promise.all(o.members.map((m) => familyApi.schedule(m.elderlyId).catch(() => null)));
       setPlans(Object.fromEntries(o.members.map((m, i) => [m.elderlyId, sc[i]])));
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được."); }
@@ -89,6 +93,12 @@ export default function FamilyOverviewScreen() {
 
       <View style={{ paddingHorizontal: 16, marginTop: -16 }}>
         {!!error && <Notice text={error} tone="error" />}
+        {pendingHandovers.map((h) => (
+          <Pressable key={h.handoverId} onPress={() => router.push({ pathname: "/manage/[id]", params: { id: String(h.elderlyId), name: h.elderlyName, tab: "shuttle" } })}>
+            <Notice tone="warn" icon={h.direction === "Pickup" ? "bus-outline" : "home-outline"}
+              text={`${h.direction === "Pickup" ? "Nhân viên đã đón" : "Nhân viên đã trả"} cụ ${h.elderlyName} lúc ${timeLabel(h.handedAt)}. Chạm để xác nhận.`} />
+          </Pressable>
+        ))}
         {!data ? (error ? null : <Card><Loading /></Card>) : !m ? <Card><Empty text="Chưa có hồ sơ người thân." /></Card> : (
           <>
             {/* Thẻ người thân đè lên header */}

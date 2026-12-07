@@ -5,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Button, Card, colors, Field, Notice, s } from "@/components/ui";
 import { accountApi } from "@/lib/services2";
+import { useAuth } from "@/lib/auth";
 
 export default function ChangePassword() {
   const [current, setCurrent] = useState("");
@@ -13,6 +14,7 @@ export default function ChangePassword() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const { renewAfterPasswordChange } = useAuth();
 
   const submit = async () => {
     setError("");
@@ -20,7 +22,10 @@ export default function ChangePassword() {
     if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) { setError("Mật khẩu mới tối thiểu 8 ký tự, có cả chữ và số."); return; }
     if (next !== confirm) { setError("Nhập lại mật khẩu mới chưa khớp."); return; }
     setSaving(true);
-    try { await accountApi.changePassword({ currentPassword: current, newPassword: next, confirmNewPassword: confirm }); setDone(true); setCurrent(""); setNext(""); setConfirm(""); }
+    try {
+      await accountApi.changePassword({ currentPassword: current, newPassword: next, confirmNewPassword: confirm });
+      await renewAfterPasswordChange(next);
+      setDone(true); setCurrent(""); setNext(""); setConfirm(""); }
     catch (err) { setError(err instanceof Error ? err.message : "Không đổi được mật khẩu."); }
     finally { setSaving(false); }
   };

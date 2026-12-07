@@ -8,11 +8,34 @@ let token: string | null = null;
 let onUnauthorized: () => void = () => {};
 
 export const setToken = (value: string | null) => { token = value; };
+export const getToken = () => token;
 // Màn hình con chạy effect trước AuthProvider: chờ đọc xong token đã lưu rồi mới gọi API
 let markRestored: () => void = () => {};
 const restored = new Promise<void>((resolve) => { markRestored = resolve; });
 export const tokenRestored = () => markRestored();
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
+
+/** Hết hạn access token (ISO) – để SignalR làm mới trước khi nối */
+let tokenExpiresAt: string | null = null;
+export const setTokenExpiry = (value: string | null) => { tokenExpiresAt = value; };
+
+/** Ghi nhớ đăng nhập: AuthProvider gắn hàm đổi refresh token lấy token mới (null = không làm mới được) */
+let refreshHandler: () => Promise<string | null> = async () => null;
+export const setRefreshHandler = (fn: () => Promise<string | null>) => { refreshHandler = fn; };
+let refreshing: Promise<string | null> | null = null;
+/** Nhiều request 401 cùng lúc chỉ làm mới 1 lần */
+export const refreshSession = () => {
+  refreshing ??= refreshHandler().catch(() => null).finally(() => { refreshing = null; });
+  return refreshing;
+};
+/** Token còn hạn hơn 1 phút thì dùng luôn, sắp hết thì làm mới trước */
+export async function getFreshToken(): Promise<string | null> {
+  const exp = Date.parse(tokenExpiresAt ?? "");
+  if (token && (Number.isNaN(exp) || exp - Date.now() > 60_000)) return token;
+  return (await refreshSession()) ?? token;
+}
+/** Các API đăng nhập công khai: 401 ở đây là sai mật khẩu / token hỏng, không làm mới phiên */
+const isAuthPath = (path: string) => /^\/api\/auth\/(login|refresh|logout|google|register|forgot-password|reset-password)/i.test(path);
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -28,7 +51,7 @@ const messageOf = (body: Partial<Envelope<unknown>> | null, status: number) => {
   return body?.message || (status === 0 ? "Không kết nối được máy chủ. Kiểm tra Wi-Fi và địa chỉ BE." : `Lỗi máy chủ (HTTP ${status}).`);
 };
 
-async function request<T>(method: string, path: string, body?: unknown, isForm = false): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, isForm = false, retried = false): Promise<T> {
   await restored;
   let res: Response;
   try {
@@ -45,8 +68,11 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
     throw new ApiError(messageOf(null, 0), 0);
   }
   const json = (await res.json().catch(() => null)) as Envelope<T> | null;
+  if (res.status === 401 && token && !retried && !isAuthPath(path) && (await refreshSession())) {
+    return request<T>(method, path, body, isForm, true);
+  }
   if (res.status === 401) {
-    onUnauthorized();
+    if (!isAuthPath(path)) onUnauthorized();
     throw new ApiError(json?.message || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
   }
   if (!res.ok || !json || json.success === false) throw new ApiError(messageOf(json, res.status), res.status);
@@ -69,10 +95,20 @@ export const api = {
     const form = new FormData();
     photos.forEach((p, i) => {
       if (Platform.OS === "web" && p.file) form.append(field, p.file);
-      else form.append(field, { uri: p.uri, name: p.fileName || `anh-${Date.now()}-${i}.jpg`, type: p.mimeType || "image/jpeg" } as unknown as Blob);
+      else {
+        const type = p.mimeType || "image/jpeg";
+        const ext = type.startsWith("video/") ? (type.includes("quicktime") ? "mov" : "mp4") : "jpg";
+        form.append(field, { uri: p.uri, name: p.fileName || `tep-${Date.now()}-${i}.${ext}`, type } as unknown as Blob);
+      }
     });
     if (Platform.OS === "web") return request<T>("POST", path, form, true);
-    return uploadNative<T>(path, form);
+    return uploadNative<T>(path, form).catch(async (err) => {
+      // Token hết hạn giữa chừng: làm mới rồi gửi lại 1 lần
+      if (!(err instanceof ApiError) || err.status !== 401) throw err;
+      if (await refreshSession()) return uploadNative<T>(path, form).catch((e) => { if (e instanceof ApiError && e.status === 401) onUnauthorized(); throw e; });
+      onUnauthorized();
+      throw err;
+    });
   },
 };
 
@@ -87,7 +123,7 @@ async function uploadNative<T>(path: string, form: FormData): Promise<T> {
     xhr.open("POST", API_URL + path);
     xhr.setRequestHeader("Accept", "application/json");
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    xhr.timeout = 120_000;
+    xhr.timeout = 300_000; // video tới 50MB
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
     xhr.onerror = () => resolve({ status: 0, text: "" });
     xhr.ontimeout = () => resolve({ status: 0, text: "" });
@@ -96,7 +132,6 @@ async function uploadNative<T>(path: string, form: FormData): Promise<T> {
   let json: Envelope<T> | null = null;
   try { json = JSON.parse(text) as Envelope<T>; } catch { json = null; }
   if (status === 401) {
-    onUnauthorized();
     throw new ApiError(json?.message || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
   }
   if (status < 200 || status >= 300 || !json || json.success === false) throw new ApiError(messageOf(json, status), status);

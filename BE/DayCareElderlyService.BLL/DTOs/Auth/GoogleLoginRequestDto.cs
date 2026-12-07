@@ -7,6 +7,10 @@ public class GoogleLoginRequestDto
 
     /// <summary>Tùy chọn: Google OAuth Access Token nếu đăng nhập bằng popup OAuth2</summary>
     public string? AccessToken { get; set; }
+
+    /// <summary>Ghi nhớ đăng nhập trên thiết bị này</summary>
+    public bool RememberMe { get; set; }
+    public string? DeviceName { get; set; }
 }
 
 public class GoogleAuthConfigDto

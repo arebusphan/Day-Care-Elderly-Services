@@ -3,10 +3,13 @@ import { useCallback, useLayoutEffect, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
+import { staffExtraApi } from "@/lib/services3";
 import type { Attendance, ElderlyInGroup, MyGroup, PickupPerson } from "@/lib/types";
+import { coversDirection, handoverDirectionLabels, handoverStatus, type HandoverDirection, type HomeHandover, type ShuttleToday } from "@/lib/types3";
 
 /** Staff: các cụ được phân công hôm nay + điểm danh. Bấm vào cụ đã check-in để ghi care log. */
 export default function StaffHome() {
@@ -18,14 +21,27 @@ export default function StaffHome() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkout, setCheckout] = useState<ElderlyInGroup | null>(null);
+  const [shuttle, setShuttle] = useState<Map<number, ShuttleToday>>(new Map());
+  const [handovers, setHandovers] = useState<HomeHandover[]>([]);
+  const [presentCount, setPresentCount] = useState<number | null>(null);
+  const [handover, setHandover] = useState<{ person: ElderlyInGroup; direction: HandoverDirection } | null>(null);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [g, a] = await Promise.all([staffApi.myGroup(), staffApi.attendance()]);
+      const [g, a, sh, ho, pr] = await Promise.all([
+        staffApi.myGroup(), staffApi.attendance(),
+        staffExtraApi.shuttleToday().catch(() => [] as ShuttleToday[]),
+        staffExtraApi.handovers().catch(() => [] as HomeHandover[]),
+        staffExtraApi.presentToday().catch(() => null),
+      ]);
       setGroup(g);
       const mine = new Set(g.elderlyList.map((e) => e.elderlyId));
       setAttendance(a.filter((x) => mine.has(x.elderlyId)));
+      // Cụ có đăng ký đưa đón đã duyệt hôm nay → mới hiện nút đón / trả tại nhà
+      setShuttle(new Map(sh.filter((x) => mine.has(x.elderlyId)).map((x) => [x.elderlyId, x])));
+      setHandovers(ho.filter((x) => mine.has(x.elderlyId)));
+      setPresentCount(pr ? pr.filter((x) => mine.has(x.elderlyId)).length : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được danh sách.");
     } finally {
@@ -49,7 +65,17 @@ export default function StaffHome() {
   const shown = filter === "present" ? people.filter((p) => presentIds.has(p.elderlyId)) : filter === "waiting" ? people.filter((p) => !byId.get(p.elderlyId)?.checkInAt) : filter === "left" ? people.filter((p) => !!byId.get(p.elderlyId)?.checkOutAt) : people;
   const waiting = people.filter((p) => !byId.get(p.elderlyId)?.checkInAt).length;
   const navigation = useNavigation();
-  const hereCount = people.filter((p) => !!byId.get(p.elderlyId)?.checkInAt && !byId.get(p.elderlyId)?.checkOutAt).length;
+  const hereCount = presentCount ?? people.filter((p) => !!byId.get(p.elderlyId)?.checkInAt && !byId.get(p.elderlyId)?.checkOutAt).length;
+  const usesShuttle = (id: number, d: HandoverDirection) => { const x = shuttle.get(id); return !!x && coversDirection(x.direction, d); };
+  const handoverOf = (id: number, d: HandoverDirection) => handovers.find((h) => h.elderlyId === id && h.direction === d);
+  const markHandover = async (notes: string) => {
+    if (!handover) return;
+    const { person, direction } = handover;
+    await staffExtraApi.createHandover(person.elderlyId, direction, notes || undefined);
+    setHandover(null);
+    setNotice(`Đã ghi nhận ${direction === "Pickup" ? `đã đón ${person.fullName} tại nhà` : `đã trả ${person.fullName} về nhà`}. Đang chờ gia đình xác nhận.`);
+    await load();
+  };
   useLayoutEffect(() => {
     navigation.setOptions({ headerRight: () => people.length ? <Text style={{ marginRight: 16, fontSize: 13, fontWeight: "600", color: colors.muted }}>{hereCount}/{people.length} có mặt</Text> : null });
   }, [navigation, hereCount, people.length]);
@@ -69,34 +95,58 @@ export default function StaffHome() {
           const checkedIn = !!a?.checkInAt;
           const out = !!a?.checkOutAt;
           const here = checkedIn && !out;
+          const bus = shuttle.get(p.elderlyId);
+          const hos = (["Pickup", "Dropoff"] as const).map((d) => handoverOf(p.elderlyId, d)).filter((h): h is HomeHandover => !!h);
+          const needPickup = !checkedIn && usesShuttle(p.elderlyId, "Pickup") && !handoverOf(p.elderlyId, "Pickup");
+          const needDropoff = out && usesShuttle(p.elderlyId, "Dropoff") && !handoverOf(p.elderlyId, "Dropoff");
           return (
             <Pressable key={p.elderlyId} onPress={here ? () => open(p) : undefined} disabled={!here}>
-              <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>
-                <Avatar name={p.fullName} size={44} active={!out} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
-                  <View style={[s.row, { gap: 6, marginTop: 4, flexWrap: "wrap" }]}>
-                    <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "teal" : checkedIn ? "green" : "gray"} />
-                    {(out || checkedIn) && <Text style={[s.muted, { fontSize: 12 }]}>{timeLabel(out ? a!.checkOutAt! : a!.checkInAt!)}</Text>}
-                    {p.mobilityStatus === "Support" && <Badge text="Cần hỗ trợ" tone="orange" />}
+              <Card style={{ padding: 12 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <Avatar name={p.fullName} size={44} active={!out} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
+                    <View style={[s.row, { gap: 6, marginTop: 4, flexWrap: "wrap" }]}>
+                      <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "teal" : checkedIn ? "green" : "gray"} />
+                      {(out || checkedIn) && <Text style={[s.muted, { fontSize: 12 }]}>{timeLabel(out ? a!.checkOutAt! : a!.checkInAt!)}</Text>}
+                      {p.mobilityStatus === "Support" && <Badge text="Cần hỗ trợ" tone="orange" />}
+                      {!!bus && <Badge text={`Xe đưa đón${bus.hasWheelchair ? " · xe lăn" : ""}`} tone="blue" />}
+                    </View>
                   </View>
+                  {!checkedIn
+                    ? <Button small title="Điểm danh" onPress={() => void checkIn(p)} loading={busy === p.elderlyId} />
+                    : here ? <Button small variant="outline" title="Trả cụ" onPress={() => setCheckout(p)} />
+                    : <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
                 </View>
-                {!checkedIn
-                  ? <Button small title="Điểm danh" onPress={() => void checkIn(p)} loading={busy === p.elderlyId} />
-                  : here ? <Button small variant="outline" title="Trả cụ" onPress={() => setCheckout(p)} />
-                  : <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+                {!!bus && !checkedIn && <Text style={[s.muted, { fontSize: 12, marginTop: 6 }]} numberOfLines={2}>Đón tại: {bus.pickupAddress}{bus.contactPhone ? ` · ${bus.contactName ?? "Liên hệ"} ${bus.contactPhone}` : ""}</Text>}
+                {hos.map((h) => (
+                  <View key={h.handoverId} style={[s.row, { gap: 6, marginTop: 6, flexWrap: "wrap" }]}>
+                    <Ionicons name={h.direction === "Pickup" ? "bus-outline" : "home-outline"} size={14} color={colors.muted} />
+                    <Text style={[s.muted, { fontSize: 12 }]}>{handoverDirectionLabels[h.direction]} {timeLabel(h.handedAt)}</Text>
+                    <Badge text={handoverStatus[h.confirmStatus][0]} tone={handoverStatus[h.confirmStatus][1]} />
+                    {!!h.disputeReason && <Text style={{ color: colors.danger, fontSize: 12, width: "100%" }}>Lý do: {h.disputeReason}</Text>}
+                  </View>
+                ))}
+                {(needPickup || needDropoff) && (
+                  <Button small variant="soft" icon={needPickup ? "bus-outline" : "home-outline"} title={needPickup ? "Đã đón tại nhà" : "Đã trả về nhà"} style={{ marginTop: 10 }}
+                    onPress={() => setHandover({ person: p, direction: needPickup ? "Pickup" : "Dropoff" })} />
+                )}
               </Card>
             </Pressable>
           );
         })}
       </ScrollView>
-      <CheckoutModal person={checkout} onClose={() => setCheckout(null)} onDone={(msg) => { setCheckout(null); setNotice(msg); void load(); }} />
+      <CheckoutModal person={checkout} toShuttleDefault={!!checkout && usesShuttle(checkout.elderlyId, "Dropoff")} onClose={() => setCheckout(null)} onDone={(msg) => { setCheckout(null); setNotice(msg); void load(); }} />
+      <Sheet visible={!!handover}
+        title={handover?.direction === "Pickup" ? `Đã đón cụ ${handover.person.fullName} tại nhà?` : `Đã trả cụ ${handover?.person.fullName ?? ""} về nhà?`}
+        message="Gia đình sẽ nhận thông báo để xác nhận. Quá hạn, hệ thống tự xác nhận."
+        onCancel={() => setHandover(null)} onConfirm={() => markHandover("")} />
     </>
   );
 }
 
 /** BR-30: giao cụ cho người đón trong danh sách ủy quyền (đối chiếu 4 số cuối CCCD), hoặc ngoại lệ có lý do */
-function CheckoutModal({ person, onClose, onDone }: { person: ElderlyInGroup | null; onClose: () => void; onDone: (msg: string) => void }) {
+function CheckoutModal({ person, toShuttleDefault, onClose, onDone }: { person: ElderlyInGroup | null; toShuttleDefault: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const [persons, setPersons] = useState<PickupPerson[] | null>(null);
   const [pickId, setPickId] = useState<string>("");
   const [last4, setLast4] = useState("");
@@ -105,13 +155,20 @@ function CheckoutModal({ person, onClose, onDone }: { person: ElderlyInGroup | n
   const [error, setError] = useState("");
 
   const onShow = async () => {
-    setPersons(null); setPickId(""); setLast4(""); setReason(""); setError("");
+    setPersons(null); setPickId(toShuttleDefault ? "shuttle" : ""); setLast4(""); setReason(""); setError("");
     if (!person) return;
     try { setPersons(await staffApi.pickupPersons(person.elderlyId)); } catch { setPersons([]); }
   };
 
   const submit = async () => {
     if (!person) return;
+    if (pickId === "shuttle") {
+      setSaving(true); setError("");
+      try { await staffExtraApi.checkOutToShuttle(person.elderlyId); onDone(`Đã giao ${person.fullName} cho xe đưa đón. Khi trả cụ tới nhà, bấm "Đã trả về nhà".`); }
+      catch (err) { setError(err instanceof Error ? err.message : "Không check-out được."); }
+      finally { setSaving(false); }
+      return;
+    }
     const override = pickId === "other";
     if (!override && pickId && !/^\d{4}$/.test(last4)) { setError("Nhập đúng 4 số cuối CCCD người đón."); return; }
     if (override && !reason.trim()) { setError("Nhập lý do giao cho người ngoài danh sách."); return; }
@@ -134,12 +191,16 @@ function CheckoutModal({ person, onClose, onDone }: { person: ElderlyInGroup | n
           </View>
           <Text style={s.label}>Chọn người đón</Text>
           {!!error && <Notice text={error} tone="error" />}
-          {persons === null ? <Loading /> : [...persons.map((p) => ({ id: String(p.pickupPersonId), name: p.fullName, sub: p.relationship ?? p.phoneNumber })), { id: "other", name: "Người khác (ngoài danh sách)", sub: "Cần ghi lý do" }].map((o) => {
+          {persons === null ? <Loading /> : [
+            ...(toShuttleDefault ? [{ id: "shuttle", name: "Xe đưa đón của trung tâm", sub: "Cụ đăng ký trả về nhà bằng xe" }] : []),
+            ...persons.map((p) => ({ id: String(p.pickupPersonId), name: p.fullName, sub: p.relationship ?? p.phoneNumber })),
+            { id: "other", name: "Người khác (ngoài danh sách)", sub: "Cần ghi lý do" },
+          ].map((o) => {
             const on = pickId === o.id;
             return (
               <Pressable key={o.id} onPress={() => setPickId(o.id)} style={[s.row, { gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : "#fff", marginBottom: 8 }]}>
                 <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? colors.primary : "#cbd5e1", alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}</View>
-                {o.id !== "other" && <Avatar name={o.name} size={34} />}
+                {o.id === "shuttle" ? <Ionicons name="bus-outline" size={24} color={colors.primary} /> : o.id !== "other" && <Avatar name={o.name} size={34} />}
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{o.name}</Text>
                   <Text style={[s.muted, { fontSize: 12.5 }]}>{o.sub}</Text>
@@ -147,7 +208,7 @@ function CheckoutModal({ person, onClose, onDone }: { person: ElderlyInGroup | n
               </Pressable>
             );
           })}
-          {!!pickId && pickId !== "other" && <Field label="4 số cuối CCCD người đón" value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />}
+          {!!pickId && pickId !== "other" && pickId !== "shuttle" && <Field label="4 số cuối CCCD người đón" value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />}
           {pickId === "other" && <Field label="Lý do (gia đình và quản lý sẽ được báo)" value={reason} onChangeText={setReason} multiline />}
           <View style={[s.row, { marginTop: 8 }]}>
             <Button title="Hủy" variant="outline" onPress={onClose} style={{ flex: 1 }} />

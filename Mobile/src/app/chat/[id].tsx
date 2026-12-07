@@ -1,13 +1,19 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, View } from "react-native";
 import { Text, TextInput } from "@/components/AppText";
 import { Badge, colors, Loading, Notice, s } from "@/components/ui";
+import { onChatMessage, onChatState } from "@/lib/chatHub";
 import { messageApi } from "@/lib/services2";
+import { callApi } from "@/lib/services3";
 import type { ChatMessage } from "@/lib/types2";
+import type { CallInfo } from "@/lib/types3";
 
-/** Màn chat 1 hội thoại; tự làm mới mỗi 10 giây */
+/** Có SignalR thì tin mới đến ngay; hỏi lại định kỳ chỉ để dự phòng khi mất kết nối */
+const POLL_MS = 60_000;
+
+/** Màn chat 1 hội thoại: tin mới qua SignalR, nút gọi video Zalo / gọi điện cho bên kia */
 export default function Chat() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const conversationId = Number(id);
@@ -15,6 +21,8 @@ export default function Chat() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [live, setLive] = useState(false);
+  const [callInfo, setCallInfo] = useState<CallInfo | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const load = useCallback(async () => {
@@ -23,9 +31,35 @@ export default function Chat() {
   }, [conversationId]);
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 10000);
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
+  // Tin mới của cuộc này → thêm ngay rồi tải lại (để BE đánh dấu đã xem)
+  useEffect(() => {
+    const off = onChatMessage((e) => {
+      if (e.conversationId !== conversationId) return;
+      setMessages((m) => (m && !m.some((x) => x.messageId === e.message.messageId) ? [...m, { ...e.message, isMine: false }] : m));
+      void load();
+    });
+    const offState = onChatState(setLive);
+    return () => { off(); offState(); };
+  }, [conversationId, load]);
+  useEffect(() => {
+    callApi.info(conversationId).then(setCallInfo).catch(() => setCallInfo(null));
+  }, [conversationId]);
+
+  const callZalo = async () => {
+    if (!callInfo?.zaloUrl) { setError(callInfo ? `${callInfo.name} chưa có số điện thoại để gọi Zalo.` : "Chưa lấy được số để gọi."); return; }
+    try { await Linking.openURL(callInfo.zaloUrl); }
+    catch { setError("Không mở được Zalo trên máy này."); return; }
+    // Báo trong khung chat để bên kia biết mở Zalo nghe máy (giống web)
+    messageApi.send(conversationId, `📹 Đang gọi video qua Zalo cho ${callInfo.name} — vui lòng mở Zalo để nhận cuộc gọi.`)
+      .then((m) => setMessages((cur) => (cur ? [...cur, m] : [m]))).catch(() => undefined);
+  };
+  const callPhone = () => {
+    if (!callInfo?.phone) { setError(callInfo ? `${callInfo.name} chưa có số điện thoại.` : "Chưa lấy được số để gọi."); return; }
+    Linking.openURL(`tel:${callInfo.phone}`).catch(() => setError("Máy này không gọi điện được."));
+  };
 
   const send = async () => {
     const content = text.trim();
@@ -41,9 +75,20 @@ export default function Chat() {
       <Stack.Screen options={{ headerTitle: () => (
         <View style={{ alignItems: "center" }}>
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }} numberOfLines={1}>{(title ?? "Tin nhắn").split(" · ").slice(-1)[0]}</Text>
-          {(title ?? "").includes(" · ") && <Text style={{ fontSize: 12, fontWeight: "500", color: colors.muted }} numberOfLines={1}>Về cụ {(title ?? "").split(" · ")[0]}</Text>}
+          <View style={[s.row, { gap: 4 }]}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: live ? colors.ok : "#cbd5e1" }} />
+            <Text style={{ fontSize: 12, fontWeight: "500", color: colors.muted }} numberOfLines={1}>
+              {(title ?? "").includes(" · ") ? `Về cụ ${(title ?? "").split(" · ")[0]}` : live ? "Trực tuyến" : "Đang kết nối"}
+            </Text>
+          </View>
+        </View>
+      ), headerRight: () => (
+        <View style={[s.row, { gap: 14, marginRight: 4 }]}>
+          <Pressable onPress={callPhone} hitSlop={8} disabled={!callInfo} accessibilityLabel="Gọi điện"><Ionicons name="call-outline" size={21} color={callInfo?.phone ? colors.primary : colors.faint} /></Pressable>
+          <Pressable onPress={() => void callZalo()} hitSlop={8} disabled={!callInfo} accessibilityLabel="Gọi video Zalo"><Ionicons name="videocam-outline" size={24} color={callInfo?.zaloUrl ? colors.primary : colors.faint} /></Pressable>
         </View>
       ) }} />
+      {!!callInfo && <Text style={[s.muted, { textAlign: "center", fontSize: 12, paddingVertical: 6, backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line }]}>Gọi cho {callInfo.name} · {callInfo.role}{callInfo.phone ? ` · ${callInfo.phone}` : " · chưa có số"}</Text>}
       {!!error && <View style={{ padding: 12 }}><Notice text={error} tone="error" /></View>}
       {messages === null ? <Loading /> : (
         <FlatList

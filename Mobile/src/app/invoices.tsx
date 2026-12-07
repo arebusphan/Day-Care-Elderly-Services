@@ -1,11 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Badge, Card, Chips, colors, Empty, KeyValue, Loading, Notice, s } from "@/components/ui";
+import { Badge, Button, Card, Chips, colors, Empty, Field, KeyValue, Loading, Notice, s } from "@/components/ui";
 import { familyMoreApi } from "@/lib/services2";
+import { familyExtraApi } from "@/lib/services3";
 import { money, type Invoice } from "@/lib/types2";
+import type { CancellationQuote } from "@/lib/types3";
+
+const when = (v?: string) => (v ? new Date(v).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 
 const statusText: Record<string, string> = { paid: "Đã thanh toán", pending: "Chờ thanh toán", refunded: "Đã hoàn", cancelled: "Đã hủy", expired: "Hết hạn" };
 const refundText: Record<string, string> = { Pending: "Chờ hoàn tiền", Completed: "Đã hoàn tiền", Processing: "Đang hoàn tiền" };
@@ -17,6 +21,8 @@ export default function Invoices() {
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [cancelling, setCancelling] = useState<Invoice | null>(null);
   const load = useCallback(async () => {
     try { setList(await familyMoreApi.invoices()); setError(""); }
     catch (err) { setError(err instanceof Error ? err.message : "Không tải được hóa đơn."); setList([]); }
@@ -32,6 +38,8 @@ export default function Invoices() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
       {!!error && <Notice text={error} tone="error" />}
+      {!!notice && <Notice text={notice} />}
+      <CancelModal invoice={cancelling} onClose={() => setCancelling(null)} onDone={(msg) => { setCancelling(null); setNotice(msg); void load(); }} />
       <LinearGradient colors={["#0f766e", "#14b8a6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 18, marginBottom: 12, overflow: "hidden" }}>
         <View style={{ position: "absolute", right: -30, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(255,255,255,0.1)" }} />
         <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>Tổng đã thanh toán năm {year}</Text>
@@ -67,11 +75,89 @@ export default function Invoices() {
                 {!!i.refundStatus && i.refundStatus !== "None" && <KeyValue label={refundText[i.refundStatus] ?? "Hoàn tiền"} value={money(i.refundAmount ?? 0)} />}
                 {!!i.cancellationFeeAmount && <KeyValue label="Phí hủy" value={money(i.cancellationFeeAmount)} />}
                 <KeyValue label="Thanh toán" value={i.paymentMethod} last />
+                {!!i.canCancel && !!i.registrationId && (
+                  <Button small variant="dangerOutline" icon="close-circle-outline" title="Hủy gói & xem tiền hoàn" style={{ marginTop: 10 }} onPress={() => { setNotice(""); setCancelling(i); }} />
+                )}
               </View>
             )}
           </Card>
         </Pressable>
       ))}
     </ScrollView>
+  );
+}
+
+/** Hủy gói: xem trước tiền hoàn theo chính sách (BE tính), có tiền hoàn thì nhập tài khoản nhận */
+function CancelModal({ invoice, onClose, onDone }: { invoice: Invoice | null; onClose: () => void; onDone: (msg: string) => void }) {
+  const [quote, setQuote] = useState<CancellationQuote | null>(null);
+  const [bank, setBank] = useState("");
+  const [holder, setHolder] = useState("");
+  const [account, setAccount] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setQuote(null); setBank(""); setHolder(""); setAccount(""); setError("");
+    if (!invoice?.registrationId) return;
+    familyExtraApi.cancellationQuote(invoice.registrationId).then(setQuote)
+      .catch((err) => setError(err instanceof Error ? err.message : "Không tính được số tiền hoàn."));
+  }, [invoice]);
+
+  const submit = async () => {
+    if (!invoice?.registrationId || !quote) return;
+    const needBank = quote.refundAmount > 0;
+    const acc = account.replace(/\s/g, "");
+    if (needBank && (!bank.trim() || !holder.trim())) { setError("Nhập tên ngân hàng và chủ tài khoản nhận tiền hoàn."); return; }
+    if (needBank && !/^\d{6,34}$/.test(acc)) { setError("Số tài khoản cần có từ 6 đến 34 chữ số."); return; }
+    setSaving(true); setError("");
+    try {
+      const r = await familyExtraApi.cancelRegistration(invoice.registrationId, needBank ? { refundBankName: bank.trim(), refundAccountName: holder.trim(), refundAccountNumber: acc } : {});
+      onDone(`${r.message} Số tiền hoàn: ${money(r.refundAmount)}.`);
+    } catch (err) { setError(err instanceof Error ? err.message : "Không thể hủy đăng ký."); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <Modal visible={!!invoice} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.4)" }}>
+        <ScrollView style={{ flexGrow: 0, maxHeight: "90%", backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24 }} contentContainerStyle={{ padding: 18, paddingTop: 10 }} keyboardShouldPersistTaps="handled">
+          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cbd5e1", marginBottom: 12 }} />
+          <View style={[s.row, { justifyContent: "space-between", marginBottom: 4 }]}>
+            <Text style={{ fontSize: 18, fontWeight: "800", color: colors.text, flex: 1 }}>Hủy đăng ký {invoice?.registrationCode}</Text>
+            <Pressable onPress={onClose} hitSlop={8}><Ionicons name="close" size={22} color={colors.muted} /></Pressable>
+          </View>
+          <Text style={[s.muted, { marginBottom: 12 }]}>Cụ {invoice?.elderlyName} · {invoice?.packageName}</Text>
+          {!!error && <Notice text={error} tone="error" />}
+          {!quote ? (error ? null : <Loading />) : (
+            <>
+              <KeyValue label="Tổng đã trả" value={money(quote.totalAmount)} />
+              <KeyValue label="Lượt tiếp theo" value={quote.nextServiceAt ? when(quote.nextServiceAt) : "Không còn lượt sắp tới"} />
+              <KeyValue label="Hạn hủy (trước 24 giờ)" value={quote.cancellationDeadline ? when(quote.cancellationDeadline) : "Không áp dụng"} />
+              <KeyValue label="Phần đã sử dụng" value={money(quote.usedAmount)} />
+              <KeyValue label="Phí giữ chỗ" value={money(quote.cancellationFeeAmount)} />
+              <KeyValue label="Dự kiến hoàn" value={<Text style={{ fontSize: 17, fontWeight: "800", color: colors.primaryDark }}>{money(quote.refundAmount)}</Text>} last />
+              {quote.isLateCancellation && <Notice tone="warn" text="Hủy trong vòng 24 giờ trước lượt kế tiếp: trung tâm giữ phí giữ chỗ." />}
+              {!quote.canCancel ? <Notice tone="error" text="Đăng ký này không hủy được nữa." /> : (
+                <>
+                  {quote.refundAmount > 0 && (
+                    <>
+                      <Text style={[s.label, { marginTop: 8 }]}>Tài khoản nhận tiền hoàn</Text>
+                      <Field label="Ngân hàng" value={bank} onChangeText={setBank} placeholder="VD: Vietcombank" />
+                      <Field label="Chủ tài khoản" value={holder} onChangeText={setHolder} autoCapitalize="characters" />
+                      <Field label="Số tài khoản" value={account} onChangeText={setAccount} keyboardType="number-pad" />
+                    </>
+                  )}
+                  <Text style={[s.muted, { marginBottom: 12 }]}>Trung tâm sẽ chuyển khoản khoản hoàn và cập nhật trạng thái tại đây.</Text>
+                  <View style={s.row}>
+                    <Button title="Giữ gói" variant="outline" onPress={onClose} style={{ flex: 1 }} />
+                    <Button title="Xác nhận hủy" variant="danger" onPress={() => void submit()} loading={saving} style={{ flex: 2 }} />
+                  </View>
+                </>
+              )}
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }

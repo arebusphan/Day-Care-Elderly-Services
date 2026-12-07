@@ -11,4 +11,6 @@ public interface IAuthService
     GoogleAuthConfigDto GetGoogleAuthConfig();
     Task<ApiResponse<UserDto>> GetCurrentUserAsync(int userId);
     Task<ApiResponse> ChangePasswordAsync(int userId, ChangePasswordDto request);
+    Task<ApiResponse<AuthResponseDto>> RefreshAsync(string refreshToken, CancellationToken ct = default);
+    Task LogoutAsync(string refreshToken, CancellationToken ct = default);
 }

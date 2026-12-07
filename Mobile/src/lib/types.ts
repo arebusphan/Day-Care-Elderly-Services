@@ -7,9 +7,10 @@ export interface User {
   phoneNumber?: string | null;
   roles: string[];
 }
-export interface AuthResult { token: string; expiresAt: string; user: User }
+export interface AuthResult { token: string; expiresAt: string; user: User; refreshToken?: string | null; refreshTokenExpiresAt?: string | null }
 
-export interface Photo { photoId: number; careLogId: number; url: string; uploadedAt: string }
+/** mediaType "Video" = video ngắn của mục care log */
+export interface Photo { photoId: number; careLogId: number; url: string; uploadedAt: string; mediaType?: "Image" | "Video"; durationSec?: number | null }
 export interface CareLogEntry {
   careLogId: number;
   elderlyId: number;

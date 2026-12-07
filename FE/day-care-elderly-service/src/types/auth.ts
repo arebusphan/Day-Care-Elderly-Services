@@ -16,6 +16,9 @@ export interface AuthResponseDto {
   tokenType: string;
   expiresAt: string;
   isNewUser?: boolean;
+  /** Chỉ có khi đăng nhập có "Ghi nhớ đăng nhập" */
+  refreshToken?: string | null;
+  refreshTokenExpiresAt?: string | null;
   user: UserDto;
 }
 
@@ -27,6 +30,8 @@ export interface GoogleAuthConfigDto {
 export interface GoogleLoginRequestDto {
   idToken?: string;
   accessToken?: string;
+  rememberMe?: boolean;
+  deviceName?: string;
 }
 
 export interface ApiResponse<T = any> {
@@ -39,6 +44,9 @@ export interface ApiResponse<T = any> {
 export interface LoginRequestDto {
   email: string;
   password: string;
+  /** Ghi nhớ đăng nhập 30 ngày trên trình duyệt này */
+  rememberMe?: boolean;
+  deviceName?: string;
 }
 
 export interface RegisterRequestDto {
