@@ -358,4 +358,7 @@ const TimelineEntry: React.FC<{ entry: CareLogEntry }> = ({ entry }) => (
   </li>
 );
 
+// Dùng lại ở trang "Lịch sử sức khỏe" (FamilyHealthHistoryView)
+export { DoseCard, EmptyMessage, IncidentCard, LoadingMessage, SectionButton, SectionHeader, TimelineEntry, scheduleStatusClass };
+
 export default FamilyHealthTrackingView;

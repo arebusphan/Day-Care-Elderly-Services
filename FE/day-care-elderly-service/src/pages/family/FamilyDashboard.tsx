@@ -8,6 +8,7 @@ import { ServicePackagesView } from "./ServicePackagesView";
 import { BillingView } from "./BillingView";
 import FamilyAttendanceView from "./FamilyAttendanceView";
 import FamilyHealthTrackingView from "./FamilyHealthTrackingView";
+import FamilyHealthHistoryView from "./FamilyHealthHistoryView";
 import FamilyOverviewView from "./FamilyOverviewView";
 import FamilyMessagesView from "./FamilyMessagesView";
 import FamilyFeedbackView from "./FamilyFeedbackView";
@@ -23,6 +24,7 @@ export const FamilyDashboard: React.FC = () => {
     { id: "overview", label: "Tổng Quan Hoạt Động" },
     { id: "attendence", label: "Điểm danh" },
     { id: "health_tracking", label: "Theo Dõi Sức Khỏe" },
+    { id: "health_history", label: "Lịch Sử Sức Khỏe" },
     { id: "messages", label: "Tin Nhắn" },
     { id: "feedback", label: "Đánh Giá Dịch Vụ" },
 
@@ -136,6 +138,8 @@ export const FamilyDashboard: React.FC = () => {
             <FamilyAttendanceView />
           ) : activeTab === "health_tracking" ? (
             <FamilyHealthTrackingView />
+          ) : activeTab === "health_history" ? (
+            <FamilyHealthHistoryView />
           ) : activeTab === "messages" ? (
             <FamilyMessagesView />
           ) : activeTab === "feedback" ? (
