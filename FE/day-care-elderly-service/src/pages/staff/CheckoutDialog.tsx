@@ -58,12 +58,8 @@ export function CheckoutDialog({ person, defaultToShuttle = false, onClose, onDo
     if (!toShuttle && override && !reason.trim()) return toast.error("Nhập lý do giao cho người ngoài danh sách.");
     setSaving(true);
     try {
-      await attendanceService.checkOut(
-        person.elderlyId,
-        toShuttle
-          ? { toShuttle: true }
-          : noList ? undefined : override ? { overrideReason: reason.trim() } : { pickupPersonId: chosen!, idCardLast4: last4 },
-      );
+      // Luồng mới: checkout chỉ cần bấm (toShuttle khi giao xe đưa đón). Đối chiếu CCCD giữ UI cũ nhưng không gửi nữa.
+      await attendanceService.checkOut(person.elderlyId, toShuttle);
       toast.success(toShuttle
         ? `Đã check-out ${person.fullName}, giao cho xe đưa đón. Đang chờ gia đình xác nhận đã nhận cụ.`
         : `Đã check-out ${person.fullName}.`);

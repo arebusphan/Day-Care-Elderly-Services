@@ -249,6 +249,82 @@ public class AttendanceController : ControllerBase
         }
     }
 
+    /// <summary>Staff: ghi nhận vắng (draft, chưa gửi noti).</summary>
+    [HttpPost("mark-absent")]
+    public async Task<IActionResult> MarkAbsent([FromBody] MarkAbsentRequestDto request)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<CheckInResponseDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.MarkAbsentAsync(userId.Value, request);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi ghi nhận vắng ElderlyId {ElderlyId}", request.ElderlyId);
+            return StatusCode(500, ApiResponse<CheckInResponseDto>.Fail("Lỗi máy chủ khi ghi nhận vắng."));
+        }
+    }
+
+    /// <summary>Staff: hoàn tác thao tác draft (check-in/vắng hoặc checkout chưa xác nhận).</summary>
+    [HttpPost("undo")]
+    public async Task<IActionResult> Undo([FromBody] UndoAttendanceRequestDto request)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<AttendanceDetailDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.UndoAsync(userId.Value, request);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi hoàn tác điểm danh ElderlyId {ElderlyId}", request.ElderlyId);
+            return StatusCode(500, ApiResponse<AttendanceDetailDto>.Fail("Lỗi máy chủ khi hoàn tác điểm danh."));
+        }
+    }
+
+    /// <summary>Staff: xác nhận điểm danh hàng loạt → gửi noti gia đình.</summary>
+    [HttpPost("confirm-check-in")]
+    public async Task<IActionResult> ConfirmCheckIn()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<BatchConfirmResultDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.ConfirmCheckInAsync(userId.Value);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xác nhận điểm danh hàng loạt");
+            return StatusCode(500, ApiResponse<BatchConfirmResultDto>.Fail("Lỗi máy chủ khi xác nhận điểm danh."));
+        }
+    }
+
+    /// <summary>Staff: xác nhận checkout hàng loạt → gửi noti gia đình (+ confirm SHUTTLE nếu có).</summary>
+    [HttpPost("confirm-check-out")]
+    public async Task<IActionResult> ConfirmCheckOut()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<BatchConfirmResultDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.ConfirmCheckOutAsync(userId.Value);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xác nhận checkout hàng loạt");
+            return StatusCode(500, ApiResponse<BatchConfirmResultDto>.Fail("Lỗi máy chủ khi xác nhận checkout."));
+        }
+    }
+
     /// <summary>
     /// Gia đình xác nhận đã nhận cụ về nhà (áp dụng khi NCT có đăng ký SHUTTLE approved).
     /// </summary>

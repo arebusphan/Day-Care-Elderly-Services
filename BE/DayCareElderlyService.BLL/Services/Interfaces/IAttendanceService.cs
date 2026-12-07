@@ -6,7 +6,15 @@ public interface IAttendanceService
 {
     Task<AttendanceActionResult<CheckInResponseDto>> CheckInAsync(int userId, CheckInRequestDto request);
 
+    Task<AttendanceActionResult<CheckInResponseDto>> MarkAbsentAsync(int userId, MarkAbsentRequestDto request);
+
+    Task<AttendanceActionResult<AttendanceDetailDto>> UndoAsync(int userId, UndoAttendanceRequestDto request);
+
+    Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckInAsync(int userId);
+
     Task<AttendanceActionResult<CheckOutResponseDto>> CheckOutAsync(int userId, CheckOutRequestDto request);
+
+    Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckOutAsync(int userId);
 
     Task<AttendanceActionResult<List<AttendanceListItemDto>>> GetListAsync(int userId, DateOnly? date);
 
@@ -18,13 +26,7 @@ public interface IAttendanceService
 
     Task<AttendanceActionResult<AttendanceDetailDto>> CorrectAsync(int userId, int attendanceId, CorrectAttendanceRequestDto request);
 
-    /// <summary>
-    /// Gia đình xác nhận đã về nhà.
-    /// </summary>
     Task<AttendanceActionResult<AttendanceDetailDto>> ConfirmDropoffAsync(int userId, int attendanceId, ConfirmDropoffRequestDto request);
 
-    /// <summary>
-    /// Job nền: tự chuyển Pending → AutoConfirmed nếu quá hạn.
-    /// </summary>
     Task<int> AutoConfirmDropoffDueAsync(CancellationToken cancellationToken = default);
 }

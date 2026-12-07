@@ -38,6 +38,16 @@ public partial class AttendanceRecord
     public string? CorrectionReason { get; set; }
 
     /// <summary>
+    /// false = staff đã bấm Check-in/Vắng nhưng chưa "Xác nhận điểm danh" (chưa gửi noti).
+    /// </summary>
+    public bool IsCheckInConfirmed { get; set; }
+
+    /// <summary>
+    /// false = staff đã bấm Checkout nhưng chưa "Xác nhận checkout" (chưa gửi noti).
+    /// </summary>
+    public bool IsCheckOutConfirmed { get; set; }
+
+    /// <summary>
     /// Gia đình xác nhận đã về nhà khi nhân viên check-out theo xe đưa đón.
     /// </summary>
     public bool IsDropoffConfirmationRequired { get; set; }

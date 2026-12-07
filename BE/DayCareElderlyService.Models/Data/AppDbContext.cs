@@ -93,6 +93,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Notes).HasMaxLength(500);
             entity.Property(e => e.CorrectionReason).HasMaxLength(500);
 
+            entity.Property(e => e.IsCheckInConfirmed).HasDefaultValue(false);
+            entity.Property(e => e.IsCheckOutConfirmed).HasDefaultValue(false);
+
             entity.Property(e => e.IsDropoffConfirmationRequired).HasDefaultValue(false);
             entity.Property(e => e.DropoffConfirmStatus).HasMaxLength(30);
             entity.Property(e => e.DropoffConfirmDeadline).HasColumnType("datetime2");
