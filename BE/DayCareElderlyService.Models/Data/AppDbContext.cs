@@ -93,6 +93,12 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Notes).HasMaxLength(500);
             entity.Property(e => e.CorrectionReason).HasMaxLength(500);
 
+            entity.Property(e => e.IsDropoffConfirmationRequired).HasDefaultValue(false);
+            entity.Property(e => e.DropoffConfirmStatus).HasMaxLength(30);
+            entity.Property(e => e.DropoffConfirmDeadline).HasColumnType("datetime2");
+            entity.Property(e => e.DropoffConfirmedAt).HasColumnType("datetime2");
+            entity.Property(e => e.DropoffConfirmedBy);
+
             entity.HasOne(d => d.CheckedInByNavigation).WithMany()
                 .HasForeignKey(d => d.CheckedInBy)
                 .HasConstraintName("FK_AttendanceRecords_CheckedInBy_Users");

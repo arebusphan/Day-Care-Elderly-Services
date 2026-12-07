@@ -65,7 +65,7 @@ export function CheckoutDialog({ person, defaultToShuttle = false, onClose, onDo
           : noList ? undefined : override ? { overrideReason: reason.trim() } : { pickupPersonId: chosen!, idCardLast4: last4 },
       );
       toast.success(toShuttle
-        ? `Đã check-out ${person.fullName}, giao cho xe đưa đón. Bấm "Đã trả về nhà" khi tới nơi.`
+        ? `Đã check-out ${person.fullName}, giao cho xe đưa đón. Đang chờ gia đình xác nhận đã nhận cụ.`
         : `Đã check-out ${person.fullName}.`);
       onDone();
       onClose();
@@ -93,7 +93,7 @@ export function CheckoutDialog({ person, defaultToShuttle = false, onClose, onDo
 
         {toShuttle ? (
           <p className="rounded-md bg-sky-50 p-3 text-sm text-sky-800">
-            Không cần đối chiếu người đón. Khi đưa cụ về đến nhà, bấm "Đã trả về nhà" để gia đình xác nhận đã nhận cụ.
+            Không cần đối chiếu người đón. Khi đưa cụ về đến nhà, gia đình sẽ nhận thông báo để xác nhận đã nhận cụ.
           </p>
         ) : loading ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Đang tải danh sách người đón...</p>

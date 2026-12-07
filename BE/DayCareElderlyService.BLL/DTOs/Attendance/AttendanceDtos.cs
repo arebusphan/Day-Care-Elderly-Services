@@ -64,6 +64,19 @@ public class AttendanceListItemDto
     public int? CheckedInBy { get; set; }
     public int? CheckedOutBy { get; set; }
     public int? RegistrationId { get; set; }
+
+    // Gia đình xác nhận đã về nhà (chỉ áp dụng khi checkout theo xe đưa đón)
+    public bool IsDropoffConfirmationRequired { get; set; }
+    public string? DropoffConfirmStatus { get; set; }
+    public DateTime? DropoffConfirmDeadline { get; set; }
+    public DateTime? DropoffConfirmedAt { get; set; }
+}
+
+public class CorrectAttendanceRequestDto
+{
+    public DateTime? CheckInAt { get; set; }
+    public DateTime? CheckOutAt { get; set; }
+    public bool ClearCheckOut { get; set; }
 }
 
 public class AttendanceDetailDto
@@ -83,10 +96,22 @@ public class AttendanceDetailDto
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public int? UpdatedBy { get; set; }
+    public string? CorrectionReason { get; set; }
+
+    public bool IsDropoffConfirmationRequired { get; set; }
+    public string? DropoffConfirmStatus { get; set; }
+    public DateTime? DropoffConfirmDeadline { get; set; }
+    public DateTime? DropoffConfirmedAt { get; set; }
 }
 
 public class AttendanceActionResult<T>
 {
     public int StatusCode { get; init; }
     public ApiResponse<T> Body { get; init; } = null!;
+}
+
+public class ConfirmDropoffRequestDto
+{
+    // Lưu giữ để mở rộng "báo sai" sau này nếu cần.
+    public bool Agree { get; set; } = true;
 }

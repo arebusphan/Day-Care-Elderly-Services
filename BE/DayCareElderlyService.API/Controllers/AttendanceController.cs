@@ -135,6 +135,44 @@ public class AttendanceController : ControllerBase
     }
 
     /// <summary>
+    /// Staff phụ trách nhóm: sửa giờ check-in / check-out (bắt buộc lý do).
+    /// </summary>
+    [HttpPatch("{attendanceId:int}")]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Correct(int attendanceId, [FromBody] CorrectAttendanceRequestDto request)
+    {
+        if (!ModelState.IsValid)
+        {
+            var errors = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .ToList();
+            return BadRequest(ApiResponse<AttendanceDetailDto>.Fail("Dữ liệu không hợp lệ.", errors));
+        }
+
+        var userId = GetCurrentUserId();
+        if (userId == null)
+        {
+            return Unauthorized(ApiResponse<AttendanceDetailDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        }
+
+        try
+        {
+            var result = await _attendanceService.CorrectAsync(userId.Value, attendanceId, request);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi sửa điểm danh {AttendanceId}", attendanceId);
+            return StatusCode(500, ApiResponse<AttendanceDetailDto>.Fail("Lỗi máy chủ khi sửa điểm danh."));
+        }
+    }
+
+    /// <summary>
     /// Check-in người cao tuổi trong ngày (theo giờ Việt Nam). UserId lấy từ JWT.
     /// </summary>
     [HttpPost("check-in")]
@@ -208,6 +246,36 @@ public class AttendanceController : ControllerBase
         {
             _logger.LogError(ex, "Lỗi khi check-out người cao tuổi {ElderlyId}", request.ElderlyId);
             return StatusCode(500, ApiResponse<CheckOutResponseDto>.Fail("Lỗi máy chủ khi check-out."));
+        }
+    }
+
+    /// <summary>
+    /// Gia đình xác nhận đã nhận cụ về nhà (áp dụng khi NCT có đăng ký SHUTTLE approved).
+    /// </summary>
+    [HttpPost("{attendanceId:int}/dropoff-confirm")]
+    [Authorize(Roles = "FamilyMember")]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<AttendanceDetailDto>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ConfirmDropoff(int attendanceId, [FromBody] ConfirmDropoffRequestDto request)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+        {
+            return Unauthorized(ApiResponse<AttendanceDetailDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        }
+
+        try
+        {
+            var result = await _attendanceService.ConfirmDropoffAsync(userId.Value, attendanceId, request);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi gia đình xác nhận về nhà cho attendanceId {AttendanceId}", attendanceId);
+            return StatusCode(500, ApiResponse<AttendanceDetailDto>.Fail("Lỗi máy chủ khi xác nhận đã về nhà."));
         }
     }
 

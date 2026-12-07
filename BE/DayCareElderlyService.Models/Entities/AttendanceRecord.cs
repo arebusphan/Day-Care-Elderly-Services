@@ -37,6 +37,22 @@ public partial class AttendanceRecord
 
     public string? CorrectionReason { get; set; }
 
+    /// <summary>
+    /// Gia đình xác nhận đã về nhà khi nhân viên check-out theo xe đưa đón.
+    /// </summary>
+    public bool IsDropoffConfirmationRequired { get; set; }
+
+    /// <summary>
+    /// "Pending" | "Confirmed" | "AutoConfirmed"
+    /// </summary>
+    public string? DropoffConfirmStatus { get; set; }
+
+    /// <summary>Hạn xác nhận của gia đình (theo giờ VN).</summary>
+    public DateTime? DropoffConfirmDeadline { get; set; }
+
+    public DateTime? DropoffConfirmedAt { get; set; }
+    public int? DropoffConfirmedBy { get; set; }
+
     public virtual User? CheckedInByNavigation { get; set; }
 
     public virtual User? CheckedOutByNavigation { get; set; }

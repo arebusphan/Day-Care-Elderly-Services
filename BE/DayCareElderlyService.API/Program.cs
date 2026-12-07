@@ -155,6 +155,7 @@ builder.Services.AddTransient<SmtpEmailSender>();
     });
 }
 builder.Services.AddHostedService<HomeHandoverAutoConfirmHostedService>();
+builder.Services.AddHostedService<DropoffAutoConfirmHostedService>();
 
 // 4. CORS
 builder.Services.AddCors(options =>

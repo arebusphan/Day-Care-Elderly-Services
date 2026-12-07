@@ -7,6 +7,10 @@ export interface AttendanceItem {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  isDropoffConfirmationRequired: boolean;
+  dropoffConfirmStatus: "Pending" | "Confirmed" | "AutoConfirmed" | null;
+  dropoffConfirmDeadline: string | null;
+  dropoffConfirmedAt: string | null;
   status: string;
 }
 
@@ -74,6 +78,15 @@ const attendanceService = {
     const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, ...pickup });
     return response.data;
   },
+  /** Staff phụ trách nhóm: sửa giờ check-in/out (bắt buộc lý do) */
+  async correct(attendanceId: number, body: {
+    checkInAt: string;
+    checkOutAt?: string;
+    clearCheckOut?: boolean;
+  }) {
+    const response = await api.patch<ApiResponse<AttendanceItem>>(`/api/attendance/${attendanceId}`, body);
+    return response.data;
+  },
   async getPickupPersons(elderlyId: number) {
     const response = await api.get<ApiResponse<PickupPerson[]>>(`/api/attendance/elderly/${elderlyId}/pickup-persons`);
     return response.data.data ?? [];
@@ -104,6 +117,11 @@ const attendanceService = {
   /** Gia đình: xác nhận (agree) hoặc báo sai (kèm lý do) */
   async confirmHomeHandover(handoverId: number, agree: boolean, reason?: string) {
     const response = await api.post<ApiResponse<HomeHandover>>(`/api/family/home-handovers/${handoverId}/confirm`, { agree, reason });
+    return response.data;
+  },
+  /** Gia đình: xác nhận đã nhận cụ về nhà (checkout theo SHUTTLE approved) */
+  async confirmDropoff(attendanceId: number, agree: boolean) {
+    const response = await api.post<ApiResponse<AttendanceDetail>>(`/api/attendance/${attendanceId}/dropoff-confirm`, { agree });
     return response.data;
   },
 };

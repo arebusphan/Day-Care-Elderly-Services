@@ -16,4 +16,15 @@ public interface IAttendanceService
 
     Task<AttendanceActionResult<List<AttendanceListItemDto>>> GetPresentTodayAsync(int userId);
 
+    Task<AttendanceActionResult<AttendanceDetailDto>> CorrectAsync(int userId, int attendanceId, CorrectAttendanceRequestDto request);
+
+    /// <summary>
+    /// Gia đình xác nhận đã về nhà.
+    /// </summary>
+    Task<AttendanceActionResult<AttendanceDetailDto>> ConfirmDropoffAsync(int userId, int attendanceId, ConfirmDropoffRequestDto request);
+
+    /// <summary>
+    /// Job nền: tự chuyển Pending → AutoConfirmed nếu quá hạn.
+    /// </summary>
+    Task<int> AutoConfirmDropoffDueAsync(CancellationToken cancellationToken = default);
 }

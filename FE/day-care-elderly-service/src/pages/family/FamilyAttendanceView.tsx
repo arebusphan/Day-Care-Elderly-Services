@@ -59,6 +59,76 @@ const formatTime = (value?: string | null) => value
   ? new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
   : "—";
 
+const DropoffConfirmCard: React.FC<{
+  record: AttendanceItem;
+  onConfirmed: () => void;
+  onError: (message: string) => void;
+}> = ({ record, onConfirmed, onError }) => {
+  const [busy, setBusy] = useState(false);
+
+  const status = record.dropoffConfirmStatus;
+  const canConfirm = status === "Pending";
+
+  const send = async () => {
+    if (!canConfirm || busy) return;
+    setBusy(true);
+    try {
+      await attendanceService.confirmDropoff(record.attendanceId, true);
+      onConfirmed();
+    } catch (err: any) {
+      onError(err?.response?.data?.message || "Không xác nhận được.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-900">🏠 Trả về nhà</p>
+        {status && (
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              HANDOVER_STATUS[status as "Pending" | "Confirmed" | "AutoConfirmed"].className
+            }`}
+          >
+            {HANDOVER_STATUS[status as "Pending" | "Confirmed" | "AutoConfirmed"].label}
+          </span>
+        )}
+      </div>
+
+      {status === "Pending" && (
+        <p className="mt-1 text-xs text-amber-800">
+          Vui lòng xác nhận trước {formatTime(record.dropoffConfirmDeadline)}, sau đó hệ thống tự
+          xác nhận.
+        </p>
+      )}
+
+      {status === "Confirmed" && (
+        <p className="mt-1 text-xs text-teal-800">
+          Gia đình đã xác nhận lúc {formatTime(record.dropoffConfirmedAt)}.
+        </p>
+      )}
+
+      {status === "AutoConfirmed" && (
+        <p className="mt-1 text-xs text-slate-700">Hệ thống tự xác nhận do quá hạn.</p>
+      )}
+
+      {canConfirm && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            disabled={busy}
+            onClick={() => void send()}
+            className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            Xác nhận đã nhận cụ về nhà
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const FamilyAttendanceView: React.FC = () => {
   const [profiles, setProfiles] = useState<ElderlyProfileDto[]>([]);
   const [records, setRecords] = useState<AttendanceItem[]>([]);
@@ -117,7 +187,7 @@ const FamilyAttendanceView: React.FC = () => {
               return <article key={elderly.elderlyId} className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><h4 className="font-semibold text-slate-900">{elderly.fullName}</h4><p className="mt-1 text-sm text-slate-500">{elderly.centerName || "Trung tâm chăm sóc"}{elderly.relationship ? ` · ${elderly.relationship}` : ""}</p></div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${!record ? "bg-slate-100 text-slate-600" : checkedOut ? "bg-blue-50 text-blue-700" : "bg-teal-50 text-teal-700"}`}>{!record ? "Chưa check-in" : checkedOut ? "Đã check-out" : "Đang ở trung tâm"}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${!record ? "bg-slate-100 text-slate-600" : checkedOut ? "bg-blue-50 text-blue-700" : "bg-teal-50 text-teal-700"}`}>{!record ? "Chưa check-in" : checkedOut ? (record?.isDropoffConfirmationRequired ? (record.dropoffConfirmStatus === "Pending" ? "Chờ gia đình xác nhận" : record.dropoffConfirmStatus === "Confirmed" ? "Gia đình đã xác nhận" : "Tự xác nhận (quá hạn)") : "Đã check-out") : "Đang ở trung tâm"}</span>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Giờ đến</p><p className="mt-1 text-sm font-semibold">{formatTime(record?.checkInAt)}</p></div>
@@ -130,6 +200,14 @@ const FamilyAttendanceView: React.FC = () => {
                       onError={(message) => { setNotice(""); setError(message); }} />
                   ))}
                 </div>}
+
+                {record?.isDropoffConfirmationRequired && record.checkOutAt && (
+                  <DropoffConfirmCard
+                    record={record}
+                    onConfirmed={() => { setNotice("Cảm ơn bạn đã xác nhận đã về nhà."); void reload(true); }}
+                    onError={(message) => { setNotice(""); setError(message); }}
+                  />
+                )}
               </article>;
             })}
           </div>

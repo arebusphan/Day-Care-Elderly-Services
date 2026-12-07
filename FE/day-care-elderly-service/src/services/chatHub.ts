@@ -37,7 +37,11 @@ async function ensureStarted(): Promise<void> {
   if (!localStorage.getItem("auth_token")) return;
   connection ??= build();
   const conn = connection;
-  if (conn.state !== HubConnectionState.Disconnected) return starting?.conn === conn ? starting.promise : undefined;
+  if (conn.state !== HubConnectionState.Disconnected) {
+    if (starting && starting.conn === conn) return starting.promise;
+    return;
+  }
+
   if (starting?.conn !== conn) {
     const promise = conn.start().catch(() => {
       // Render đang ngủ / mạng chập chờn: bỏ qua, polling vẫn chạy; lần đăng ký sau sẽ thử lại
@@ -46,7 +50,7 @@ async function ensureStarted(): Promise<void> {
     });
     starting = { conn, promise };
   }
-  return starting.promise;
+  return starting?.promise;
 }
 
 /** Nghe tin nhắn mới. Trả về hàm hủy; hủy hết người nghe thì (sau 1 giây) đóng kết nối. */

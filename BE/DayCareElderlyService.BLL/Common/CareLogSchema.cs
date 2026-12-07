@@ -29,6 +29,22 @@ public static class CareLogSchema
                     IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'CheckOutAt')
                         ALTER TABLE AttendanceRecords ADD CheckOutAt DATETIME2 NULL;
 
+                    -- Gia đình xác nhận đã về nhà (theo dịch vụ xe đưa đón)
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'IsDropoffConfirmationRequired')
+                        ALTER TABLE AttendanceRecords ADD IsDropoffConfirmationRequired BIT NOT NULL CONSTRAINT DF_AttendanceRecords_IsDropoffConfirmReq DEFAULT (0);
+
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'DropoffConfirmStatus')
+                        ALTER TABLE AttendanceRecords ADD DropoffConfirmStatus NVARCHAR(30) NULL;
+
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'DropoffConfirmDeadline')
+                        ALTER TABLE AttendanceRecords ADD DropoffConfirmDeadline DATETIME2 NULL;
+
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'DropoffConfirmedAt')
+                        ALTER TABLE AttendanceRecords ADD DropoffConfirmedAt DATETIME2 NULL;
+
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'DropoffConfirmedBy')
+                        ALTER TABLE AttendanceRecords ADD DropoffConfirmedBy INT NULL;
+
                     IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'CheckInTime')
                         EXEC('UPDATE AttendanceRecords SET CheckInAt = DATEADD(SECOND, DATEDIFF(SECOND, CAST(''00:00:00'' AS time), CheckInTime), CAST(AttendanceDate AS datetime2)) WHERE CheckInAt IS NULL AND CheckInTime IS NOT NULL');
 
