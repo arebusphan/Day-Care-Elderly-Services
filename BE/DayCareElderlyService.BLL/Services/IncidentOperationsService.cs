@@ -30,6 +30,8 @@ public class IncidentOperationsService : IIncidentOperationsService
 
     public async Task<ApiResponse<List<IncidentSupplyUsageDto>>> RecordSuppliesAsync(int userId, int incidentId, RecordIncidentSuppliesDto dto)
     {
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
         var incident = await _context.IncidentReports
             .Include(i => i.Elderly)
             .FirstOrDefaultAsync(i => i.IncidentId == incidentId);
@@ -44,6 +46,7 @@ public class IncidentOperationsService : IIncidentOperationsService
             .ToList();
         var supplyIds = items.Select(i => i.SupplyId).ToList();
         var supplies = await _context.MedicalSupplies.Where(s => supplyIds.Contains(s.SupplyId)).ToListAsync();
+        var today = DateOnly.FromDateTime(VietnamTime.Now);
 
         var errors = new List<string>();
         foreach (var item in items)
@@ -51,6 +54,8 @@ public class IncidentOperationsService : IIncidentOperationsService
             var supply = supplies.FirstOrDefault(s => s.SupplyId == item.SupplyId);
             if (supply == null) errors.Add($"Không tìm thấy vật tư #{item.SupplyId}.");
             else if (!supply.IsActive) errors.Add($"Vật tư \"{supply.SupplyName}\" đã ngừng sử dụng.");
+            else if (supply.ExpiryDate.HasValue && supply.ExpiryDate.Value < today)
+                errors.Add($"Vật tư \"{supply.SupplyName}\" đã hết hạn sử dụng ({supply.ExpiryDate.Value:dd/MM/yyyy}), không được xuất dùng cho sự cố.");
             else if (item.Quantity <= 0) errors.Add($"Số lượng \"{supply.SupplyName}\" phải lớn hơn 0.");
             else if (supply.QuantityInStock < item.Quantity)
                 errors.Add($"\"{supply.SupplyName}\" chỉ còn {supply.QuantityInStock:0.##} {supply.Unit}.");
@@ -93,35 +98,23 @@ public class IncidentOperationsService : IIncidentOperationsService
 
     public async Task<ApiResponse<List<IncidentSupplyUsageDto>>> GetSupplyUsageAsync(int incidentId)
     {
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
         var exists = await _context.IncidentReports.AnyAsync(i => i.IncidentId == incidentId);
         if (!exists)
         {
             return ApiResponse<List<IncidentSupplyUsageDto>>.Fail("Không tìm thấy sự cố.", new List<string> { "INCIDENT_NOT_FOUND" });
         }
 
-        var rows = await _context.SupplyTransactions
-            .Where(t => t.IncidentId == incidentId)
-            .OrderByDescending(t => t.OccurredAt)
-            .Select(t => new IncidentSupplyUsageDto
-            {
-                SupplyTransactionId = t.SupplyTransactionId,
-                SupplyId = t.SupplyId,
-                SupplyName = t.Supply.SupplyName,
-                Unit = t.Supply.Unit,
-                Quantity = t.Quantity,
-                UnitPrice = t.UnitPrice ?? 0,
-                Amount = (t.UnitPrice ?? 0) * t.Quantity,
-                OccurredAt = t.OccurredAt,
-                RecordedByName = t.RecordedByNavigation.FullName,
-                Notes = t.Notes
-            })
-            .ToListAsync();
+        var rows = await CareLogShared.SupplyUsageQuery(_context, incidentId).ToListAsync();
 
         return ApiResponse<List<IncidentSupplyUsageDto>>.Ok(rows, "Lấy danh sách vật tư đã dùng thành công.");
     }
 
     public async Task<ApiResponse<List<string>>> AddPhotosAsync(int userId, int incidentId, List<PhotoUploadFile> files)
     {
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
         var incident = await _context.IncidentReports.FirstOrDefaultAsync(i => i.IncidentId == incidentId);
         if (incident == null)
         {

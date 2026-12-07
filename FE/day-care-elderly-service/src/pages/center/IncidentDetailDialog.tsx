@@ -27,6 +27,12 @@ import type {
   MedicalStaffOption,
   SupplyOption,
 } from "../../services/incidentReportService";
+import {
+  calculateItemAmount,
+  calculateTotalSupplyCharges,
+  evaluateExpiryRisk,
+  validateStockDeduction,
+} from "../../lib/incidentSupplyCalculations";
 import { formatDateTimeVN } from "../../lib/date";
 import EmergencyTransferSlipModal from "./EmergencyTransferSlipModal";
 
@@ -35,7 +41,8 @@ interface Props {
   onClose: () => void;
   /** Gọi khi sự cố thay đổi để danh sách cập nhật */
   onChanged: (updated: IncidentReport) => void;
-  onEdit: (incident: IncidentReport) => void;
+  onEdit?: (incident: IncidentReport) => void;
+  defaultTab?: "handling" | "supplies" | "photos";
 }
 
 const errMsg = (err: unknown, fallback: string) =>
@@ -53,7 +60,7 @@ const severityItems = Object.entries(INCIDENT_SEVERITY_LABEL).map(([value, label
 const decisionOptions = Object.entries(MEDICAL_DECISION_LABEL) as [MedicalDecision, string][];
 
 /** Chi tiết sự cố: xử lý & chọn Bác sĩ duyệt chuyển viện, vật tư đã dùng + phí riêng, ảnh */
-export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: Props) {
+export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, defaultTab = "handling" }: Props) {
   const { user } = useAuth();
 
   const [status, setStatus] = useState<IncidentStatus>("Open");
@@ -127,15 +134,38 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
 
   const supplySearchOptions = useMemo<SearchableSelectOption[]>(
     () =>
-      supplyOptions.map((s) => ({
-        value: String(s.supplyId),
-        label: s.supplyName,
-        badge: `Còn ${s.quantityInStock} ${s.unit}`,
-        badgeClassName: s.quantityInStock > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
-        subLabel: `Đơn giá: ${money(s.unitPrice)} / ${s.unit}`,
-        keywords: `${s.unit}`,
-        disabled: s.quantityInStock <= 0,
-      })),
+      supplyOptions.map((s) => {
+        const expiry = evaluateExpiryRisk(s.expiryDate);
+        const outOfStock = s.quantityInStock <= 0;
+        const badge = !expiry.isSafeToUse
+          ? "Hết hạn · Không dùng"
+          : expiry.status === "Critical" || expiry.status === "Warning"
+            ? `Còn ${s.quantityInStock} ${s.unit} · HSD ${expiry.daysRemaining}n`
+            : `Còn ${s.quantityInStock} ${s.unit}`;
+        const badgeClassName = !expiry.isSafeToUse || outOfStock
+          ? "bg-rose-50 text-rose-700"
+          : expiry.status === "Critical"
+            ? "bg-orange-100 text-orange-800"
+            : expiry.status === "Warning"
+              ? "bg-amber-50 text-amber-800"
+              : "bg-emerald-50 text-emerald-700";
+        const expiryStr = s.expiryDate ? `HSD ${new Date(`${s.expiryDate.slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN")}` : null;
+        return {
+          value: String(s.supplyId),
+          label: s.supplyName,
+          badge,
+          badgeClassName,
+          subLabel: [
+            `Đơn giá: ${money(s.unitPrice)} / ${s.unit}`,
+            expiryStr,
+            !expiry.isSafeToUse ? "Đã quá hạn" : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          keywords: `${s.unit} ${s.expiryDate ?? ""}`,
+          disabled: outOfStock || !expiry.isSafeToUse,
+        };
+      }),
     [supplyOptions]
   );
 
@@ -166,7 +196,13 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
   );
 
   const supplyById = (id: number) => supplyOptions.find((s) => s.supplyId === id);
-  const pendingCharge = pending.reduce((sum, p) => sum + (supplyById(p.supplyId)?.unitPrice ?? 0) * p.quantity, 0);
+  const pendingCharge = calculateTotalSupplyCharges(
+    pending.map((p) => ({
+      supplyId: p.supplyId,
+      quantity: p.quantity,
+      unitPrice: supplyById(p.supplyId)?.unitPrice ?? 0,
+    }))
+  );
 
   if (!incident) return null;
 
@@ -238,12 +274,22 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
     const targetSupply = supplyOptions.find((s) => s.supplyId === id);
     if (!targetSupply) return toast.error("Không tìm thấy thông tin vật tư.");
 
+    const expiryCheck = evaluateExpiryRisk(targetSupply.expiryDate);
+    if (!expiryCheck.isSafeToUse) {
+      return toast.error(expiryCheck.warningMessage || `Vật tư "${targetSupply.supplyName}" đã hết hạn sử dụng.`);
+    }
+
     const existingQty = pending.find((p) => p.supplyId === id)?.quantity ?? 0;
     const totalDesired = existingQty + qty;
-    if (totalDesired > targetSupply.quantityInStock) {
-      return toast.error(
-        `Không đủ tồn kho: "${targetSupply.supplyName}" chỉ còn ${targetSupply.quantityInStock} ${targetSupply.unit} (yêu cầu: ${totalDesired} ${targetSupply.unit}).`
-      );
+    const stockCheck = validateStockDeduction(totalDesired, targetSupply.quantityInStock, targetSupply.minimumStock ?? 0);
+    if (!stockCheck.isValid) {
+      return toast.error(stockCheck.error || `Không đủ tồn kho cho "${targetSupply.supplyName}".`);
+    }
+
+    if (expiryCheck.warningMessage) {
+      toast.warning(expiryCheck.warningMessage);
+    } else if (stockCheck.isLowStockWarning) {
+      toast.warning(`Lưu ý: Sau khi xuất, "${targetSupply.supplyName}" chỉ còn ${stockCheck.remainingStock} ${targetSupply.unit} (dưới hoặc chạm mức tối thiểu).`);
     }
 
     setPending((prev) => {
@@ -339,7 +385,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
           </div>
         )}
 
-        <Tabs defaultValue="handling" className="flex flex-col gap-3">
+        <Tabs key={`${incident.incidentId}-${defaultTab}`} defaultValue={defaultTab} className="flex flex-col gap-3">
           <TabsList className="w-fit">
             <TabsTrigger value="handling">Quyết định Y tế & Xử lý</TabsTrigger>
             <TabsTrigger value="supplies">Vật tư ({usage.length})</TabsTrigger>
@@ -520,9 +566,11 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
                 <Printer className="size-4" /> In phiếu chuyển viện
               </Button>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => onEdit(incident)}>
-                  Sửa thông tin chung
-                </Button>
+                {onEdit && (
+                  <Button variant="outline" onClick={() => onEdit(incident)}>
+                    Sửa thông tin chung
+                  </Button>
+                )}
                 <Button onClick={saveHandling} disabled={saving}>
                   {saving && <Loader2 className="animate-spin" />}
                   Lưu xử lý
@@ -580,7 +628,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit }: P
                         {s?.supplyName} × {p.quantity} {s?.unit}
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="tabular-nums">{money((s?.unitPrice ?? 0) * p.quantity)}</span>
+                        <span className="tabular-nums">{money(calculateItemAmount(p.quantity, s?.unitPrice ?? 0))}</span>
                         <Button variant="ghost" size="icon-xs" onClick={() => setPending((prev) => prev.filter((x) => x.supplyId !== p.supplyId))}>
                           <Trash2 />
                         </Button>

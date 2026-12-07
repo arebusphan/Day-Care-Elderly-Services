@@ -1,5 +1,6 @@
 import api from "./api";
 import type { CareLogDay, CareLogEntry } from "./careLogService";
+import type { IncidentSupplyUsage } from "./incidentReportService";
 
 export interface CareLogDaySummary {
   date: string;
@@ -49,6 +50,8 @@ export interface FamilyIncident {
   handlingActions?: string | null;
   hospitalName?: string | null;
   hospitalTransferAt?: string | null;
+  hospitalEscort?: string | null;
+  photoUrls?: string[];
   /** Phí vật tư tính riêng (F-14) */
   supplyChargeAmount?: number;
   medicalDecision?: string | null;
@@ -100,6 +103,16 @@ const familyCareLogService = {
 
   async getIncidents(days: number): Promise<FamilyIncident[]> {
     const response = await api.get<ApiResponse<FamilyIncident[]>>("/api/family/incidents", { params: { days } });
+    return response.data.data ?? [];
+  },
+
+  async getIncident(incidentId: number): Promise<FamilyIncident | null> {
+    const response = await api.get<ApiResponse<FamilyIncident>>(`/api/family/incidents/${incidentId}`);
+    return response.data.data ?? null;
+  },
+
+  async getIncidentSupplies(incidentId: number): Promise<IncidentSupplyUsage[]> {
+    const response = await api.get<ApiResponse<IncidentSupplyUsage[]>>(`/api/family/incidents/${incidentId}/supplies`);
     return response.data.data ?? [];
   },
 };
