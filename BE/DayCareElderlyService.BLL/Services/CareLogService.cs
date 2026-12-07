@@ -1047,23 +1047,7 @@ public class CareLogService : ICareLogService
             return null;
         }
 
-        var today = VietnamTime.Today;
-        var planIds = await _context.DailySchedulePlans
-            .Where(p => p.PlanDate == today && (p.Status == "Published" || p.Status == "Confirmed"))
-            .Select(p => p.PlanId)
-            .ToListAsync();
-
-        var viaGroups = await _context.CareGroupMembers
-            .Where(m => planIds.Contains(m.Group.PlanId) && m.Group.StaffId == staff.UserId)
-            .Select(m => m.ElderlyId)
-            .ToListAsync();
-
-        var viaAssignments = await _context.StaffCareAssignments
-            .Where(a => planIds.Contains(a.PlanId) && a.StaffId == staff.UserId)
-            .Select(a => a.ElderlyId)
-            .ToListAsync();
-
-        return viaGroups.Concat(viaAssignments).ToHashSet();
+        return await StaffScope.GetAssignedElderlyIdsAsync(_context, staff.UserId, VietnamTime.Today);
     }
 
     private Task<bool> HasTodayAsync(int elderlyId, string careType)

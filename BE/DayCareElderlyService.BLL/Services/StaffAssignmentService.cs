@@ -695,14 +695,17 @@ public class StaffAssignmentService : IStaffAssignmentService
                     .ThenInclude(m => m.Elderly)
             .Include(p => p.Assignments)
                 .ThenInclude(a => a.Elderly)
-            .FirstOrDefaultAsync(p => p.PlanDate == date);
+            // BR-33: chỉ kế hoạch đã công bố mới phân cụ cho nhân viên (cùng nguồn với điểm danh và Carelog — StaffScope)
+            .Where(p => p.PlanDate == date && StaffScope.ActivePlanStatuses.Contains(p.Status))
+            .OrderByDescending(p => p.PlanId)
+            .FirstOrDefaultAsync();
 
         if (plan == null)
         {
-            return ApiResponse<StaffCareGroupDto>.Fail($"Chưa có lịch phân công chăm sóc cho ngày {date:dd/MM/yyyy}.");
+            return ApiResponse<StaffCareGroupDto>.Fail($"Chưa có lịch phân công chăm sóc được công bố cho ngày {date:dd/MM/yyyy}.");
         }
 
-        // Lấy nhóm và danh sách người già được gán cho staff này
+        // Lấy nhóm và danh sách người già được gán cho staff này: thành viên nhóm + phân công trực tiếp
         var careGroup = plan.CareGroups.FirstOrDefault(g => g.StaffId == staffUserId);
         var elderlyInGroup = new List<ElderlyInGroupDto>();
 
@@ -722,13 +725,14 @@ public class StaffAssignmentService : IStaffAssignmentService
                 AssignmentNotes = m.Notes
             }).ToList();
         }
-        else
+
         {
+            var inGroup = elderlyInGroup.Select(e => e.ElderlyId).ToHashSet();
             var myAssignments = plan.Assignments
-                .Where(a => a.StaffId == staffUserId)
+                .Where(a => a.StaffId == staffUserId && !inGroup.Contains(a.ElderlyId))
                 .ToList();
 
-            elderlyInGroup = myAssignments.Select(a => new ElderlyInGroupDto
+            elderlyInGroup.AddRange(myAssignments.Select(a => new ElderlyInGroupDto
             {
                 ElderlyId = a.ElderlyId,
                 FullName = a.Elderly.FullName,
@@ -740,7 +744,7 @@ public class StaffAssignmentService : IStaffAssignmentService
                 EmergencyContactPhone = a.Elderly.EmergencyContactPhone,
                 AssignmentId = a.AssignmentId,
                 AssignmentNotes = a.Notes
-            }).ToList();
+            }));
         }
 
         var normalCount = elderlyInGroup.Count(e => e.MobilityStatus == "Normal");
