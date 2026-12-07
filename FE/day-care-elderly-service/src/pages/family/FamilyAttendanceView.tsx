@@ -50,28 +50,34 @@ const FamilyAttendanceView: React.FC = () => {
 
   const recordByElderly = useMemo(() => new Map(records.map((r) => [r.elderlyId, r])), [records]);
 
-  /** Chỉ hiện với NCT có SHUTTLE + staff đã xác nhận checkout xe đưa đón */
-  const shuttleCheckoutItems = useMemo(
+  /**
+   * Section checkout xe đưa đón:
+   * - Đang ở trung tâm (chờ gia đình checkout)
+   * - Hoặc đã checkout / auto confirm
+   * Chỉ NCT có SHUTTLE approved.
+   */
+  const shuttleSectionItems = useMemo(
     () =>
       records.filter(
         (r) =>
           r.hasApprovedShuttle &&
-          r.isDropoffConfirmationRequired &&
-          r.isCheckOutConfirmed &&
-          !!r.checkOutAt,
+          r.isCheckInConfirmed &&
+          r.status !== "Absent" &&
+          (r.status === "Present" || !!r.checkOutAt),
       ),
     [records],
   );
 
-  const confirmDropoff = async (record: AttendanceItem) => {
+  const familyCheckout = async (record: AttendanceItem) => {
+    if (!window.confirm(`Xác nhận ${record.elderlyName} đã về nhà (checkout xe đưa đón)?`)) return;
     setBusyId(record.attendanceId);
     setError("");
     try {
-      await attendanceService.confirmDropoff(record.attendanceId, true);
-      setNotice(`Gia đình đã xác nhận cho ${record.elderlyName}.`);
+      await attendanceService.familyShuttleCheckOut(record.elderlyId);
+      setNotice(`Đã checkout ${record.elderlyName} — cảm ơn bạn đã xác nhận cụ về nhà.`);
       await reload(true);
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Không xác nhận được.");
+      setError(err?.response?.data?.message || "Không checkout được.");
     } finally {
       setBusyId(null);
     }
@@ -83,7 +89,7 @@ const FamilyAttendanceView: React.FC = () => {
         <div>
           <h2 className="text-lg font-bold text-slate-900">Điểm danh người thân</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Theo dõi giờ đến / rời trung tâm. Nếu đăng ký xe đưa đón, xác nhận đã về nhà ở mục riêng bên dưới.
+            Theo dõi giờ đến / rời trung tâm. Người đi xe đưa đón: gia đình tự checkout khi cụ về nhà.
           </p>
         </div>
         <span className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700">
@@ -97,7 +103,7 @@ const FamilyAttendanceView: React.FC = () => {
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-4 py-3">
           <h3 className="font-semibold text-slate-800">Danh sách điểm danh</h3>
-          <p className="mt-1 text-xs text-slate-500">Cập nhật sau khi nhân viên chốt sổ điểm danh / xác nhận checkout.</p>
+          <p className="mt-1 text-xs text-slate-500">Cập nhật sau khi nhân viên chốt sổ điểm danh / checkout.</p>
         </div>
         {loading ? (
           <p className="p-6 text-sm text-slate-500">Đang tải dữ liệu…</p>
@@ -147,46 +153,46 @@ const FamilyAttendanceView: React.FC = () => {
         )}
       </section>
 
-      {/* Chỉ hiện khi có NCT đăng ký SHUTTLE và đang chờ/đã xác nhận về nhà */}
-      {!loading && shuttleCheckoutItems.length > 0 && (
+      {/* Chỉ hiện với gia đình có NCT đăng ký SHUTTLE */}
+      {!loading && shuttleSectionItems.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-sky-200 bg-white">
           <div className="border-b border-sky-100 bg-sky-50/70 px-4 py-3">
             <h3 className="font-semibold text-slate-900">Checkout dịch vụ xe đưa đón</h3>
             <p className="mt-1 text-xs text-slate-600">
-              Chỉ hiện với người thân đã đăng ký xe đưa đón. Xác nhận đã nhận cụ về nhà trước 21:00 (sau đó hệ thống tự xác nhận).
+              Staff không checkout người đi xe. Khi cụ về đến nhà, bấm Checkout. Nếu quên, hệ thống tự checkout sau 21:00.
             </p>
           </div>
           <div className="divide-y divide-slate-100">
-            {shuttleCheckoutItems.map((record) => {
+            {shuttleSectionItems.map((record) => {
+              const waiting = record.status === "Present" && !record.checkOutAt;
               const status = record.dropoffConfirmStatus;
-              const meta = status ? DROPOFF_STATUS[status] : null;
-              const canConfirm = status === "Pending";
+              const meta = status ? DROPOFF_STATUS[status] : waiting
+                ? { label: "Chờ gia đình checkout", className: "bg-amber-50 text-amber-700" }
+                : null;
+
               return (
                 <article key={record.attendanceId} className="p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h4 className="font-semibold text-slate-900">{record.elderlyName}</h4>
                       <p className="mt-1 text-sm text-slate-500">
-                        Checkout lúc {formatTime(record.checkOutAt)} · hạn xác nhận {formatTime(record.dropoffConfirmDeadline)}
+                        {waiting
+                          ? `Đang ở trung tâm · check-in ${formatTime(record.checkInAt)}`
+                          : `Đã checkout lúc ${formatTime(record.checkOutAt)}`}
                       </p>
                     </div>
                     {meta && (
                       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>{meta.label}</span>
                     )}
                   </div>
-                  {status === "Confirmed" && (
-                    <p className="mt-2 text-xs text-teal-800">Đã xác nhận lúc {formatTime(record.dropoffConfirmedAt)}.</p>
-                  )}
-                  {status === "AutoConfirmed" && (
-                    <p className="mt-2 text-xs text-slate-600">Hệ thống đã tự xác nhận do quá 21:00.</p>
-                  )}
-                  {canConfirm && (
+
+                  {waiting && (
                     <button
                       disabled={busyId === record.attendanceId}
-                      onClick={() => void confirmDropoff(record)}
-                      className="mt-3 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      onClick={() => void familyCheckout(record)}
+                      className="mt-3 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
-                      Gia đình đã xác nhận
+                      Checkout (đã về nhà)
                     </button>
                   )}
                 </article>
