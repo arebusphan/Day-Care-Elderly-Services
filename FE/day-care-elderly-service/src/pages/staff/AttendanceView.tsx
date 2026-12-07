@@ -68,8 +68,9 @@ const AttendanceView: React.FC = () => {
   const byElderly = useMemo(() => new Map(attendance.map((item) => [item.elderlyId, item])), [attendance]);
 
   const pendingCheckInCount = attendance.filter((a) => !a.isCheckInConfirmed).length;
+  const unmarkedCount = assigned.filter((p) => !byElderly.has(p.elderlyId)).length;
+  const canFinalizeCheckIn = pendingCheckInCount > 0 || unmarkedCount > 0;
   const pendingCheckOutCount = attendance.filter((a) => a.checkOutAt && !a.isCheckOutConfirmed).length;
-  const anyCheckInConfirmed = attendance.some((a) => a.isCheckInConfirmed);
 
   const canUndo = (item?: AttendanceItem) => {
     if (!item) return false;
@@ -94,16 +95,22 @@ const AttendanceView: React.FC = () => {
   };
 
   const confirmCheckIn = async () => {
-    if (!window.confirm(`Xác nhận điểm danh ${pendingCheckInCount} người và gửi thông báo gia đình?`)) return;
+    const total = pendingCheckInCount + unmarkedCount;
+    if (
+      !window.confirm(
+        `Chốt sổ điểm danh hôm nay?\n- Sẽ xác nhận ${pendingCheckInCount} bản ghi đang chờ\n- ${unmarkedCount} người chưa điểm danh sẽ được ghi VẮNG\nGửi thông báo gia đình.`,
+      )
+    )
+      return;
     setBatchBusy(true);
     setError("");
     setNotice("");
     try {
       const res = await attendanceService.confirmCheckIn();
-      setNotice(res.message || `Đã xác nhận điểm danh.`);
+      setNotice(res.message || `Đã chốt sổ điểm danh (${total}).`);
       await reload();
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Không xác nhận được điểm danh.");
+      setError(err?.response?.data?.message || "Không chốt sổ được điểm danh.");
     } finally {
       setBatchBusy(false);
     }
@@ -161,13 +168,14 @@ const AttendanceView: React.FC = () => {
       {notice && <div role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">{notice}</div>}
 
       <div className="flex flex-wrap gap-2">
-        {pendingCheckInCount > 0 && (
+        {canFinalizeCheckIn && (
           <button
             disabled={batchBusy}
             onClick={() => void confirmCheckIn()}
             className="rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            Xác nhận điểm danh ({pendingCheckInCount})
+            Chốt sổ điểm danh
+            {unmarkedCount > 0 ? ` (${unmarkedCount} chưa điểm danh → vắng)` : pendingCheckInCount > 0 ? ` (${pendingCheckInCount})` : ""}
           </button>
         )}
         {pendingCheckOutCount > 0 && (
@@ -223,7 +231,9 @@ const AttendanceView: React.FC = () => {
                   const item = byElderly.get(person.elderlyId);
                   const busy = busyId === person.elderlyId;
                   const inCheckInPhase = !item || !item.isCheckInConfirmed;
-                  const inCheckOutPhase = !!item?.isCheckInConfirmed && !item.isCheckOutConfirmed;
+                  // Đã chốt sổ nhưng vắng → cho check-in lại (tới muộn) rồi chốt sổ tiếp
+                  const canLateCheckIn = !!item?.isCheckInConfirmed && item.status === "Absent" && !item.checkOutAt;
+                  const inCheckOutPhase = !!item?.isCheckInConfirmed && item.status !== "Absent" && !item.isCheckOutConfirmed;
                   const showShuttleCheckout = !!item?.hasApprovedShuttle;
 
                   return (
@@ -271,6 +281,22 @@ const AttendanceView: React.FC = () => {
                                 Vắng
                               </button>
                             </>
+                          )}
+
+                          {canLateCheckIn && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                void runRow(
+                                  person.elderlyId,
+                                  () => attendanceService.checkIn(person.elderlyId),
+                                  `Đã mở lại check-in (tới muộn) cho ${person.fullName}. Nhớ chốt sổ lại.`,
+                                )
+                              }
+                              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              Check-in (tới muộn)
+                            </button>
                           )}
 
                           {inCheckOutPhase && !item.checkOutAt && (
@@ -330,8 +356,11 @@ const AttendanceView: React.FC = () => {
         )}
       </section>
 
-      {!anyCheckInConfirmed && pendingCheckInCount === 0 && assigned.length > 0 && (
-        <p className="text-sm text-slate-500">Bấm Check-in hoặc Vắng cho từng cụ, rồi nhấn &quot;Xác nhận điểm danh&quot;.</p>
+      {canFinalizeCheckIn && assigned.length > 0 && (
+        <p className="text-sm text-slate-500">
+          Bấm Check-in / Vắng cho từng cụ, rồi nhấn &quot;Chốt sổ điểm danh&quot;. Ai chưa điểm danh khi chốt sổ sẽ được ghi vắng.
+          Người vắng tới muộn: bấm Check-in (tới muộn) rồi chốt sổ lại.
+        </p>
       )}
 
       {detail && (

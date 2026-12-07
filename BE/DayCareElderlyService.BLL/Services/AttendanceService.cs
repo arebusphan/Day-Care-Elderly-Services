@@ -70,7 +70,9 @@ public class AttendanceService : IAttendanceService
         var existed = await _context.AttendanceRecords
             .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
 
-        if (existed != null && existed.IsCheckInConfirmed)
+        // Đã chốt sổ + đang có mặt / đã checkout → không check-in lại.
+        // Vắng (kể cả đã chốt) vẫn cho mở lại check-in (tới muộn) rồi chốt sổ tiếp.
+        if (existed != null && existed.IsCheckInConfirmed && !string.Equals(existed.Status, "Absent", StringComparison.OrdinalIgnoreCase))
             return ConflictCheckIn();
 
         var registration = await FindValidRegistrationForDateAsync(request.ElderlyId, today);
@@ -80,7 +82,7 @@ public class AttendanceService : IAttendanceService
         AttendanceRecord record;
         if (existed != null)
         {
-            // Đổi từ Vắng (draft) → Có mặt
+            // Đổi từ Vắng (draft hoặc đã chốt) / draft khác → Có mặt (chờ chốt sổ lại)
             record = existed;
             record.Status = "Present";
             record.CheckInAt = now;
@@ -88,6 +90,15 @@ public class AttendanceService : IAttendanceService
             record.CheckedInBy = userId;
             record.RegistrationId = registration.RegistrationId;
             record.IsCheckInConfirmed = false;
+            record.CheckOutAt = null;
+            record.CheckOutTime = null;
+            record.CheckedOutBy = null;
+            record.IsCheckOutConfirmed = false;
+            record.IsDropoffConfirmationRequired = false;
+            record.DropoffConfirmStatus = null;
+            record.DropoffConfirmDeadline = null;
+            record.DropoffConfirmedAt = null;
+            record.DropoffConfirmedBy = null;
             record.UpdatedAt = now;
             record.UpdatedBy = userId;
         }
@@ -386,16 +397,63 @@ public class AttendanceService : IAttendanceService
         if (myElderlyIds.Count == 0)
             return FailBatch(400, "Bạn không có người cao tuổi được phân công hôm nay.");
 
-        var drafts = await _context.AttendanceRecords
+        // Chốt sổ: ai trong nhóm chưa có bản ghi / chưa chốt → coi như Vắng.
+        var existing = await _context.AttendanceRecords
             .Include(a => a.Elderly)
-            .Where(a => a.AttendanceDate == today && !a.IsCheckInConfirmed && myElderlyIds.Contains(a.ElderlyId))
+            .Where(a => a.AttendanceDate == today && myElderlyIds.Contains(a.ElderlyId))
             .ToListAsync();
+        var existingByElderly = existing.ToDictionary(a => a.ElderlyId);
 
-        if (drafts.Count == 0)
-            return FailBatch(400, "Không có bản ghi điểm danh nào chờ xác nhận.");
+        var confirmedIds = new List<int>();
+        var autoAbsentCount = 0;
 
-        foreach (var record in drafts)
+        foreach (var elderlyId in myElderlyIds)
         {
+            if (!existingByElderly.TryGetValue(elderlyId, out var record))
+            {
+                var registration = await FindValidRegistrationForDateAsync(elderlyId, today);
+                if (registration == null)
+                    continue; // không có đăng ký dịch vụ hợp lệ → bỏ qua
+
+                var elderlyName = await _context.ElderlyMembers.AsNoTracking()
+                    .Where(e => e.ElderlyId == elderlyId)
+                    .Select(e => e.FullName)
+                    .FirstOrDefaultAsync() ?? "Người cao tuổi";
+
+                record = new AttendanceRecord
+                {
+                    ElderlyId = elderlyId,
+                    RegistrationId = registration.RegistrationId,
+                    AttendanceDate = today,
+                    Status = "Absent",
+                    CheckInAt = null,
+                    CheckInTime = null,
+                    CheckedInBy = userId,
+                    IsCheckInConfirmed = true,
+                    IsCheckOutConfirmed = false,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    UpdatedBy = userId
+                };
+                await _context.AttendanceRecords.AddAsync(record);
+                await _context.SaveChangesAsync(); // cần Id để gắn noti
+
+                await CareLogShared.NotifyFamilyAsync(_context, elderlyId,
+                    $"{elderlyName} vắng mặt",
+                    $"Chốt sổ điểm danh: vắng mặt ngày {today:dd/MM/yyyy}.",
+                    "Attendance", nameof(AttendanceRecord), record.AttendanceId);
+                confirmedIds.Add(record.AttendanceId);
+                autoAbsentCount++;
+                continue;
+            }
+
+            if (record.IsCheckInConfirmed)
+                continue; // đã chốt rồi
+
+            // Draft có mặt / vắng → chốt
+            if (record.Status != "Absent" && record.Status != "Present")
+                record.Status = record.CheckInAt == null ? "Absent" : "Present";
+
             record.IsCheckInConfirmed = true;
             record.UpdatedAt = now;
             record.UpdatedBy = userId;
@@ -415,24 +473,34 @@ public class AttendanceService : IAttendanceService
                     $"Điểm danh vào lúc {record.CheckInAt:HH:mm} ngày {today:dd/MM/yyyy}.",
                     "Attendance", nameof(AttendanceRecord), record.AttendanceId);
             }
+
+            confirmedIds.Add(record.AttendanceId);
         }
+
+        if (confirmedIds.Count == 0)
+            return FailBatch(400, "Không còn ai cần chốt sổ điểm danh hôm nay.");
 
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "CONFIRM_CHECK_IN_BATCH", nameof(AttendanceRecord), today.ToString("yyyy-MM-dd"), new
         {
-            Count = drafts.Count,
-            Ids = drafts.Select(d => d.AttendanceId).ToList()
+            Count = confirmedIds.Count,
+            AutoAbsentCount = autoAbsentCount,
+            Ids = confirmedIds
         });
         await _context.SaveChangesAsync();
+
+        var msg = autoAbsentCount > 0
+            ? $"Đã chốt sổ điểm danh {confirmedIds.Count} người (trong đó {autoAbsentCount} người chưa điểm danh → vắng) và gửi thông báo gia đình."
+            : $"Đã chốt sổ điểm danh {confirmedIds.Count} người cao tuổi và gửi thông báo gia đình.";
 
         return new AttendanceActionResult<BatchConfirmResultDto>
         {
             StatusCode = 200,
             Body = ApiResponse<BatchConfirmResultDto>.Ok(new BatchConfirmResultDto
             {
-                ConfirmedCount = drafts.Count,
-                AttendanceIds = drafts.Select(d => d.AttendanceId).ToList()
-            }, $"Đã xác nhận điểm danh {drafts.Count} người cao tuổi và gửi thông báo gia đình.")
+                ConfirmedCount = confirmedIds.Count,
+                AttendanceIds = confirmedIds
+            }, msg)
         };
     }
 
