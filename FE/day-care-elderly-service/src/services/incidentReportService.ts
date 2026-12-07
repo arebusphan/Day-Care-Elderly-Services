@@ -149,8 +149,10 @@ export interface SupplyOption {
   supplyId: number;
   supplyName: string;
   unit: string;
+  minimumStock?: number;
   quantityInStock: number;
   unitPrice: number;
+  expiryDate?: string | null;
 }
 
 const BASE = "/api/incident-reports";

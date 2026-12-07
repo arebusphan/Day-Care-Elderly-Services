@@ -23,11 +23,17 @@ public class IncidentReportService : IIncidentReportService
         _logger = logger;
     }
 
+    private async Task EnsureSchemasAsync()
+    {
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+    }
+
     public async Task<ApiResponse<IncidentReportDto>> CreateIncidentAsync(int userId, CreateIncidentReportDto dto)
     {
         try
         {
-            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+            await EnsureSchemasAsync();
 
             var elderly = await _context.ElderlyMembers
                 .AsNoTracking()
@@ -116,10 +122,17 @@ public class IncidentReportService : IIncidentReportService
                 await _context.SaveChangesAsync();
             }
 
-            // Load navigations for response
-            await _context.Entry(incident).Reference(i => i.Elderly).LoadAsync();
-            await _context.Entry(incident).Reference(i => i.ReportedByNavigation).LoadAsync();
-            await _context.Entry(incident).Reference(i => i.IncidentDefinition).LoadAsync();
+            // Populate already-loaded navigations without extra DB roundtrips when possible
+            incident.Elderly ??= elderly;
+            if (creator != null) incident.ReportedByNavigation ??= creator;
+            incident.IncidentDefinition ??= definition;
+            if (OperationsSchema.IsSqlServerProvider(_context))
+            {
+                if (incident.Elderly == null) await _context.Entry(incident).Reference(i => i.Elderly).LoadAsync();
+                if (incident.ReportedByNavigation == null) await _context.Entry(incident).Reference(i => i.ReportedByNavigation).LoadAsync();
+                if (incident.IncidentDefinition == null && incident.IncidentDefinitionId.HasValue)
+                    await _context.Entry(incident).Reference(i => i.IncidentDefinition).LoadAsync();
+            }
 
             return ApiResponse<IncidentReportDto>.Ok(MapToDto(incident), "Tạo sự cố thành công.");
         }
@@ -134,7 +147,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
-            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+            await EnsureSchemasAsync();
 
             var query = _context.IncidentReports
                 .Include(i => i.Elderly)
@@ -229,7 +242,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
-            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+            await EnsureSchemasAsync();
 
             var incident = await _context.IncidentReports
                 .Include(i => i.Elderly)
@@ -258,6 +271,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
+            await EnsureSchemasAsync();
             var incident = await _context.IncidentReports
                 .Include(i => i.Elderly)
                 .Include(i => i.ReportedByNavigation)
@@ -277,16 +291,17 @@ public class IncidentReportService : IIncidentReportService
                 return ApiResponse<IncidentReportDto>.Fail($"Mức độ nghiêm trọng không hợp lệ. Chấp nhận: {string.Join(", ", IncidentSeverities.All)}");
             }
 
+            IncidentDefinition? loadedDef = null;
             if (dto.IncidentDefinitionId.HasValue)
             {
-                var def = await _context.IncidentDefinitions
+                loadedDef = await _context.IncidentDefinitions
                     .AsNoTracking()
                     .FirstOrDefaultAsync(d => d.DefinitionId == dto.IncidentDefinitionId.Value);
-                if (def == null)
+                if (loadedDef == null)
                 {
                     return ApiResponse<IncidentReportDto>.Fail("Loại sự cố chuẩn được chọn không tồn tại.");
                 }
-                incident.IncidentDefinitionId = def.DefinitionId;
+                incident.IncidentDefinitionId = loadedDef.DefinitionId;
             }
 
             incident.IncidentType = dto.IncidentType.Trim();
@@ -303,11 +318,14 @@ public class IncidentReportService : IIncidentReportService
             }
 
             // Chi tiết xử lý / chuyển viện (SRS 3.9.1) — chỉ ghi khi client gửi lên
+            User? loadedHandler = null;
             if (dto.HandledBy.HasValue)
             {
-                var handlerOk = await _context.Users.AnyAsync(u => u.UserId == dto.HandledBy.Value && u.IsActive
-                    && u.Roles.Any(r => r.RoleName == "Staff" || r.RoleName == "Center" || r.RoleName == "CenterManager" || r.RoleName == "Admin"));
-                if (!handlerOk)
+                loadedHandler = await _context.Users
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.UserId == dto.HandledBy.Value && u.IsActive
+                        && u.Roles.Any(r => r.RoleName == "Staff" || r.RoleName == "Center" || r.RoleName == "CenterManager" || r.RoleName == "Admin"));
+                if (loadedHandler == null)
                 {
                     return ApiResponse<IncidentReportDto>.Fail("Người xử lý không hợp lệ.");
                 }
@@ -324,8 +342,15 @@ public class IncidentReportService : IIncidentReportService
 
             // Lưu ý: Không cập nhật IsSupplyConfirmed qua API update thông thường
             await _context.SaveChangesAsync();
-            await _context.Entry(incident).Reference(i => i.HandledByNavigation).LoadAsync();
-            await _context.Entry(incident).Reference(i => i.IncidentDefinition).LoadAsync();
+            if (loadedHandler != null) incident.HandledByNavigation = loadedHandler;
+            if (loadedDef != null) incident.IncidentDefinition = loadedDef;
+            if (OperationsSchema.IsSqlServerProvider(_context))
+            {
+                if (incident.HandledByNavigation == null && incident.HandledBy.HasValue)
+                    await _context.Entry(incident).Reference(i => i.HandledByNavigation).LoadAsync();
+                if (incident.IncidentDefinition == null && incident.IncidentDefinitionId.HasValue)
+                    await _context.Entry(incident).Reference(i => i.IncidentDefinition).LoadAsync();
+            }
 
             return ApiResponse<IncidentReportDto>.Ok(MapToDto(incident), "Cập nhật thông tin sự cố thành công.");
         }
@@ -346,7 +371,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
-            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+            await EnsureSchemasAsync();
 
             var incident = await _context.IncidentReports
                 .Include(i => i.Elderly)
@@ -406,6 +431,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
+            await EnsureSchemasAsync();
             var incident = await _context.IncidentReports
                 .Include(i => i.Elderly)
                 .Include(i => i.ReportedByNavigation)
@@ -443,6 +469,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
+            await EnsureSchemasAsync();
             var incident = await _context.IncidentReports.FirstOrDefaultAsync(i => i.IncidentId == incidentId);
             if (incident == null)
             {
@@ -475,7 +502,7 @@ public class IncidentReportService : IIncidentReportService
     {
         try
         {
-            await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+            await EnsureSchemasAsync();
 
             var actor = await _context.Users
                 .Include(u => u.Roles)
@@ -586,12 +613,17 @@ public class IncidentReportService : IIncidentReportService
             }
 
             await _context.SaveChangesAsync();
-            await _context.Entry(incident).Reference(i => i.DecisionByNavigation).LoadAsync();
-            if (incident.DecisionByNavigation != null)
+            incident.DecisionByNavigation ??= decisionMaker;
+            incident.HandledByNavigation ??= actor;
+            if (OperationsSchema.IsSqlServerProvider(_context))
             {
-                await _context.Entry(incident.DecisionByNavigation).Reference(u => u.StaffProfile).LoadAsync();
+                if (incident.DecisionByNavigation == null && incident.DecisionBy.HasValue)
+                    await _context.Entry(incident).Reference(i => i.DecisionByNavigation).LoadAsync();
+                if (incident.DecisionByNavigation != null && incident.DecisionByNavigation.StaffProfile == null)
+                    await _context.Entry(incident.DecisionByNavigation).Reference(u => u.StaffProfile).LoadAsync();
+                if (incident.HandledByNavigation == null && incident.HandledBy.HasValue)
+                    await _context.Entry(incident).Reference(i => i.HandledByNavigation).LoadAsync();
             }
-            await _context.Entry(incident).Reference(i => i.HandledByNavigation).LoadAsync();
 
             var decisionLabel = MedicalDecisions.Label(decision) ?? decision;
             await CareLogShared.NotifyFamilyAsync(
@@ -628,7 +660,7 @@ public class IncidentReportService : IIncidentReportService
 
     public async Task<ApiResponse<List<MedicalStaffOptionDto>>> GetMedicalStaffOptionsAsync()
     {
-        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        await EnsureSchemasAsync();
 
         var users = await _context.Users
             .Include(u => u.Roles)
@@ -698,6 +730,8 @@ public class IncidentReportService : IIncidentReportService
 
     public async Task<ApiResponse<List<SupplyOptionDto>>> GetSupplyOptionsAsync(string? search = null)
     {
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
         var query = _context.MedicalSupplies
             .Where(s => s.IsActive)
             .AsNoTracking()
@@ -716,8 +750,10 @@ public class IncidentReportService : IIncidentReportService
                 SupplyId = s.SupplyId,
                 SupplyName = s.SupplyName,
                 Unit = s.Unit,
+                MinimumStock = s.MinimumStock,
                 QuantityInStock = s.QuantityInStock,
-                UnitPrice = s.UnitPrice
+                UnitPrice = s.UnitPrice,
+                ExpiryDate = s.ExpiryDate
             })
             .ToListAsync();
 

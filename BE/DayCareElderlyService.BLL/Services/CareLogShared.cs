@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.DTOs.CareLog;
+using DayCareElderlyService.BLL.DTOs.IncidentReport;
 using DayCareElderlyService.Models.Data;
 using DayCareElderlyService.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -105,6 +106,8 @@ public static class CareLogShared
         HandlingActions = incident.HandlingActions,
         HospitalName = incident.HospitalName,
         HospitalTransferAt = incident.HospitalTransferAt,
+        HospitalEscort = incident.HospitalEscort,
+        PhotoUrls = IncidentReportService.ParsePhotoUrls(incident.PhotoUrls),
         SupplyChargeAmount = incident.SupplyChargeAmount,
         IncidentDefinitionId = incident.IncidentDefinitionId,
         DefinitionCriteria = incident.IncidentDefinition?.Criteria,
@@ -118,6 +121,26 @@ public static class CareLogShared
         DecisionNotes = incident.DecisionNotes,
         DecisionAt = incident.DecisionAt
     };
+
+    /// <summary>Danh sách vật tư đã dùng cho một sự cố (dùng chung cho Staff/Center và Family)</summary>
+    public static IQueryable<IncidentSupplyUsageDto> SupplyUsageQuery(AppDbContext context, int incidentId) =>
+        context.SupplyTransactions
+            .AsNoTracking()
+            .Where(t => t.IncidentId == incidentId)
+            .OrderByDescending(t => t.OccurredAt)
+            .Select(t => new IncidentSupplyUsageDto
+            {
+                SupplyTransactionId = t.SupplyTransactionId,
+                SupplyId = t.SupplyId,
+                SupplyName = t.Supply.SupplyName,
+                Unit = t.Supply.Unit,
+                Quantity = t.Quantity,
+                UnitPrice = t.UnitPrice ?? 0,
+                Amount = (t.UnitPrice ?? 0) * t.Quantity,
+                OccurredAt = t.OccurredAt,
+                RecordedByName = t.RecordedByNavigation.FullName,
+                Notes = t.Notes
+            });
 
     public static DoseDto ToDoseDto(MedicationRecord record) => new()
     {

@@ -3,13 +3,37 @@
  * Kiểm tra các ca kịch bản chính, ca ngoại lệ và tính toàn vẹn phụ phí trên client.
  */
 
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import {
   calculateItemAmount,
   calculateTotalSupplyCharges,
   validateStockDeduction,
   evaluateExpiryRisk,
   aggregateSupplyChargesByElderly,
-} from "./incidentSupplyCalculations";
+} from "./incidentSupplyCalculations.ts";
+
+const expect = <T>(actual: T) => ({
+  toBe(expected: T) {
+    assert.strictEqual(actual, expected);
+  },
+  toBeUndefined() {
+    assert.strictEqual(actual, undefined);
+  },
+  toContain(substr: string) {
+    assert.ok(String(actual).includes(substr), `Expected "${actual}" to contain "${substr}"`);
+  },
+  toHaveLength(len: number) {
+    assert.ok(Array.isArray(actual) && actual.length === len, `Expected array of length ${len}, got ${Array.isArray(actual) ? actual.length : actual}`);
+  },
+});
+
+const localYmd = (offsetDays: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 describe("Incident Supply Calculations & Business Rule Tests (WF-05 / F-14)", () => {
   describe("calculateItemAmount", () => {
@@ -129,6 +153,16 @@ describe("Incident Supply Calculations & Business Rule Tests (WF-05 / F-14)", ()
       const evalResult = evaluateExpiryRisk(safeDate.toISOString());
       expect(evalResult.status).toBe("Good");
       expect(evalResult.isSafeToUse).toBe(true);
+    });
+
+    it("should parse DateOnly YYYY-MM-DD strings from BE accurately in local calendar", () => {
+      const expired = evaluateExpiryRisk(localYmd(-1));
+      expect(expired.status).toBe("Expired");
+      expect(expired.isSafeToUse).toBe(false);
+
+      const critical = evaluateExpiryRisk(localYmd(2));
+      expect(critical.status).toBe("Critical");
+      expect(critical.isSafeToUse).toBe(true);
     });
   });
 
