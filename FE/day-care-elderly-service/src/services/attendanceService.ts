@@ -7,11 +7,14 @@ export interface AttendanceItem {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  status: string;
+  isCheckInConfirmed: boolean;
+  isCheckOutConfirmed: boolean;
+  hasApprovedShuttle: boolean;
   isDropoffConfirmationRequired: boolean;
   dropoffConfirmStatus: "Pending" | "Confirmed" | "AutoConfirmed" | null;
   dropoffConfirmDeadline: string | null;
   dropoffConfirmedAt: string | null;
-  status: string;
 }
 
 export type AttendanceDetail = AttendanceItem;
@@ -25,36 +28,18 @@ export interface PickupPerson {
   idCardLast4: string;
 }
 
-/** BR-HO: bàn giao cụ tại nhà khi đi xe đưa đón của trung tâm */
-export type HandoverDirection = "Pickup" | "Dropoff";
-export type HandoverConfirmStatus = "Pending" | "Confirmed" | "AutoConfirmed" | "Disputed";
-
-export interface HomeHandover {
-  handoverId: number;
-  elderlyId: number;
-  elderlyName: string;
-  handoverDate: string;
-  direction: HandoverDirection;
-  handedAt: string;
-  handledBy: number;
-  handledByName: string;
-  notes: string | null;
-  confirmStatus: HandoverConfirmStatus;
-  confirmDeadline: string;
-  confirmedAt: string | null;
-  confirmedByName: string | null;
-  disputeReason: string | null;
-}
-
-export const HANDOVER_DIRECTION_LABEL: Record<HandoverDirection, string> = {
-  Pickup: "Đón tại nhà",
-  Dropoff: "Trả về nhà",
-};
-
-export const HANDOVER_STATUS: Record<HandoverConfirmStatus, { label: string; className: string }> = {
+export const DROPOFF_STATUS: Record<string, { label: string; className: string }> = {
   Pending: { label: "Chờ gia đình xác nhận", className: "bg-amber-50 text-amber-700" },
   Confirmed: { label: "Gia đình đã xác nhận", className: "bg-teal-50 text-teal-700" },
   AutoConfirmed: { label: "Tự xác nhận (quá hạn)", className: "bg-slate-100 text-slate-600" },
+};
+
+/** Alias tương thích màn CenterShuttleView cũ */
+export type HandoverConfirmStatus = "Pending" | "Confirmed" | "AutoConfirmed" | "Disputed";
+export const HANDOVER_STATUS: Record<HandoverConfirmStatus, { label: string; className: string }> = {
+  Pending: DROPOFF_STATUS.Pending,
+  Confirmed: DROPOFF_STATUS.Confirmed,
+  AutoConfirmed: DROPOFF_STATUS.AutoConfirmed,
   Disputed: { label: "Gia đình báo sai", className: "bg-rose-50 text-rose-700" },
 };
 
@@ -73,14 +58,30 @@ const attendanceService = {
     const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-in", { elderlyId });
     return response.data;
   },
-  /** BR-30: kèm người đón + 4 số cuối CCCD; overrideReason khi giao cho người ngoài danh sách; toShuttle khi giao cho xe đưa đón (BR-HO-01) */
-  async checkOut(elderlyId: number, pickup?: { pickupPersonId?: number; idCardLast4?: string; overrideReason?: string; toShuttle?: boolean }) {
-    const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, ...pickup });
+  async markAbsent(elderlyId: number) {
+    const response = await api.post<ApiResponse<unknown>>("/api/attendance/mark-absent", { elderlyId });
     return response.data;
   },
-  /** Staff phụ trách nhóm: sửa giờ check-in/out (bắt buộc lý do) */
+  async undo(elderlyId: number) {
+    const response = await api.post<ApiResponse<unknown>>("/api/attendance/undo", { elderlyId });
+    return response.data;
+  },
+  async confirmCheckIn() {
+    const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/confirm-check-in");
+    return response.data;
+  },
+  /** Checkout thường hoặc checkout xe đưa đón (toShuttle). */
+  async checkOut(elderlyId: number, toShuttle = false) {
+    const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, toShuttle });
+    return response.data;
+  },
+  async confirmCheckOut() {
+    const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/confirm-check-out");
+    return response.data;
+  },
   async correct(attendanceId: number, body: {
-    checkInAt: string;
+    status?: string;
+    checkInAt?: string;
     checkOutAt?: string;
     clearCheckOut?: boolean;
   }) {
@@ -99,27 +100,6 @@ const attendanceService = {
     const response = await api.get<ApiResponse<AttendanceDetail>>(`/api/attendance/${attendanceId}`);
     return response.data.data;
   },
-  /** Nhân viên / Quản lý: các lượt bàn giao tại nhà trong ngày */
-  async getHomeHandovers(date?: string) {
-    const response = await api.get<ApiResponse<HomeHandover[]>>("/api/attendance/home-handovers", { params: { date } });
-    return response.data.data ?? [];
-  },
-  /** Nhân viên: đã đón cụ tại nhà / đã trả cụ về nhà */
-  async createHomeHandover(elderlyId: number, direction: HandoverDirection, notes?: string) {
-    const response = await api.post<ApiResponse<HomeHandover>>("/api/attendance/home-handovers", { elderlyId, direction, notes });
-    return response.data;
-  },
-  /** Gia đình: các lượt bàn giao của cụ nhà mình */
-  async getMyHomeHandovers(date?: string) {
-    const response = await api.get<ApiResponse<HomeHandover[]>>("/api/family/home-handovers", { params: { date } });
-    return response.data.data ?? [];
-  },
-  /** Gia đình: xác nhận (agree) hoặc báo sai (kèm lý do) */
-  async confirmHomeHandover(handoverId: number, agree: boolean, reason?: string) {
-    const response = await api.post<ApiResponse<HomeHandover>>(`/api/family/home-handovers/${handoverId}/confirm`, { agree, reason });
-    return response.data;
-  },
-  /** Gia đình: xác nhận đã nhận cụ về nhà (checkout theo SHUTTLE approved) */
   async confirmDropoff(attendanceId: number, agree: boolean) {
     const response = await api.post<ApiResponse<AttendanceDetail>>(`/api/attendance/${attendanceId}/dropoff-confirm`, { agree });
     return response.data;

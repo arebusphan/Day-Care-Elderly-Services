@@ -68,33 +68,46 @@ public class AttendanceService : IAttendanceService
             return FailCheckIn(403, assignError);
 
         var existed = await _context.AttendanceRecords
-            .AsNoTracking()
             .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
 
-        if (existed != null)
-        {
+        if (existed != null && existed.IsCheckInConfirmed)
             return ConflictCheckIn();
-        }
 
         var registration = await FindValidRegistrationForDateAsync(request.ElderlyId, today);
         if (registration == null)
-        {
             return FailCheckIn(400, NoValidRegistrationMessage);
-        }
 
-        var record = new AttendanceRecord
+        AttendanceRecord record;
+        if (existed != null)
         {
-            ElderlyId = request.ElderlyId,
-            RegistrationId = registration.RegistrationId,
-            AttendanceDate = today,
-            Status = "Present",
-            CheckInAt = now,
-            CheckInTime = TimeOnly.FromDateTime(now),
-            CheckedInBy = userId,
-            CreatedAt = now
-        };
-
-        await _context.AttendanceRecords.AddAsync(record);
+            // Đổi từ Vắng (draft) → Có mặt
+            record = existed;
+            record.Status = "Present";
+            record.CheckInAt = now;
+            record.CheckInTime = TimeOnly.FromDateTime(now);
+            record.CheckedInBy = userId;
+            record.RegistrationId = registration.RegistrationId;
+            record.IsCheckInConfirmed = false;
+            record.UpdatedAt = now;
+            record.UpdatedBy = userId;
+        }
+        else
+        {
+            record = new AttendanceRecord
+            {
+                ElderlyId = request.ElderlyId,
+                RegistrationId = registration.RegistrationId,
+                AttendanceDate = today,
+                Status = "Present",
+                CheckInAt = now,
+                CheckInTime = TimeOnly.FromDateTime(now),
+                CheckedInBy = userId,
+                IsCheckInConfirmed = false,
+                IsCheckOutConfirmed = false,
+                CreatedAt = now
+            };
+            await _context.AttendanceRecords.AddAsync(record);
+        }
 
         try
         {
@@ -106,24 +119,18 @@ public class AttendanceService : IAttendanceService
             return ConflictCheckIn();
         }
 
-        await AuditLogWriter.WriteAsync(_context, userId, "CHECK_IN", nameof(AttendanceRecord), record.AttendanceId.ToString(), new
+        await AuditLogWriter.WriteAsync(_context, userId, "CHECK_IN_DRAFT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new
         {
             record.ElderlyId,
             record.RegistrationId,
             record.AttendanceDate
         });
-
-        // WF-02 / SRS 3.6.1: báo gia đình khi cụ đến trung tâm
-        await CareLogShared.NotifyFamilyAsync(_context, elderly.ElderlyId,
-            $"{elderly.FullName} đã đến trung tâm",
-            $"Điểm danh vào lúc {now:HH:mm} ngày {now:dd/MM/yyyy}.",
-            "Attendance", nameof(AttendanceRecord), record.AttendanceId);
         await _context.SaveChangesAsync();
 
         return new AttendanceActionResult<CheckInResponseDto>
         {
             StatusCode = 200,
-            Body = ApiResponse<CheckInResponseDto>.Ok(MapCheckIn(record), "Check-in thành công.")
+            Body = ApiResponse<CheckInResponseDto>.Ok(MapCheckIn(record), "Đã ghi nhận check-in (chưa gửi thông báo). Nhấn \"Xác nhận điểm danh\" khi hoàn tất.")
         };
     }
 
@@ -166,65 +173,32 @@ public class AttendanceService : IAttendanceService
         var record = await _context.AttendanceRecords
             .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
 
-        if (record == null || record.CheckInAt == null)
-        {
-            return FailCheckOut(400, "Người cao tuổi chưa được check-in trong ngày hôm nay. Không thể check-out.");
-        }
+        if (record == null)
+            return FailCheckOut(400, "Người cao tuổi chưa được điểm danh trong ngày hôm nay. Không thể check-out.");
+
+        if (!record.IsCheckInConfirmed)
+            return FailCheckOut(400, "Chưa xác nhận điểm danh. Hãy nhấn \"Xác nhận điểm danh\" trước khi check-out.");
 
         if (record.CheckOutAt != null)
-        {
             return FailCheckOut(409, "Người cao tuổi đã được check-out trong ngày hôm nay.");
-        }
 
-        if (now < record.CheckInAt.Value)
+        // Vắng vẫn cho checkout (tới muộn / về sau): nếu chưa có giờ vào thì lấy giờ checkout.
+        if (record.CheckInAt == null)
+        {
+            record.CheckInAt = now;
+            record.CheckInTime = TimeOnly.FromDateTime(now);
+        }
+        else if (now < record.CheckInAt.Value)
         {
             return FailCheckOut(400, "Thời gian check-out không hợp lệ (phải sau hoặc bằng thời gian check-in).");
         }
 
-        // BR-30 / R2 (Design Brief): chỉ giao cụ cho người trong danh sách được đón, đối chiếu 4 số cuối CCCD.
-        // Không khớp → chặn, trừ khi nhân viên ghi lý do ngoại lệ (gia đình + quản lý được cảnh báo ngay).
-        var pickupPersons = await _context.AuthorizedPickupPersons
-            .Where(p => p.ElderlyId == request.ElderlyId && p.IsActive)
-            .ToListAsync();
-        string? pickupLabel = null;
-        var unverifiedOverride = false;
-        if (request.ToShuttle)
-        {
-            // BR-HO-01: giao cho xe đưa đón của trung tâm; gia đình xác nhận khi nhân viên trả cụ về nhà
-            pickupLabel = "xe đưa đón của trung tâm";
-            record.Notes = "Giao cho xe đưa đón của trung tâm.";
-        }
-        else if (pickupPersons.Count > 0)
-        {
-            var chosen = pickupPersons.FirstOrDefault(p => p.PickupPersonId == request.PickupPersonId);
-            if (chosen != null && string.Equals(chosen.IdCardLast4, request.IdCardLast4?.Trim(), StringComparison.Ordinal))
-            {
-                record.PickupPersonId = chosen.PickupPersonId;
-                pickupLabel = $"{chosen.FullName}{(chosen.Relationship == null ? "" : $" ({chosen.Relationship})")}";
-            }
-            else if (!string.IsNullOrWhiteSpace(request.OverrideReason))
-            {
-                unverifiedOverride = true;
-                record.Notes = $"Đón không xác minh: {request.OverrideReason.Trim()}";
-            }
-            else
-            {
-                return FailCheckOut(400, chosen == null
-                    ? "Vui lòng chọn người đón trong danh sách được ủy quyền."
-                    : "4 số cuối CCCD không khớp với người được ủy quyền. Hãy gọi người liên hệ chính của gia đình.");
-            }
-        }
-        else
-        {
-            record.Notes = "Gia đình chưa đăng ký người được đón.";
-        }
+        var hasShuttle = await HasApprovedShuttleAsync(record.ElderlyId);
+        if (request.ToShuttle && !hasShuttle)
+            return FailCheckOut(400, "Người cao tuổi chưa có đăng ký xe đưa đón (SHUTTLE) đã duyệt.");
 
-        // Gia đình xác nhận đã về nhà (theo dịch vụ xe đưa đón SHUTTLE đã được duyệt)
-        List<int> shuttleConfirmFamilyUserIds = new();
-        shuttleConfirmFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
-        record.IsDropoffConfirmationRequired = shuttleConfirmFamilyUserIds.Count > 0;
-
-        // Reset mặc định
+        // Chỉ khi bấm "Checkout xe đưa đón" + có SHUTTLE approved → cần family confirm
+        record.IsDropoffConfirmationRequired = request.ToShuttle && hasShuttle;
         record.DropoffConfirmStatus = null;
         record.DropoffConfirmDeadline = null;
         record.DropoffConfirmedAt = null;
@@ -232,98 +206,302 @@ public class AttendanceService : IAttendanceService
 
         if (record.IsDropoffConfirmationRequired)
         {
+            record.Notes = "Giao cho xe đưa đón của trung tâm.";
             var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
             record.DropoffConfirmDeadline = deadline;
-            if (now >= deadline)
-            {
-                record.DropoffConfirmStatus = "AutoConfirmed";
+            record.DropoffConfirmStatus = now >= deadline ? "AutoConfirmed" : "Pending";
+            if (record.DropoffConfirmStatus == "AutoConfirmed")
                 record.DropoffConfirmedAt = now;
-                record.DropoffConfirmedBy = null;
-            }
-            else
-            {
-                record.DropoffConfirmStatus = "Pending";
-            }
+        }
+        else
+        {
+            record.Notes = null;
         }
 
         record.CheckOutAt = now;
         record.CheckOutTime = TimeOnly.FromDateTime(now);
         record.CheckedOutBy = userId;
         record.Status = "CheckedOut";
+        record.IsCheckOutConfirmed = false;
 
         await _context.SaveChangesAsync();
-        await AuditLogWriter.WriteAsync(_context, userId, "CHECK_OUT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new
+        await AuditLogWriter.WriteAsync(_context, userId, "CHECK_OUT_DRAFT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new
         {
             record.ElderlyId,
             record.AttendanceDate,
-            record.PickupPersonId,
-            UnverifiedOverride = unverifiedOverride,
-            request.ToShuttle
+            request.ToShuttle,
+            record.IsDropoffConfirmationRequired
         });
-
-        // WF-02: báo gia đình khi cụ rời trung tâm (kèm người đón)
-        var elderlyName = await _context.ElderlyMembers
-            .Where(e => e.ElderlyId == record.ElderlyId)
-            .Select(e => e.FullName)
-            .FirstOrDefaultAsync() ?? "Người cao tuổi";
-        await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId,
-            $"{elderlyName} đã rời trung tâm",
-            $"Điểm danh ra lúc {now:HH:mm} ngày {now:dd/MM/yyyy}."
-                + (pickupLabel != null ? $" Người đón: {pickupLabel}." : string.Empty),
-            "Attendance", nameof(AttendanceRecord), record.AttendanceId);
-
-        // Gia đình có đăng ký xe đưa đón → gửi noti để xác nhận đã về nhà
-        if (record.IsDropoffConfirmationRequired &&
-            (record.DropoffConfirmStatus == "Pending" || record.DropoffConfirmStatus == "AutoConfirmed"))
-        {
-            var title = record.DropoffConfirmStatus == "Pending" ? "Xác nhận đã về nhà" : "Đã tự xác nhận đã về nhà";
-            var deadlineText = record.DropoffConfirmDeadline?.ToString("HH:mm") ?? "21:00";
-            var message = record.DropoffConfirmStatus == "Pending"
-                ? $"{elderlyName} đã checkout lúc {now:HH:mm} ngày {now:dd/MM/yyyy}. Vui lòng xác nhận đã nhận cụ về nhà trước {deadlineText}."
-                : $"{elderlyName} đã được hệ thống tự xác nhận đã về nhà do quá hạn {deadlineText}.";
-
-            await CareLogShared.AddNotificationsAsync(
-                _context,
-                shuttleConfirmFamilyUserIds,
-                title,
-                message,
-                "DropoffConfirm",
-                "Attendance",
-                record.AttendanceId
-            );
-        }
-
-        if (unverifiedOverride)
-        {
-            var warn = $"{elderlyName} được giao cho người KHÔNG có trong danh sách được đón. Lý do: {request.OverrideReason!.Trim()}";
-            await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId, "Cảnh báo đón cụ", warn, "PickupAlert", nameof(AttendanceRecord), record.AttendanceId);
-            await CareLogShared.NotifyManagersAsync(_context, "Cảnh báo đón cụ", warn, "PickupAlert", nameof(AttendanceRecord), record.AttendanceId);
-        }
-
-        // BR-34: đón sau 19:30 → ghi sự cố đón trễ
-        if (!request.ToShuttle && TimeOnly.FromDateTime(now) > new TimeOnly(19, 30))
-        {
-            var late = new IncidentReport
-            {
-                ElderlyId = record.ElderlyId,
-                ReportedBy = userId,
-                IncidentType = "LATE_PICKUP",
-                Severity = "Low",
-                Description = $"Gia đình đón trễ lúc {now:HH:mm} (sau giờ đóng cửa 19:30).",
-                OccurredAt = now,
-                ReportedAt = now,
-                Status = "Open"
-            };
-            await _context.IncidentReports.AddAsync(late);
-            await CareLogShared.NotifyManagersAsync(_context, $"Đón trễ: {elderlyName}", late.Description, "Incident", nameof(IncidentReport), null);
-        }
-
         await _context.SaveChangesAsync();
 
         return new AttendanceActionResult<CheckOutResponseDto>
         {
             StatusCode = 200,
-            Body = ApiResponse<CheckOutResponseDto>.Ok(MapCheckOut(record), "Check-out thành công.")
+            Body = ApiResponse<CheckOutResponseDto>.Ok(MapCheckOut(record), "Đã ghi nhận check-out (chưa gửi thông báo). Nhấn \"Xác nhận checkout\" khi hoàn tất.")
+        };
+    }
+
+    public async Task<AttendanceActionResult<CheckInResponseDto>> MarkAbsentAsync(int userId, MarkAbsentRequestDto request)
+    {
+        var user = await _context.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return FailCheckIn(401, "Không xác thực được người dùng. Vui lòng đăng nhập lại.");
+        if (!user.IsActive) return FailCheckIn(403, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        if (!HasRole(user, "Staff")) return FailCheckIn(403, "Chỉ nhân viên chăm sóc mới được điểm danh.");
+
+        var elderly = await _context.ElderlyMembers.FirstOrDefaultAsync(e => e.ElderlyId == request.ElderlyId);
+        if (elderly == null) return FailCheckIn(400, "Không tìm thấy người cao tuổi.");
+        if (!elderly.IsActive) return FailCheckIn(400, "Hồ sơ người cao tuổi không còn hoạt động.");
+
+        var today = VietnamTime.Today;
+        var now = VietnamTime.Now;
+        var assignError = await EnsureStaffCanAttendAsync(user, request.ElderlyId, today);
+        if (assignError != null) return FailCheckIn(403, assignError);
+
+        var registration = await FindValidRegistrationForDateAsync(request.ElderlyId, today);
+        if (registration == null) return FailCheckIn(400, NoValidRegistrationMessage);
+
+        var record = await _context.AttendanceRecords
+            .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
+
+        if (record != null && record.IsCheckInConfirmed)
+            return FailCheckIn(409, "Điểm danh đã xác nhận. Dùng nút Sửa để đổi trạng thái.");
+
+        if (record == null)
+        {
+            record = new AttendanceRecord
+            {
+                ElderlyId = request.ElderlyId,
+                RegistrationId = registration.RegistrationId,
+                AttendanceDate = today,
+                Status = "Absent",
+                CheckInAt = null,
+                CheckInTime = null,
+                CheckedInBy = userId,
+                IsCheckInConfirmed = false,
+                IsCheckOutConfirmed = false,
+                CreatedAt = now
+            };
+            await _context.AttendanceRecords.AddAsync(record);
+        }
+        else
+        {
+            record.Status = "Absent";
+            record.CheckInAt = null;
+            record.CheckInTime = null;
+            record.CheckedInBy = userId;
+            record.RegistrationId = registration.RegistrationId;
+            record.IsCheckInConfirmed = false;
+            record.UpdatedAt = now;
+            record.UpdatedBy = userId;
+        }
+
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "MARK_ABSENT_DRAFT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new { record.ElderlyId });
+        await _context.SaveChangesAsync();
+
+        return new AttendanceActionResult<CheckInResponseDto>
+        {
+            StatusCode = 200,
+            Body = ApiResponse<CheckInResponseDto>.Ok(MapCheckIn(record), "Đã ghi nhận vắng (chưa gửi thông báo).")
+        };
+    }
+
+    public async Task<AttendanceActionResult<AttendanceDetailDto>> UndoAsync(int userId, UndoAttendanceRequestDto request)
+    {
+        var user = await _context.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return FailDetail(401, "Không xác thực được người dùng. Vui lòng đăng nhập lại.");
+        if (!user.IsActive) return FailDetail(403, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        if (!HasRole(user, "Staff")) return FailDetail(403, "Chỉ nhân viên chăm sóc mới được hoàn tác điểm danh.");
+
+        var today = VietnamTime.Today;
+        var assignError = await EnsureStaffCanAttendAsync(user, request.ElderlyId, today);
+        if (assignError != null) return FailDetail(403, assignError);
+
+        var record = await _context.AttendanceRecords
+            .Include(a => a.Elderly)
+            .FirstOrDefaultAsync(a => a.ElderlyId == request.ElderlyId && a.AttendanceDate == today);
+
+        if (record == null)
+            return FailDetail(404, "Không có thao tác điểm danh để hoàn tác.");
+
+        // Ưu tiên hoàn tác checkout draft
+        if (record.CheckOutAt != null && !record.IsCheckOutConfirmed)
+        {
+            record.CheckOutAt = null;
+            record.CheckOutTime = null;
+            record.CheckedOutBy = null;
+            record.Status = record.CheckInAt == null ? "Absent" : "Present";
+            record.IsDropoffConfirmationRequired = false;
+            record.DropoffConfirmStatus = null;
+            record.DropoffConfirmDeadline = null;
+            record.DropoffConfirmedAt = null;
+            record.DropoffConfirmedBy = null;
+            record.Notes = null;
+            record.UpdatedAt = VietnamTime.Now;
+            record.UpdatedBy = userId;
+            await _context.SaveChangesAsync();
+            await AuditLogWriter.WriteAsync(_context, userId, "UNDO_CHECK_OUT_DRAFT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new { record.ElderlyId });
+            await _context.SaveChangesAsync();
+            return new AttendanceActionResult<AttendanceDetailDto>
+            {
+                StatusCode = 200,
+                Body = ApiResponse<AttendanceDetailDto>.Ok(MapDetail(record), "Đã hoàn tác check-out.")
+            };
+        }
+
+        if (record.IsCheckOutConfirmed)
+            return FailDetail(400, "Check-out đã xác nhận. Dùng nút Sửa để chỉnh.");
+
+        if (!record.IsCheckInConfirmed)
+        {
+            _context.AttendanceRecords.Remove(record);
+            await _context.SaveChangesAsync();
+            await AuditLogWriter.WriteAsync(_context, userId, "UNDO_CHECK_IN_DRAFT", nameof(AttendanceRecord), record.AttendanceId.ToString(), new { request.ElderlyId });
+            await _context.SaveChangesAsync();
+            return new AttendanceActionResult<AttendanceDetailDto>
+            {
+                StatusCode = 200,
+                Body = ApiResponse<AttendanceDetailDto>.Ok(new AttendanceDetailDto
+                {
+                    ElderlyId = request.ElderlyId,
+                    AttendanceDate = today,
+                    Status = "Undone"
+                }, "Đã hoàn tác điểm danh.")
+            };
+        }
+
+        return FailDetail(400, "Điểm danh đã xác nhận. Dùng nút Sửa để chỉnh (tới muộn / đổi trạng thái).");
+    }
+
+    public async Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckInAsync(int userId)
+    {
+        var user = await _context.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return FailBatch(401, "Không xác thực được người dùng. Vui lòng đăng nhập lại.");
+        if (!user.IsActive) return FailBatch(403, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        if (!HasRole(user, "Staff")) return FailBatch(403, "Chỉ nhân viên chăm sóc mới được xác nhận điểm danh.");
+
+        var today = VietnamTime.Today;
+        var now = VietnamTime.Now;
+        var myElderlyIds = await GetStaffAssignedElderlyIdsAsync(user.UserId, today);
+        if (myElderlyIds.Count == 0)
+            return FailBatch(400, "Bạn không có người cao tuổi được phân công hôm nay.");
+
+        var drafts = await _context.AttendanceRecords
+            .Include(a => a.Elderly)
+            .Where(a => a.AttendanceDate == today && !a.IsCheckInConfirmed && myElderlyIds.Contains(a.ElderlyId))
+            .ToListAsync();
+
+        if (drafts.Count == 0)
+            return FailBatch(400, "Không có bản ghi điểm danh nào chờ xác nhận.");
+
+        foreach (var record in drafts)
+        {
+            record.IsCheckInConfirmed = true;
+            record.UpdatedAt = now;
+            record.UpdatedBy = userId;
+
+            var name = record.Elderly?.FullName ?? "Người cao tuổi";
+            if (record.Status == "Absent")
+            {
+                await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId,
+                    $"{name} vắng mặt",
+                    $"Điểm danh: vắng mặt ngày {today:dd/MM/yyyy}.",
+                    "Attendance", nameof(AttendanceRecord), record.AttendanceId);
+            }
+            else
+            {
+                await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId,
+                    $"{name} đã đến trung tâm",
+                    $"Điểm danh vào lúc {record.CheckInAt:HH:mm} ngày {today:dd/MM/yyyy}.",
+                    "Attendance", nameof(AttendanceRecord), record.AttendanceId);
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "CONFIRM_CHECK_IN_BATCH", nameof(AttendanceRecord), today.ToString("yyyy-MM-dd"), new
+        {
+            Count = drafts.Count,
+            Ids = drafts.Select(d => d.AttendanceId).ToList()
+        });
+        await _context.SaveChangesAsync();
+
+        return new AttendanceActionResult<BatchConfirmResultDto>
+        {
+            StatusCode = 200,
+            Body = ApiResponse<BatchConfirmResultDto>.Ok(new BatchConfirmResultDto
+            {
+                ConfirmedCount = drafts.Count,
+                AttendanceIds = drafts.Select(d => d.AttendanceId).ToList()
+            }, $"Đã xác nhận điểm danh {drafts.Count} người cao tuổi và gửi thông báo gia đình.")
+        };
+    }
+
+    public async Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckOutAsync(int userId)
+    {
+        var user = await _context.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return FailBatch(401, "Không xác thực được người dùng. Vui lòng đăng nhập lại.");
+        if (!user.IsActive) return FailBatch(403, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        if (!HasRole(user, "Staff")) return FailBatch(403, "Chỉ nhân viên chăm sóc mới được xác nhận checkout.");
+
+        var today = VietnamTime.Today;
+        var now = VietnamTime.Now;
+        var myElderlyIds = await GetStaffAssignedElderlyIdsAsync(user.UserId, today);
+
+        var drafts = await _context.AttendanceRecords
+            .Include(a => a.Elderly)
+            .Where(a => a.AttendanceDate == today
+                        && a.CheckOutAt != null
+                        && !a.IsCheckOutConfirmed
+                        && myElderlyIds.Contains(a.ElderlyId))
+            .ToListAsync();
+
+        if (drafts.Count == 0)
+            return FailBatch(400, "Không có bản ghi check-out nào chờ xác nhận.");
+
+        foreach (var record in drafts)
+        {
+            record.IsCheckOutConfirmed = true;
+            record.UpdatedAt = now;
+            record.UpdatedBy = userId;
+
+            var name = record.Elderly?.FullName ?? "Người cao tuổi";
+            await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId,
+                $"{name} đã rời trung tâm",
+                $"Điểm danh ra lúc {record.CheckOutAt:HH:mm} ngày {today:dd/MM/yyyy}.",
+                "Attendance", nameof(AttendanceRecord), record.AttendanceId);
+
+            if (record.IsDropoffConfirmationRequired &&
+                (record.DropoffConfirmStatus == "Pending" || record.DropoffConfirmStatus == "AutoConfirmed"))
+            {
+                var shuttleFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
+                var deadlineText = record.DropoffConfirmDeadline?.ToString("HH:mm") ?? "21:00";
+                var title = record.DropoffConfirmStatus == "Pending" ? "Xác nhận đã về nhà" : "Đã tự xác nhận đã về nhà";
+                var message = record.DropoffConfirmStatus == "Pending"
+                    ? $"{name} đã checkout bằng xe đưa đón lúc {record.CheckOutAt:HH:mm} ngày {today:dd/MM/yyyy}. Vui lòng mở trang điểm danh và bấm \"Gia đình đã xác nhận\" trước {deadlineText}."
+                    : $"{name} đã được hệ thống tự xác nhận đã về nhà do quá hạn {deadlineText}.";
+
+                await CareLogShared.AddNotificationsAsync(
+                    _context, shuttleFamilyUserIds, title, message,
+                    "DropoffConfirm", "Attendance", record.AttendanceId);
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "CONFIRM_CHECK_OUT_BATCH", nameof(AttendanceRecord), today.ToString("yyyy-MM-dd"), new
+        {
+            Count = drafts.Count,
+            Ids = drafts.Select(d => d.AttendanceId).ToList()
+        });
+        await _context.SaveChangesAsync();
+
+        return new AttendanceActionResult<BatchConfirmResultDto>
+        {
+            StatusCode = 200,
+            Body = ApiResponse<BatchConfirmResultDto>.Ok(new BatchConfirmResultDto
+            {
+                ConfirmedCount = drafts.Count,
+                AttendanceIds = drafts.Select(d => d.AttendanceId).ToList()
+            }, $"Đã xác nhận checkout {drafts.Count} người cao tuổi và gửi thông báo gia đình.")
         };
     }
 
@@ -349,10 +527,17 @@ public class AttendanceService : IAttendanceService
         if (!canViewAll && familyElderlyIds == null) return FailList(403, "Tài khoản không có quyền xem điểm danh.");
 
         var targetDate = date ?? VietnamTime.Today;
+        var isFamily = !canViewAll;
 
-        var items = await _context.AttendanceRecords
+        var query = _context.AttendanceRecords
             .AsNoTracking()
-            .Where(a => a.AttendanceDate == targetDate && (canViewAll || familyElderlyIds!.Contains(a.ElderlyId)))
+            .Where(a => a.AttendanceDate == targetDate && (canViewAll || familyElderlyIds!.Contains(a.ElderlyId)));
+
+        // Gia đình chỉ thấy bản ghi đã xác nhận điểm danh
+        if (isFamily)
+            query = query.Where(a => a.IsCheckInConfirmed);
+
+        var items = await query
             .OrderBy(a => a.CheckInAt)
             .Select(a => new AttendanceListItemDto
             {
@@ -361,18 +546,21 @@ public class AttendanceService : IAttendanceService
                 ElderlyName = a.Elderly.FullName,
                 AttendanceDate = a.AttendanceDate,
                 CheckInAt = a.CheckInAt,
-                CheckOutAt = a.CheckOutAt,
+                CheckOutAt = a.IsCheckOutConfirmed || !isFamily ? a.CheckOutAt : null,
                 Status = a.Status,
                 CheckedInBy = a.CheckedInBy,
                 CheckedOutBy = a.CheckedOutBy,
                 RegistrationId = a.RegistrationId,
-
+                IsCheckInConfirmed = a.IsCheckInConfirmed,
+                IsCheckOutConfirmed = a.IsCheckOutConfirmed,
                 IsDropoffConfirmationRequired = a.IsDropoffConfirmationRequired,
                 DropoffConfirmStatus = a.DropoffConfirmStatus,
                 DropoffConfirmDeadline = a.DropoffConfirmDeadline,
                 DropoffConfirmedAt = a.DropoffConfirmedAt
             })
             .ToListAsync();
+
+        await PopulateHasApprovedShuttleAsync(items);
 
         return new AttendanceActionResult<List<AttendanceListItemDto>>
         {
@@ -428,7 +616,8 @@ public class AttendanceService : IAttendanceService
                 UpdatedAt = a.UpdatedAt,
                 UpdatedBy = a.UpdatedBy,
                 CorrectionReason = a.CorrectionReason,
-
+                IsCheckInConfirmed = a.IsCheckInConfirmed,
+                IsCheckOutConfirmed = a.IsCheckOutConfirmed,
                 IsDropoffConfirmationRequired = a.IsDropoffConfirmationRequired,
                 DropoffConfirmStatus = a.DropoffConfirmStatus,
                 DropoffConfirmDeadline = a.DropoffConfirmDeadline,
@@ -440,6 +629,8 @@ public class AttendanceService : IAttendanceService
         {
             return FailDetail(404, "Không tìm thấy bản ghi điểm danh.");
         }
+
+        detail.HasApprovedShuttle = await HasApprovedShuttleAsync(detail.ElderlyId);
 
         return new AttendanceActionResult<AttendanceDetailDto>
         {
@@ -473,53 +664,27 @@ public class AttendanceService : IAttendanceService
         if (record == null)
             return FailDetail(404, "Không tìm thấy bản ghi điểm danh.");
 
-        if (record.CheckInAt == null)
-            return FailDetail(400, "Bản ghi chưa có check-in nên không thể sửa.");
-
         var assignError = await EnsureStaffCanAttendAsync(user, record.ElderlyId, record.AttendanceDate);
         if (assignError != null)
             return FailDetail(403, assignError);
 
-        if (request.CheckInAt == null)
-            return FailDetail(400, "Vui lòng nhập giờ check-in.");
-
-        var newCheckIn = NormalizeToUnspecified(request.CheckInAt.Value);
-        if (DateOnly.FromDateTime(newCheckIn) != record.AttendanceDate)
-            return FailDetail(400, "Giờ check-in phải nằm trong ngày điểm danh.");
-
-        DateTime? newCheckOut = null;
-        if (request.ClearCheckOut)
-        {
-            newCheckOut = null;
-        }
-        else if (request.CheckOutAt.HasValue)
-        {
-            newCheckOut = NormalizeToUnspecified(request.CheckOutAt.Value);
-            if (DateOnly.FromDateTime(newCheckOut.Value) != record.AttendanceDate)
-                return FailDetail(400, "Giờ check-out phải nằm trong ngày điểm danh.");
-            if (newCheckOut.Value < newCheckIn)
-                return FailDetail(400, "Giờ check-out phải sau hoặc bằng giờ check-in.");
-        }
-        else if (record.CheckOutAt != null)
-        {
-            return FailDetail(400, "Vui lòng nhập giờ check-out hoặc chọn hủy check-out.");
-        }
-
+        var now = VietnamTime.Now;
+        var wantAbsent = string.Equals(request.Status, "Absent", StringComparison.OrdinalIgnoreCase);
         var oldIn = record.CheckInAt;
         var oldOut = record.CheckOutAt;
-
-        var now = VietnamTime.Now;
-        // Dùng lại cho phần gửi noti "xác nhận đã về nhà" sau khi lưu.
+        var oldStatus = record.Status;
         List<int> shuttleConfirmFamilyUserIds = new();
 
-        record.CheckInAt = newCheckIn;
-        record.CheckInTime = TimeOnly.FromDateTime(newCheckIn);
-        record.CheckOutAt = newCheckOut;
-        record.CheckOutTime = newCheckOut.HasValue ? TimeOnly.FromDateTime(newCheckOut.Value) : null;
-        record.Status = newCheckOut.HasValue ? "CheckedOut" : "Present";
-        if (newCheckOut == null)
+        if (wantAbsent)
         {
+            record.Status = "Absent";
+            record.CheckInAt = null;
+            record.CheckInTime = null;
+            record.CheckOutAt = null;
+            record.CheckOutTime = null;
             record.CheckedOutBy = null;
+            record.IsCheckInConfirmed = true;
+            record.IsCheckOutConfirmed = false;
             record.IsDropoffConfirmationRequired = false;
             record.DropoffConfirmStatus = null;
             record.DropoffConfirmDeadline = null;
@@ -528,35 +693,69 @@ public class AttendanceService : IAttendanceService
         }
         else
         {
-            record.CheckedOutBy = userId;
+            if (request.CheckInAt == null)
+                return FailDetail(400, "Vui lòng nhập giờ check-in (hoặc chọn Vắng).");
 
-            // Reset lại luồng xác nhận về nhà theo dữ liệu SHUTTLE approved (nếu có).
-            record.IsDropoffConfirmationRequired = false;
-            record.DropoffConfirmStatus = null;
-            record.DropoffConfirmDeadline = null;
-            record.DropoffConfirmedAt = null;
-            record.DropoffConfirmedBy = null;
+            var newCheckIn = NormalizeToUnspecified(request.CheckInAt.Value);
+            if (DateOnly.FromDateTime(newCheckIn) != record.AttendanceDate)
+                return FailDetail(400, "Giờ check-in phải nằm trong ngày điểm danh.");
 
-            shuttleConfirmFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
-            record.IsDropoffConfirmationRequired = shuttleConfirmFamilyUserIds.Count > 0;
-
-            if (record.IsDropoffConfirmationRequired)
+            DateTime? newCheckOut = null;
+            if (request.ClearCheckOut)
+                newCheckOut = null;
+            else if (request.CheckOutAt.HasValue)
             {
-                var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
-                record.DropoffConfirmDeadline = deadline;
+                newCheckOut = NormalizeToUnspecified(request.CheckOutAt.Value);
+                if (DateOnly.FromDateTime(newCheckOut.Value) != record.AttendanceDate)
+                    return FailDetail(400, "Giờ check-out phải nằm trong ngày điểm danh.");
+                if (newCheckOut.Value < newCheckIn)
+                    return FailDetail(400, "Giờ check-out phải sau hoặc bằng giờ check-in.");
+            }
+            else if (record.CheckOutAt != null)
+            {
+                return FailDetail(400, "Vui lòng nhập giờ check-out hoặc chọn hủy check-out.");
+            }
 
-                if (now >= deadline)
+            record.CheckInAt = newCheckIn;
+            record.CheckInTime = TimeOnly.FromDateTime(newCheckIn);
+            record.CheckOutAt = newCheckOut;
+            record.CheckOutTime = newCheckOut.HasValue ? TimeOnly.FromDateTime(newCheckOut.Value) : null;
+            record.Status = newCheckOut.HasValue ? "CheckedOut" : "Present";
+            record.IsCheckInConfirmed = true;
+
+            if (newCheckOut == null)
+            {
+                record.CheckedOutBy = null;
+                record.IsCheckOutConfirmed = false;
+                record.IsDropoffConfirmationRequired = false;
+                record.DropoffConfirmStatus = null;
+                record.DropoffConfirmDeadline = null;
+                record.DropoffConfirmedAt = null;
+                record.DropoffConfirmedBy = null;
+            }
+            else
+            {
+                record.CheckedOutBy = userId;
+                record.IsCheckOutConfirmed = true;
+                // Giữ confirm xe nếu trước đó là checkout xe / hoặc vẫn còn SHUTTLE
+                shuttleConfirmFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
+                var keepShuttle = record.IsDropoffConfirmationRequired || shuttleConfirmFamilyUserIds.Count > 0;
+                record.IsDropoffConfirmationRequired = keepShuttle && shuttleConfirmFamilyUserIds.Count > 0;
+                record.DropoffConfirmStatus = null;
+                record.DropoffConfirmDeadline = null;
+                record.DropoffConfirmedAt = null;
+                record.DropoffConfirmedBy = null;
+                if (record.IsDropoffConfirmationRequired)
                 {
-                    record.DropoffConfirmStatus = "AutoConfirmed";
-                    record.DropoffConfirmedAt = now;
-                    record.DropoffConfirmedBy = null;
-                }
-                else
-                {
-                    record.DropoffConfirmStatus = "Pending";
+                    var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
+                    record.DropoffConfirmDeadline = deadline;
+                    record.DropoffConfirmStatus = now >= deadline ? "AutoConfirmed" : "Pending";
+                    if (record.DropoffConfirmStatus == "AutoConfirmed")
+                        record.DropoffConfirmedAt = now;
                 }
             }
         }
+
         record.CorrectionReason = null;
         record.UpdatedAt = now;
         record.UpdatedBy = userId;
@@ -565,46 +764,37 @@ public class AttendanceService : IAttendanceService
         await AuditLogWriter.WriteAsync(_context, userId, "CORRECT_ATTENDANCE", nameof(AttendanceRecord), record.AttendanceId.ToString(), new
         {
             record.ElderlyId,
+            OldStatus = oldStatus,
             OldCheckInAt = oldIn,
             OldCheckOutAt = oldOut,
+            NewStatus = record.Status,
             NewCheckInAt = record.CheckInAt,
-            NewCheckOutAt = record.CheckOutAt,
-            ClearCheckOut = request.ClearCheckOut
+            NewCheckOutAt = record.CheckOutAt
         });
 
         var name = record.Elderly?.FullName ?? "Người cao tuổi";
-        var summary = $"Điểm danh đã được cập nhật: đến {record.CheckInAt:HH:mm}"
-            + (record.CheckOutAt != null
-                ? $", về {record.CheckOutAt:HH:mm}."
-                : request.ClearCheckOut
-                    ? ". Check-out đã được hủy (đang có mặt tại trung tâm)."
-                    : ".");
+        var summary = record.Status == "Absent"
+            ? $"Điểm danh đã được cập nhật: vắng mặt ngày {record.AttendanceDate:dd/MM/yyyy}."
+            : $"Điểm danh đã được cập nhật: đến {record.CheckInAt:HH:mm}"
+                + (record.CheckOutAt != null ? $", về {record.CheckOutAt:HH:mm}." : ".");
+
         await CareLogShared.NotifyFamilyAsync(_context, record.ElderlyId,
             $"Cập nhật điểm danh · {name}", summary,
             "Attendance", nameof(AttendanceRecord), record.AttendanceId);
 
-        // Nếu checkout theo SHUTTLE → gửi noti để gia đình xác nhận về nhà lại (do staff đã sửa điểm danh).
         if (record.IsDropoffConfirmationRequired &&
             (record.DropoffConfirmStatus == "Pending" || record.DropoffConfirmStatus == "AutoConfirmed"))
         {
             var title = record.DropoffConfirmStatus == "Pending" ? "Xác nhận đã về nhà" : "Đã tự xác nhận đã về nhà";
             var deadlineText = record.DropoffConfirmDeadline?.ToString("HH:mm") ?? "21:00";
             var message = record.DropoffConfirmStatus == "Pending"
-                ? $"{name} đã được cập nhật check-out lúc {record.CheckOutAt:HH:mm} ngày {record.CheckOutAt:dd/MM/yyyy}. Vui lòng xác nhận đã nhận cụ về nhà trước {deadlineText}."
+                ? $"{name} đã được cập nhật check-out lúc {record.CheckOutAt:HH:mm}. Vui lòng bấm \"Gia đình đã xác nhận\" trước {deadlineText}."
                 : $"{name} đã được hệ thống tự xác nhận đã về nhà do quá hạn {deadlineText}.";
-
-            await CareLogShared.AddNotificationsAsync(
-                _context,
-                shuttleConfirmFamilyUserIds,
-                title,
-                message,
-                "DropoffConfirm",
-                "Attendance",
-                record.AttendanceId
-            );
+            await CareLogShared.AddNotificationsAsync(_context, shuttleConfirmFamilyUserIds, title, message,
+                "DropoffConfirm", "Attendance", record.AttendanceId);
         }
-        await _context.SaveChangesAsync();
 
+        await _context.SaveChangesAsync();
         return new AttendanceActionResult<AttendanceDetailDto>
         {
             StatusCode = 200,
@@ -668,11 +858,10 @@ public class AttendanceService : IAttendanceService
             return new AttendanceActionResult<AttendanceDetailDto>
             {
                 StatusCode = 200,
-                Body = ApiResponse<AttendanceDetailDto>.Ok(MapDetail(record), "Cảm ơn bạn đã xác nhận đã về nhà.")
+                Body = ApiResponse<AttendanceDetailDto>.Ok(MapDetail(record), "Gia đình đã xác nhận.")
             };
         }
 
-        // Hiện tại flow chỉ yêu cầu confirm checkout; báo sai có thể bổ sung sau.
         return FailDetail(400, "Hiện tại chưa hỗ trợ báo sai xác nhận đã về nhà.");
     }
 
@@ -775,13 +964,16 @@ public class AttendanceService : IAttendanceService
                 CheckedInBy = a.CheckedInBy,
                 CheckedOutBy = a.CheckedOutBy,
                 RegistrationId = a.RegistrationId,
-
+                IsCheckInConfirmed = a.IsCheckInConfirmed,
+                IsCheckOutConfirmed = a.IsCheckOutConfirmed,
                 IsDropoffConfirmationRequired = a.IsDropoffConfirmationRequired,
                 DropoffConfirmStatus = a.DropoffConfirmStatus,
                 DropoffConfirmDeadline = a.DropoffConfirmDeadline,
                 DropoffConfirmedAt = a.DropoffConfirmedAt
             })
             .ToListAsync();
+
+        await PopulateHasApprovedShuttleAsync(items);
 
         return new AttendanceActionResult<List<AttendanceListItemDto>>
         {
@@ -816,6 +1008,8 @@ public class AttendanceService : IAttendanceService
         var items = await _context.AttendanceRecords
             .AsNoTracking()
             .Where(a => a.AttendanceDate == today
+                     && a.IsCheckInConfirmed
+                     && a.Status == "Present"
                      && a.CheckInAt != null
                      && a.CheckOutAt == null
                      && (canViewAll || familyElderlyIds!.Contains(a.ElderlyId)))
@@ -832,13 +1026,16 @@ public class AttendanceService : IAttendanceService
                 CheckedInBy = a.CheckedInBy,
                 CheckedOutBy = a.CheckedOutBy,
                 RegistrationId = a.RegistrationId,
-
+                IsCheckInConfirmed = a.IsCheckInConfirmed,
+                IsCheckOutConfirmed = a.IsCheckOutConfirmed,
                 IsDropoffConfirmationRequired = a.IsDropoffConfirmationRequired,
                 DropoffConfirmStatus = a.DropoffConfirmStatus,
                 DropoffConfirmDeadline = a.DropoffConfirmDeadline,
                 DropoffConfirmedAt = a.DropoffConfirmedAt
             })
             .ToListAsync();
+
+        await PopulateHasApprovedShuttleAsync(items);
 
         return new AttendanceActionResult<List<AttendanceListItemDto>>
         {
@@ -954,9 +1151,48 @@ public class AttendanceService : IAttendanceService
         _context.ElderlyFamilyRelationships.AnyAsync(r =>
             r.FamilyMember.UserId == userId && r.ElderlyId == elderlyId);
 
+    private Task<bool> HasApprovedShuttleAsync(int elderlyId) =>
+        _context.AddServiceRegistrations.AsNoTracking().AnyAsync(r =>
+            r.ElderlyId == elderlyId
+            && r.Status == "Approved"
+            && r.AddService.Code == "SHUTTLE");
+
+    private async Task PopulateHasApprovedShuttleAsync(List<AttendanceListItemDto> items)
+    {
+        if (items.Count == 0) return;
+        var ids = items.Select(i => i.ElderlyId).Distinct().ToList();
+        var shuttleIds = await _context.AddServiceRegistrations.AsNoTracking()
+            .Where(r => ids.Contains(r.ElderlyId) && r.Status == "Approved" && r.AddService.Code == "SHUTTLE")
+            .Select(r => r.ElderlyId)
+            .Distinct()
+            .ToListAsync();
+        var set = shuttleIds.ToHashSet();
+        foreach (var item in items)
+            item.HasApprovedShuttle = set.Contains(item.ElderlyId);
+    }
+
+    private async Task<List<int>> GetStaffAssignedElderlyIdsAsync(int staffUserId, DateOnly date)
+    {
+        var planIds = await _context.DailySchedulePlans
+            .AsNoTracking()
+            .Where(p => p.PlanDate == date && (p.Status == "Published" || p.Status == "Confirmed"))
+            .Select(p => p.PlanId)
+            .ToListAsync();
+        if (planIds.Count == 0) return new List<int>();
+
+        var fromGroup = await _context.CareGroupMembers.AsNoTracking()
+            .Where(m => planIds.Contains(m.Group.PlanId) && m.Group.StaffId == staffUserId)
+            .Select(m => m.ElderlyId)
+            .ToListAsync();
+        var fromAssign = await _context.StaffCareAssignments.AsNoTracking()
+            .Where(a => planIds.Contains(a.PlanId) && a.StaffId == staffUserId)
+            .Select(a => a.ElderlyId)
+            .ToListAsync();
+        return fromGroup.Concat(fromAssign).Distinct().ToList();
+    }
+
     private async Task<List<int>> GetApprovedShuttleFamilyUserIdsAsync(int elderlyId)
     {
-        // Chỉ lấy các gia đình đã đăng ký SHUTTLE (Approved) và đang được cho phép nhận noti cho người cao tuổi.
         return await _context.AddServiceRegistrations
             .AsNoTracking()
             .Where(r =>
@@ -1026,13 +1262,20 @@ public class AttendanceService : IAttendanceService
         Body = ApiResponse<AttendanceDetailDto>.Fail(message)
     };
 
+    private static AttendanceActionResult<BatchConfirmResultDto> FailBatch(int statusCode, string message) => new()
+    {
+        StatusCode = statusCode,
+        Body = ApiResponse<BatchConfirmResultDto>.Fail(message)
+    };
+
     private static CheckInResponseDto MapCheckIn(AttendanceRecord record) => new()
     {
         AttendanceId = record.AttendanceId,
         ElderlyId = record.ElderlyId,
         AttendanceDate = record.AttendanceDate,
-        CheckInAt = record.CheckInAt ?? default,
-        Status = record.Status
+        CheckInAt = record.CheckInAt,
+        Status = record.Status,
+        IsCheckInConfirmed = record.IsCheckInConfirmed
     };
 
     private static CheckOutResponseDto MapCheckOut(AttendanceRecord record) => new()
@@ -1040,9 +1283,11 @@ public class AttendanceService : IAttendanceService
         AttendanceId = record.AttendanceId,
         ElderlyId = record.ElderlyId,
         AttendanceDate = record.AttendanceDate,
-        CheckInAt = record.CheckInAt ?? default,
+        CheckInAt = record.CheckInAt,
         CheckOutAt = record.CheckOutAt ?? default,
-        Status = record.Status
+        Status = record.Status,
+        IsCheckOutConfirmed = record.IsCheckOutConfirmed,
+        IsDropoffConfirmationRequired = record.IsDropoffConfirmationRequired
     };
 
     private static AttendanceDetailDto MapDetail(AttendanceRecord record) => new()
@@ -1063,7 +1308,8 @@ public class AttendanceService : IAttendanceService
         UpdatedAt = record.UpdatedAt,
         UpdatedBy = record.UpdatedBy,
         CorrectionReason = record.CorrectionReason,
-
+        IsCheckInConfirmed = record.IsCheckInConfirmed,
+        IsCheckOutConfirmed = record.IsCheckOutConfirmed,
         IsDropoffConfirmationRequired = record.IsDropoffConfirmationRequired,
         DropoffConfirmStatus = record.DropoffConfirmStatus,
         DropoffConfirmDeadline = record.DropoffConfirmDeadline,

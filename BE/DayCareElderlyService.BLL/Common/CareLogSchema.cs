@@ -29,6 +29,20 @@ public static class CareLogSchema
                     IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'CheckOutAt')
                         ALTER TABLE AttendanceRecords ADD CheckOutAt DATETIME2 NULL;
 
+                    -- Draft → xác nhận điểm danh / checkout (batch notify)
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'IsCheckInConfirmed')
+                    BEGIN
+                        ALTER TABLE AttendanceRecords ADD IsCheckInConfirmed BIT NOT NULL CONSTRAINT DF_AttendanceRecords_IsCheckInConfirmed DEFAULT (0);
+                        -- Bản ghi cũ coi như đã xác nhận
+                        EXEC('UPDATE AttendanceRecords SET IsCheckInConfirmed = 1 WHERE CheckInAt IS NOT NULL OR Status = N''Absent''');
+                    END;
+
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'IsCheckOutConfirmed')
+                    BEGIN
+                        ALTER TABLE AttendanceRecords ADD IsCheckOutConfirmed BIT NOT NULL CONSTRAINT DF_AttendanceRecords_IsCheckOutConfirmed DEFAULT (0);
+                        EXEC('UPDATE AttendanceRecords SET IsCheckOutConfirmed = 1 WHERE CheckOutAt IS NOT NULL');
+                    END;
+
                     -- Gia đình xác nhận đã về nhà (theo dịch vụ xe đưa đón)
                     IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'AttendanceRecords' AND COLUMN_NAME = 'IsDropoffConfirmationRequired')
                         ALTER TABLE AttendanceRecords ADD IsDropoffConfirmationRequired BIT NOT NULL CONSTRAINT DF_AttendanceRecords_IsDropoffConfirmReq DEFAULT (0);

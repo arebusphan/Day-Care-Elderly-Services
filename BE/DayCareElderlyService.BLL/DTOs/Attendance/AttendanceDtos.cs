@@ -8,7 +8,6 @@ public class CheckInRequestDto
     [Required(ErrorMessage = "Vui lòng chọn người cao tuổi.")]
     [Range(1, int.MaxValue, ErrorMessage = "Mã người cao tuổi không hợp lệ.")]
     public int ElderlyId { get; set; }
-
 }
 
 public class CheckInResponseDto
@@ -16,8 +15,23 @@ public class CheckInResponseDto
     public int AttendanceId { get; set; }
     public int ElderlyId { get; set; }
     public DateOnly AttendanceDate { get; set; }
-    public DateTime CheckInAt { get; set; }
+    public DateTime? CheckInAt { get; set; }
     public string Status { get; set; } = "Present";
+    public bool IsCheckInConfirmed { get; set; }
+}
+
+public class MarkAbsentRequestDto
+{
+    [Required(ErrorMessage = "Vui lòng chọn người cao tuổi.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Mã người cao tuổi không hợp lệ.")]
+    public int ElderlyId { get; set; }
+}
+
+public class UndoAttendanceRequestDto
+{
+    [Required(ErrorMessage = "Vui lòng chọn người cao tuổi.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Mã người cao tuổi không hợp lệ.")]
+    public int ElderlyId { get; set; }
 }
 
 public class CheckOutRequestDto
@@ -26,20 +40,8 @@ public class CheckOutRequestDto
     [Range(1, int.MaxValue, ErrorMessage = "Mã người cao tuổi không hợp lệ.")]
     public int ElderlyId { get; set; }
 
-    /// <summary>BR-30: người đón trong danh sách được ủy quyền</summary>
-    public int? PickupPersonId { get; set; }
-
-    /// <summary>4 số cuối CCCD người đón đưa ra để đối chiếu</summary>
-    [RegularExpression(@"^\d{4}$", ErrorMessage = "Nhập đúng 4 số cuối CCCD.")]
-    public string? IdCardLast4 { get; set; }
-
-    /// <summary>Ngoại lệ: giao cho người không trong danh sách (bắt buộc ghi lý do, cảnh báo gia đình + quản lý)</summary>
-    [StringLength(300)]
-    public string? OverrideReason { get; set; }
-
-    /// <summary>BR-HO-01: giao cụ cho xe đưa đón của trung tâm (không đối chiếu người đón; gia đình xác nhận khi cụ về đến nhà)</summary>
+    /// <summary>Checkout bằng xe đưa đón (chỉ khi NCT có SHUTTLE approved).</summary>
     public bool ToShuttle { get; set; }
-
 }
 
 public class CheckOutResponseDto
@@ -47,9 +49,11 @@ public class CheckOutResponseDto
     public int AttendanceId { get; set; }
     public int ElderlyId { get; set; }
     public DateOnly AttendanceDate { get; set; }
-    public DateTime CheckInAt { get; set; }
+    public DateTime? CheckInAt { get; set; }
     public DateTime CheckOutAt { get; set; }
     public string Status { get; set; } = "CheckedOut";
+    public bool IsCheckOutConfirmed { get; set; }
+    public bool IsDropoffConfirmationRequired { get; set; }
 }
 
 public class AttendanceListItemDto
@@ -65,7 +69,10 @@ public class AttendanceListItemDto
     public int? CheckedOutBy { get; set; }
     public int? RegistrationId { get; set; }
 
-    // Gia đình xác nhận đã về nhà (chỉ áp dụng khi checkout theo xe đưa đón)
+    public bool IsCheckInConfirmed { get; set; }
+    public bool IsCheckOutConfirmed { get; set; }
+    public bool HasApprovedShuttle { get; set; }
+
     public bool IsDropoffConfirmationRequired { get; set; }
     public string? DropoffConfirmStatus { get; set; }
     public DateTime? DropoffConfirmDeadline { get; set; }
@@ -74,6 +81,10 @@ public class AttendanceListItemDto
 
 public class CorrectAttendanceRequestDto
 {
+    /// <summary>Present | Absent — dùng khi sửa trạng thái điểm danh.</summary>
+    [StringLength(30)]
+    public string? Status { get; set; }
+
     public DateTime? CheckInAt { get; set; }
     public DateTime? CheckOutAt { get; set; }
     public bool ClearCheckOut { get; set; }
@@ -98,10 +109,20 @@ public class AttendanceDetailDto
     public int? UpdatedBy { get; set; }
     public string? CorrectionReason { get; set; }
 
+    public bool IsCheckInConfirmed { get; set; }
+    public bool IsCheckOutConfirmed { get; set; }
+    public bool HasApprovedShuttle { get; set; }
+
     public bool IsDropoffConfirmationRequired { get; set; }
     public string? DropoffConfirmStatus { get; set; }
     public DateTime? DropoffConfirmDeadline { get; set; }
     public DateTime? DropoffConfirmedAt { get; set; }
+}
+
+public class BatchConfirmResultDto
+{
+    public int ConfirmedCount { get; set; }
+    public List<int> AttendanceIds { get; set; } = new();
 }
 
 public class AttendanceActionResult<T>
@@ -112,6 +133,5 @@ public class AttendanceActionResult<T>
 
 public class ConfirmDropoffRequestDto
 {
-    // Lưu giữ để mở rộng "báo sai" sau này nếu cần.
     public bool Agree { get; set; } = true;
 }
