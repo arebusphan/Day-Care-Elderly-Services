@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.Models.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -189,6 +190,106 @@ public class OverviewController : ControllerBase
         };
         return Ok(ApiResponse<object>.Ok(data, "Lấy báo cáo thành công."));
     }
+
+    [HttpGet("center/reports/finance")]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
+    public async Task<IActionResult> CenterFinanceReport([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
+    {
+        var end = to ?? VietnamTime.Today;
+        var start = from ?? end.AddDays(-29);
+        if (start > end) return BadRequest(ApiResponse<object>.Fail("Từ ngày phải trước đến ngày."));
+        if (end.DayNumber - start.DayNumber > 366) return BadRequest(ApiResponse<object>.Fail("Khoảng báo cáo tối đa 1 năm."));
+        var (fromAt, _) = VietnamTime.DayRange(start);
+        var (_, toAt) = VietnamTime.DayRange(end);
+
+        var paidPayments = await _context.Payments.AsNoTracking()
+            .Where(payment => payment.PaymentStatus == "Paid" && payment.PaidAt >= fromAt && payment.PaidAt < toAt)
+            .Select(payment => new
+            {
+                payment.Amount,
+                PackageName = payment.Registration.Package.PackageName,
+                payment.Registration.AdditionalServicesAmount,
+                payment.Registration.AdditionalServicesJson
+            })
+            .ToListAsync();
+
+        var packageTotals = paidPayments
+            .GroupBy(payment => payment.PackageName)
+            .Select(group => new { Name = group.Key, Amount = group.Sum(payment => Math.Max(0m, payment.Amount - payment.Registration.AdditionalServicesAmount)) })
+            .ToList();
+        var packageNames = await _context.ServicePackages.AsNoTracking()
+            .Select(package => package.PackageName)
+            .ToListAsync();
+        var packageAmounts = packageTotals.ToDictionary(item => item.Name, item => item.Amount);
+        var packageRevenue = packageNames
+            .Select(name => new { Name = name, Amount = packageAmounts.GetValueOrDefault(name) })
+            .OrderByDescending(item => item.Amount)
+            .ToList();
+
+        var addOnRevenue = paidPayments
+            .SelectMany(payment => ReadFinancialAddOns(payment.AdditionalServicesJson))
+            .GroupBy(addOn => addOn.ServiceName)
+            .Select(group => new { Name = group.Key, Amount = group.Sum(addOn => addOn.TotalAmount) })
+            .OrderByDescending(item => item.Amount)
+            .ToList();
+
+        var refunds = await _context.ServiceRegistrations.AsNoTracking()
+            .Where(registration => registration.RefundStatus == "Completed" && registration.RefundCompletedAt >= fromAt && registration.RefundCompletedAt < toAt)
+            .SumAsync(registration => (decimal?)registration.RefundAmount) ?? 0m;
+
+        var usedSupplies = await _context.SupplyTransactions.AsNoTracking()
+            .Where(transaction => transaction.OccurredAt >= fromAt && transaction.OccurredAt < toAt
+                && (transaction.TransactionType == "OUT" || transaction.TransactionType == "INCIDENT"))
+            .Select(transaction => new
+            {
+                transaction.SupplyId,
+                transaction.Supply.SupplyName,
+                transaction.Supply.Unit,
+                transaction.Quantity,
+                UnitPrice = transaction.UnitPrice ?? transaction.Supply.UnitPrice
+            })
+            .ToListAsync();
+
+        var supplyCosts = usedSupplies
+            .GroupBy(item => new { item.SupplyId, item.SupplyName, item.Unit })
+            .Select(group => new
+            {
+                group.Key.SupplyId,
+                group.Key.SupplyName,
+                group.Key.Unit,
+                Quantity = group.Sum(item => item.Quantity),
+                TotalCost = group.Sum(item => item.Quantity * item.UnitPrice)
+            })
+            .OrderByDescending(item => item.TotalCost)
+            .ToList();
+
+        var totalPaid = paidPayments.Sum(payment => payment.Amount);
+        var supplyCost = supplyCosts.Sum(item => item.TotalCost);
+        var data = new
+        {
+            From = start,
+            To = end,
+            TotalPaid = totalPaid,
+            Refunds = refunds,
+            NetServiceRevenue = totalPaid - refunds,
+            PackageRevenue = packageRevenue,
+            AddOnRevenue = addOnRevenue,
+            MedicalSupplyCost = supplyCost,
+            RemainingAfterSupplies = totalPaid - refunds - supplyCost,
+            SupplyCostNote = "Ước tính theo số lượng xuất/dùng nhân đơn giá đã lưu; chưa gồm lương và chi phí vận hành khác.",
+            SuppliesUsed = supplyCosts
+        };
+        return Ok(ApiResponse<object>.Ok(data, "Lấy báo cáo tài chính thành công."));
+    }
+
+    private static List<FinancialAddOnLine> ReadFinancialAddOns(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new List<FinancialAddOnLine>();
+        try { return JsonSerializer.Deserialize<List<FinancialAddOnLine>>(json) ?? new List<FinancialAddOnLine>(); }
+        catch (JsonException) { return new List<FinancialAddOnLine>(); }
+    }
+
+    private sealed record FinancialAddOnLine(string ServiceName, decimal TotalAmount);
 
     // ───────── Staff: tổng quan ca trực ─────────
 

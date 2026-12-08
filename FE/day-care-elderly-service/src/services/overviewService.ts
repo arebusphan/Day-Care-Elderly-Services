@@ -33,6 +33,20 @@ export interface CenterReport {
   staffWorkload: { staffId: number; fullName: string; assignments: number; days: number }[];
 }
 
+export interface CenterFinanceReport {
+  from: string;
+  to: string;
+  totalPaid: number;
+  refunds: number;
+  netServiceRevenue: number;
+  packageRevenue: { name: string; amount: number }[];
+  addOnRevenue: { name: string; amount: number }[];
+  medicalSupplyCost: number;
+  remainingAfterSupplies: number;
+  supplyCostNote: string;
+  suppliesUsed: { supplyId: number; supplyName: string; unit: string; quantity: number; totalCost: number }[];
+}
+
 export type MemberStatus = "Present" | "Left" | "NotArrived" | "Absent";
 
 export interface StaffOverview {
@@ -94,6 +108,9 @@ export const overviewService = {
   },
   async centerReport(from: string, to: string): Promise<ApiResponse<CenterReport>> {
     return (await api.get("/api/center/reports", { params: { from, to } })).data;
+  },
+  async centerFinanceReport(from: string, to: string): Promise<ApiResponse<CenterFinanceReport>> {
+    return (await api.get("/api/center/reports/finance", { params: { from, to } })).data;
   },
   async staffOverview(): Promise<ApiResponse<StaffOverview>> {
     return (await api.get("/api/staff/overview")).data;
