@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { billingApiService, formatCurrency } from "../../services/billingApiService";
 import type { InvoiceRecord } from "../../types/billing";
+import { PAYMENT_METHOD_LABEL, label } from "../../lib/labels";
 
 const INVOICE_STATUS: Record<InvoiceRecord["status"], { label: string; className: string }> = {
   paid: { label: "✓ Đã thanh toán", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
@@ -116,10 +117,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md">
-            Tài Chính & Chi Phí
+            Tài chính & chi phí
           </span>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
-            Hóa Đơn & Lịch Sử Giao Dịch
+            Hóa đơn & lịch sử giao dịch
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             Quản lý phiếu thu, hóa đơn điện tử và các khoản thanh toán gói dịch vụ bán trú cho người thân.
@@ -131,7 +132,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             onClick={onNavigateToServices}
             className="px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition whitespace-nowrap self-start sm:self-auto cursor-pointer"
           >
-            + Đăng Ký Gói Dịch Vụ Mới
+            + Đăng ký gói dịch vụ mới
           </button>
         )}
       </div>
@@ -173,7 +174,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             }`}
           >
-            Đã Thanh Toán
+            Đã thanh toán
           </button>
           <button
             onClick={() => setStatusFilter("pending")}
@@ -183,7 +184,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 : "bg-amber-50 text-amber-700 hover:bg-amber-100"
             }`}
           >
-            Chờ Xử Lý
+            Chờ xử lý
           </button>
           <button
             onClick={() => setStatusFilter("refund")}
@@ -210,13 +211,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] font-bold">
                 <tr>
-                  <th className="py-3 px-4">Mã Hóa Đơn / Ngày</th>
-                  <th className="py-3 px-4">Người Thân Thụ Hưởng</th>
-                  <th className="py-3 px-4">Gói & Loại Phòng</th>
-                  <th className="py-3 px-4">Hình Thức</th>
-                  <th className="py-3 px-4 text-right">Tổng Tiền</th>
-                  <th className="py-3 px-4 text-center">Trạng Thái</th>
-                  <th className="py-3 px-4 text-center">Thao Tác</th>
+                  <th className="py-3 px-4">Mã hóa đơn / ngày</th>
+                  <th className="py-3 px-4">Người thân thụ hưởng</th>
+                  <th className="py-3 px-4">Gói & loại phòng</th>
+                  <th className="py-3 px-4">Hình thức</th>
+                  <th className="py-3 px-4 text-right">Tổng tiền</th>
+                  <th className="py-3 px-4 text-center">Trạng thái</th>
+                  <th className="py-3 px-4 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -283,7 +284,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         onClick={() => setSelectedInvoice(inv)}
                         className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition cursor-pointer"
                       >
-                        Xem Phiếu Thu
+                        Xem phiếu thu
                       </button>
                       {inv.canCancel && (
                         <button
@@ -312,7 +313,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-5 text-white flex items-center justify-between flex-shrink-0">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-200">
-                  Phiếu Thu Điện Tử / Hóa Đơn Dịch Vụ
+                  Phiếu thu điện tử / hóa đơn dịch vụ
                 </span>
                 <h3 className="text-xl font-black mt-0.5">
                   {selectedInvoice.id}
@@ -332,7 +333,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
               <div className="flex flex-col sm:flex-row justify-between items-start border-b border-slate-200 pb-4 gap-2">
                 <div>
                   <h4 className="text-base font-black text-slate-900 uppercase">
-                    Trung Tâm Chăm Sóc Người Cao Tuổi Ban Ngày
+                    Trung tâm chăm sóc người cao tuổi ban ngày
                   </h4>
                   <p className="text-slate-500 mt-0.5">
                     Địa chỉ: Số 123 Đường Hạnh Phúc, Quận Cầu Giấy, Hà Nội
@@ -373,7 +374,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                     {selectedInvoice.registrationCode}
                   </span>
                   <span className="text-slate-500">
-                    Phương thức: <b>{selectedInvoice.paymentMethod}</b>
+                    Phương thức: <b>{label(PAYMENT_METHOD_LABEL, selectedInvoice.paymentMethod)}</b>
                   </span>
                 </div>
               </div>
@@ -381,15 +382,15 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
               {/* Bảng kê chi phí */}
               <div>
                 <h5 className="font-bold text-slate-900 uppercase tracking-wider mb-2 text-xs">
-                  Chi Tiết Các Khoản Phí
+                  Chi tiết các khoản phí
                 </h5>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <table className="w-full text-left">
                     <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                       <tr>
-                        <th className="p-3">Khoản Mục Dịch Vụ</th>
-                        <th className="p-3 text-center">Thời Gian / Số Lượng</th>
-                        <th className="p-3 text-right">Thành Tiền</th>
+                        <th className="p-3">Khoản mục dịch vụ</th>
+                        <th className="p-3 text-center">Thời gian / số lượng</th>
+                        <th className="p-3 text-right">Thành tiền</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -488,7 +489,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 </div>
                 <div className="text-center p-3 border border-emerald-300 bg-emerald-50 rounded-xl text-emerald-800">
                   <span className="text-[10px] font-bold uppercase block tracking-wider">
-                    Xác Nhận Ký Số Điện Tử
+                    Xác nhận ký số điện tử
                   </span>
                   <span className="font-bold text-xs">TRUNG TÂM DAY CARE</span>
                   <span className="text-[10px] block text-emerald-600 mt-0.5">
@@ -514,7 +515,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 onClick={handlePrint}
                 className="px-4 py-2 font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer"
               >
-                In Phiếu Thu
+                In phiếu thu
               </button>
               <button
                 onClick={() => setSelectedInvoice(null)}

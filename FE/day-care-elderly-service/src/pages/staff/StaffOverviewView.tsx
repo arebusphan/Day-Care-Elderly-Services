@@ -69,7 +69,7 @@ export function StaffOverviewView({ onNavigate }: { onNavigate?: (tab: string) =
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Cụ phụ trách" value={data.members.length} hint={`${present} đang có mặt`} icon={Users} />
-        <StatCard label="Care log đã chốt" value={`${closed}/${data.members.length}`} icon={CheckCircle2} tone={closed === data.members.length && closed > 0 ? "good" : "default"} />
+        <StatCard label="Nhật ký đã chốt" value={`${closed}/${data.members.length}`} icon={CheckCircle2} tone={closed === data.members.length && closed > 0 ? "good" : "default"} />
         <StatCard label="Thuốc chờ cho uống" value={data.doses.pending} hint={data.doses.overdue > 0 ? `${data.doses.overdue} liều quá giờ` : "Không có liều quá giờ"} icon={Pill} tone={data.doses.overdue > 0 ? "bad" : "good"} />
         <StatCard label="Sự cố đang mở" value={data.openIncidents} hint={`${data.unreadNotifications} thông báo chưa đọc`} icon={data.openIncidents > 0 ? AlertTriangle : Bell} tone={data.openIncidents > 0 ? "warn" : "default"} />
       </div>
@@ -110,7 +110,7 @@ export function StaffOverviewView({ onNavigate }: { onNavigate?: (tab: string) =
                 )}
               </TableBody>
             </Table>
-            {onNavigate && <Button variant="link" className="h-auto p-0 pt-2" onClick={() => onNavigate("carelog")}>Mở Carelog →</Button>}
+            {onNavigate && <Button variant="link" className="h-auto p-0 pt-2" onClick={() => onNavigate("carelog")}>Mở nhật ký chăm sóc →</Button>}
           </CardContent>
         </Card>
 

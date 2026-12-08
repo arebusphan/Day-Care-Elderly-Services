@@ -45,7 +45,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 mb-4">
               ⚠️
             </div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">Không Có Quyền Truy Cập</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">Không có quyền truy cập</h2>
             <p className="text-sm text-slate-500 mb-6">
               Tài khoản của bạn ({user.email}) với vai trò [{userRoles.join(", ") || "Chưa có"}] không thể vào trang này.
             </p>
@@ -53,7 +53,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               href="/"
               className="inline-flex w-full justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-blue-700 transition"
             >
-              Quay Về Trang Chủ
+              Quay về trang chủ
             </a>
           </div>
         </div>

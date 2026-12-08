@@ -19,16 +19,16 @@ export const StaffDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const menuItems = [
-    { id: "overview", label: "Tổng Quan Ca Trực" },
-    { id: "assigned_elderly", label: "Danh Sách Người Cao Tuổi" },
-    { id: "attendance", label: "Điểm Danh" },
+    { id: "overview", label: "Tổng quan ca trực" },
+    { id: "assigned_elderly", label: "Danh sách người cao tuổi" },
+    { id: "attendance", label: "Điểm danh" },
     { id: "carelog", label: "Carelog" },
-    { id: "incidents", label: "Báo Cáo Sự Cố" },
-    { id: "medical_supplies", label: "Vật Tư Y Tế" },
-    { id: "medication", label: "Kế Hoạch Thuốc" },
-    { id: "dose_history", label: "Lịch Sử Cho Uống" },
-    { id: "messages", label: "Tin Nhắn" },
-    { id: "my_schedule", label: "Lịch & Đơn Nghỉ" },
+    { id: "incidents", label: "Báo cáo sự cố" },
+    { id: "medical_supplies", label: "Vật tư y tế" },
+    { id: "medication", label: "Kế hoạch thuốc" },
+    { id: "dose_history", label: "Lịch sử cho uống" },
+    { id: "messages", label: "Tin nhắn" },
+    { id: "my_schedule", label: "Lịch & đơn nghỉ" },
   ];
 
   const [activeTab, setActiveTab] = useState<string>("overview");
@@ -53,7 +53,7 @@ export const StaffDashboard: React.FC = () => {
               {user?.fullName || user?.email || "Điều dưỡng / Nhân viên"}
             </p>
             <span className="dashboard-role-badge inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200 rounded">
-              Vai trò: Điều Dưỡng
+              Vai trò: Nhân viên chăm sóc
             </span>
           </div>
 
@@ -84,13 +84,13 @@ export const StaffDashboard: React.FC = () => {
             to="/"
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition"
           >
-            Về Trang Chủ
+            Về trang chủ
           </Link>
           <button
             onClick={handleLogout}
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
           >
-            Đăng Xuất
+            Đăng xuất
           </button>
         </div>
       </aside>

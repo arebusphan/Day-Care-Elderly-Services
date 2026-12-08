@@ -20,22 +20,22 @@ export const FamilyDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const menuItems = [
-    { id: "my_elderly", label: "Hồ Sơ Người Thân" },
-    { id: "overview", label: "Tổng Quan Hoạt Động" },
+    { id: "my_elderly", label: "Hồ sơ người thân" },
+    { id: "overview", label: "Tổng quan hoạt động" },
     { id: "attendence", label: "Điểm danh" },
-    { id: "health_tracking", label: "Theo Dõi Sức Khỏe" },
-    { id: "health_history", label: "Lịch Sử Sức Khỏe" },
-    { id: "messages", label: "Tin Nhắn" },
-    { id: "feedback", label: "Đánh Giá Dịch Vụ" },
+    { id: "health_tracking", label: "Theo dõi sức khỏe" },
+    { id: "health_history", label: "Lịch sử sức khỏe" },
+    { id: "messages", label: "Tin nhắn" },
+    { id: "feedback", label: "Đánh giá dịch vụ" },
 
-    { id: "services", label: "Gói Dịch Vụ & Đăng Ký" },
-    { id: "my_services", label: "Dịch Vụ Của Tôi" },
-    { id: "addons", label: "Dịch Vụ Bổ Sung" },
-    { id: "billing", label: "Hóa Đơn & Chi Phí" },
+    { id: "services", label: "Gói dịch vụ & đăng ký" },
+    { id: "my_services", label: "Dịch vụ của tôi" },
+    { id: "addons", label: "Dịch vụ bổ sung" },
+    { id: "billing", label: "Hóa đơn & chi phí" },
 
   ];
 
-  // Mặc định chọn mục "Hồ Sơ Người Thân" để bạn test ngay
+  // Mặc định chọn mục "Hồ sơ người thân" để bạn test ngay
   const [activeTab, setActiveTab] = useState<string>("my_elderly");
 
   const handleLogout = () => {
@@ -58,7 +58,7 @@ export const FamilyDashboard: React.FC = () => {
               {user?.fullName || user?.email || "Người thân"}
             </p>
             <span className="dashboard-role-badge inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded">
-              Vai trò: Người Thân
+              Vai trò: Người thân
             </span>
           </div>
 
@@ -89,13 +89,13 @@ export const FamilyDashboard: React.FC = () => {
             to="/"
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition"
           >
-            Về Trang Chủ
+            Về trang chủ
           </Link>
           <button
             onClick={handleLogout}
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
           >
-            Đăng Xuất
+            Đăng xuất
           </button>
         </div>
       </aside>

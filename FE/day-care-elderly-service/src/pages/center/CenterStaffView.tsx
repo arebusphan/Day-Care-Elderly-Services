@@ -196,7 +196,7 @@ export const CenterStaffView: React.FC = () => {
             <svg className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
-            Quản Lý Nhân Viên (Staff)
+            Quản lý nhân viên
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             Danh sách nhân viên chăm sóc, theo dõi ngày làm việc & ngày nghỉ trong trung tâm.
@@ -210,7 +210,7 @@ export const CenterStaffView: React.FC = () => {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
           </svg>
-          Thêm Nhân Viên Mới
+          Thêm nhân viên mới
         </button>
       </div>
 
@@ -284,12 +284,12 @@ export const CenterStaffView: React.FC = () => {
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
               <tr>
-                <th className="py-3.5 px-4">Nhân Viên</th>
-                <th className="py-3.5 px-4">Số Điện Thoại</th>
-                <th className="py-3.5 px-4">Ngày Tạo</th>
-                <th className="py-3.5 px-4">Hôm Nay</th>
-                <th className="py-3.5 px-4">Trạng Thái</th>
-                <th className="py-3.5 px-4 text-right">Thao Tác</th>
+                <th className="py-3.5 px-4">Nhân viên</th>
+                <th className="py-3.5 px-4">Số điện thoại</th>
+                <th className="py-3.5 px-4">Ngày tạo</th>
+                <th className="py-3.5 px-4">Hôm nay</th>
+                <th className="py-3.5 px-4">Trạng thái</th>
+                <th className="py-3.5 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -347,7 +347,7 @@ export const CenterStaffView: React.FC = () => {
                       })}
                     </td>
 
-                    {/* Cột "Hôm Nay": Đi làm hoặc Nghỉ */}
+                    {/* Cột "Hôm nay": Đi làm hoặc Nghỉ */}
                     <td className="py-3.5 px-4">
                       {staff.todayStatus === "Đi làm" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
@@ -487,7 +487,7 @@ export const CenterStaffView: React.FC = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                   </svg>
                 </span>
-                Thêm Nhân Viên Mới
+                Thêm nhân viên mới
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -607,7 +607,7 @@ export const CenterStaffView: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
             <div className={`px-6 py-4 border-b ${statusTarget.isActive ? "bg-rose-50 border-rose-200" : "bg-emerald-50 border-emerald-200"} flex items-center justify-between`}>
               <h3 className={`text-base font-bold ${statusTarget.isActive ? "text-rose-800" : "text-emerald-800"}`}>
-                {statusTarget.isActive ? "Xác nhận Ngừng Hoạt Động" : "Kích Hoạt Lại Nhân Viên"}
+                {statusTarget.isActive ? "Xác nhận Ngừng Hoạt Động" : "Kích hoạt lại nhân viên"}
               </h3>
               <button
                 onClick={() => setStatusTarget(null)}
@@ -678,7 +678,7 @@ export const CenterStaffView: React.FC = () => {
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
                   )}
-                  {statusTarget.isActive ? "Xác Nhận Ngừng HĐ" : "Xác Nhận Kích Hoạt"}
+                  {statusTarget.isActive ? "Xác nhận ngừng HĐ" : "Xác nhận kích hoạt"}
                 </button>
               </div>
             </div>

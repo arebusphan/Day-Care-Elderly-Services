@@ -17,15 +17,16 @@ import dailyPlanningService, {
   type GroupArrangementResult,
   type GroupMemberItem
 } from "../../services/dailyPlanningService";
+import { GROUP_TYPE_LABEL, PLAN_ATTENDANCE_LABEL, STAFF_AVAILABILITY_LABEL, label } from "../../lib/labels";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { id: 0, label: "1. Attendance Forecast\nXác nhận người đến", icon: ClipboardList, short: "1. Điểm danh" },
-  { id: 1, label: "2. Group Arrangement\nKiểm tra nhóm", icon: Users, short: "2. Xếp nhóm" },
-  { id: 2, label: "3. Staff Availability\nXác nhận nhân viên", icon: UserCheck, short: "3. Nhân viên" },
-  { id: 3, label: "4. Staff Assignment\nPhân công tự động", icon: Zap, short: "4. Phân công" },
-  { id: 4, label: "5. Review & Publish\nKiểm tra & Công bố", icon: CheckCircle2, short: "5. Công bố" },
+  { id: 0, label: "1. Xác nhận\nngười đến", icon: ClipboardList, short: "1. Điểm danh" },
+  { id: 1, label: "2. Kiểm tra\nnhóm chăm sóc", icon: Users, short: "2. Xếp nhóm" },
+  { id: 2, label: "3. Xác nhận\nnhân viên", icon: UserCheck, short: "3. Nhân viên" },
+  { id: 3, label: "4. Phân công\ntự động", icon: Zap, short: "4. Phân công" },
+  { id: 4, label: "5. Kiểm tra\n& công bố", icon: CheckCircle2, short: "5. Công bố" },
 ];
 
 export const DailyPlanningWizard: React.FC = () => {
@@ -78,7 +79,7 @@ export const DailyPlanningWizard: React.FC = () => {
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-slate-800">Quy Trình Lập Kế Hoạch Chăm Sóc Hàng Ngày</h2>
+            <h2 className="text-base font-bold text-slate-800">Quy trình lập kế hoạch chăm sóc hàng ngày</h2>
             {planSummary && (
               <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
                 planSummary.status === "Published"
@@ -308,28 +309,28 @@ const Step1Attendance: React.FC<{
       {/* Title & Quick Stats */}
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Bước 1: Attendance Forecast — Xác nhận người đến</h3>
+          <h3 className="text-sm font-bold text-slate-900">Bước 1: Xác nhận người đến</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Xác định ngày mai có những người cao tuổi nào đến trung tâm: Expected, Absent, Not Confirmed
+            Xác định ngày mai có những người cao tuổi nào đến trung tâm: sẽ đến, nghỉ, chưa xác nhận
           </p>
         </div>
         {data && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold">
-              Expected: {data.totalExpected} (Normal: {data.totalNormal} | Support: {data.totalSupport})
+              Sẽ đến: {data.totalExpected} (Bình thường: {data.totalNormal} | Cần hỗ trợ: {data.totalSupport})
             </span>
             <span className="px-3 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold">
-              Absent: {data.totalAbsent}
+              Nghỉ: {data.totalAbsent}
             </span>
             <span className="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold">
-              Not Confirmed: {data.totalNotConfirmed}
+              Chưa xác nhận: {data.totalNotConfirmed}
             </span>
             <button
               onClick={markAllExpected}
               disabled={loading}
               className="px-3 py-1 text-xs font-bold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition"
             >
-              Chọn tất cả Expected
+              Chọn tất cả người sẽ đến
             </button>
           </div>
         )}
@@ -365,9 +366,9 @@ const Step1Attendance: React.FC<{
           className="py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-700"
         >
           <option value="all">Tất cả trạng thái</option>
-          <option value="Expected">Expected (Đến)</option>
-          <option value="Absent">Absent (Nghỉ)</option>
-          <option value="NotConfirmed">Not Confirmed (Chưa xác nhận)</option>
+          <option value="Expected">Sẽ đến</option>
+          <option value="Absent">Nghỉ</option>
+          <option value="NotConfirmed">Chưa xác nhận</option>
         </select>
         <select
           value={mobilityFilter}
@@ -375,8 +376,8 @@ const Step1Attendance: React.FC<{
           className="py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-700"
         >
           <option value="all">Tất cả phân loại</option>
-          <option value="Normal">Normal (Bình thường)</option>
-          <option value="Support">Support (Cần hỗ trợ)</option>
+          <option value="Normal">Bình thường</option>
+          <option value="Support">Cần hỗ trợ</option>
         </select>
       </div>
 
@@ -387,10 +388,10 @@ const Step1Attendance: React.FC<{
             <tr>
               <th className="py-2.5 px-3">Mã & Họ tên</th>
               <th className="py-2.5 px-3">Phân loại</th>
-              <th className="py-2.5 px-3">Gói Dịch Vụ</th>
-              <th className="py-2.5 px-3">Care Group Hiện Tại</th>
-              <th className="py-2.5 px-3">Trạng Thái Dự Kiến</th>
-              <th className="py-2.5 px-3 text-right">Thao Tác</th>
+              <th className="py-2.5 px-3">Gói dịch vụ</th>
+              <th className="py-2.5 px-3">Nhóm chăm sóc hiện tại</th>
+              <th className="py-2.5 px-3">Trạng thái dự kiến</th>
+              <th className="py-2.5 px-3 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -408,7 +409,7 @@ const Step1Attendance: React.FC<{
                       ? "bg-amber-100 text-amber-800"
                       : "bg-blue-100 text-blue-800"
                   }`}>
-                    {item.mobilityStatus}
+                    {label(GROUP_TYPE_LABEL, item.mobilityStatus)}
                   </span>
                 </td>
                 <td className="py-2.5 px-3 text-slate-700">
@@ -432,7 +433,7 @@ const Step1Attendance: React.FC<{
                     {item.attendanceStatus === "Expected" && <CheckCircle size={11} />}
                     {item.attendanceStatus === "Absent" && <XCircle size={11} />}
                     {item.attendanceStatus === "NotConfirmed" && <HelpCircle size={11} />}
-                    {item.attendanceStatus}
+                    {label(PLAN_ATTENDANCE_LABEL, item.attendanceStatus)}
                   </span>
                 </td>
                 <td className="py-2.5 px-3 text-right">
@@ -446,7 +447,7 @@ const Step1Attendance: React.FC<{
                           : "bg-white text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      Expected
+                      Sẽ đến
                     </button>
                     <button
                       onClick={() => updateStatus(item.elderlyId, "Absent")}
@@ -457,7 +458,7 @@ const Step1Attendance: React.FC<{
                           : "bg-white text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      Absent
+                      Nghỉ
                     </button>
                     <button
                       onClick={() => updateStatus(item.elderlyId, "NotConfirmed")}
@@ -468,7 +469,7 @@ const Step1Attendance: React.FC<{
                           : "bg-white text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      Not Confirmed
+                      Chưa xác nhận
                     </button>
                   </div>
                 </td>
@@ -559,9 +560,9 @@ const Step2Groups: React.FC<{
     <div className="p-5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Bước 2: Group Arrangement — Kiểm tra nhóm chăm sóc</h3>
+          <h3 className="text-sm font-bold text-slate-900">Bước 2: Kiểm tra nhóm chăm sóc</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Đảm bảo danh sách người dự kiến đến được phân vào nhóm phù hợp (Normal: tối đa 10 người, Support: tối đa 4 người)
+            Đảm bảo danh sách người dự kiến đến được phân vào nhóm phù hợp (Bình thường: tối đa 10 người, Cần hỗ trợ: tối đa 4 người)
           </p>
         </div>
         <button
@@ -594,7 +595,7 @@ const Step2Groups: React.FC<{
                   >
                     <span className={`w-2 h-2 rounded-full ${u.mobilityStatus === "Support" ? "bg-amber-500" : "bg-blue-500"}`} />
                     <span className="font-medium text-slate-800">{u.fullName}</span>
-                    <span className="text-[10px] text-slate-400">({u.mobilityStatus})</span>
+                    <span className="text-[10px] text-slate-400">({label(GROUP_TYPE_LABEL, u.mobilityStatus)})</span>
                     <button
                       onClick={() => setMovingElderly(u)}
                       className="ml-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 hover:underline"
@@ -628,7 +629,7 @@ const Step2Groups: React.FC<{
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                           isSupport ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
                         }`}>
-                          {group.groupType}
+                          {label(GROUP_TYPE_LABEL, group.groupType)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -712,7 +713,7 @@ const Step2Groups: React.FC<{
               <label className="text-xs font-semibold text-slate-700 block mb-1">Tên nhóm:</label>
               <input
                 type="text"
-                placeholder="VD: Nhóm Normal 3 hoặc Nhóm Support 2"
+                placeholder="VD: Nhóm Bình thường 3 hoặc Nhóm Cần hỗ trợ 2"
                 value={newGroupName}
                 onChange={e => setNewGroupName(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -730,7 +731,7 @@ const Step2Groups: React.FC<{
                       : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                   }`}
                 >
-                  Normal (Max 10)
+                  Bình thường (tối đa 10)
                 </button>
                 <button
                   type="button"
@@ -741,7 +742,7 @@ const Step2Groups: React.FC<{
                       : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                   }`}
                 >
-                  Support (Max 4)
+                  Cần hỗ trợ (tối đa 4)
                 </button>
               </div>
             </div>
@@ -772,7 +773,7 @@ const Step2Groups: React.FC<{
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
             <h4 className="text-sm font-bold text-slate-800">Chuyển nhóm cho người cao tuổi</h4>
             <p className="text-xs text-slate-600">
-              Chọn nhóm đích cho <strong>{movingElderly.fullName}</strong> ({movingElderly.mobilityStatus}):
+              Chọn nhóm đích cho <strong>{movingElderly.fullName}</strong> ({label(GROUP_TYPE_LABEL, movingElderly.mobilityStatus)}):
             </p>
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Nhóm đích:</label>
@@ -863,7 +864,7 @@ const Step3StaffAvailability: React.FC<{
       if (res.success && res.data) {
         onDataLoaded(res.data);
         onChanged();
-        toast.success(`Đã chuyển ${targets.length} nhân viên sang Working.`);
+        toast.success(`Đã chuyển ${targets.length} nhân viên sang đi làm.`);
       } else {
         toast.error(res.message || "Không cập nhật được tình trạng nhân viên.");
       }
@@ -892,21 +893,21 @@ const Step3StaffAvailability: React.FC<{
     <div className="p-5">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Bước 3: Staff Availability — Xác nhận nhân viên</h3>
+          <h3 className="text-sm font-bold text-slate-900">Bước 3: Xác nhận nhân viên đi làm</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Xác định nhân viên nào có thể làm việc ngày mai: Working, Off, Leave
+            Xác định nhân viên nào có thể làm việc ngày mai: đi làm, nghỉ ca, nghỉ phép
           </p>
         </div>
         {data && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold">
-              Working: {data.totalWorking}
+              Đi làm: {data.totalWorking}
             </span>
             <span className="px-3 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold">
-              Off: {data.totalOff}
+              Nghỉ ca: {data.totalOff}
             </span>
             <span className="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold">
-              Leave: {data.totalLeave}
+              Nghỉ phép: {data.totalLeave}
             </span>
           </div>
         )}
@@ -924,7 +925,7 @@ const Step3StaffAvailability: React.FC<{
               {data.hasEnoughStaff ? <CheckCircle size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-red-600" />}
               <span>
                 <strong>{data.hasEnoughStaff ? "ĐỦ NHÂN SỰ" : "THIẾU NHÂN SỰ"}:</strong>{" "}
-                Cần tối thiểu {data.requiredNormalStaff + data.requiredSupportStaff} nhân sự ({data.requiredNormalStaff} nhóm Normal + {data.requiredSupportStaff} nhóm Support). Hiện có <strong>{data.totalWorking}</strong> nhân viên Working.
+                Cần tối thiểu {data.requiredNormalStaff + data.requiredSupportStaff} nhân sự ({data.requiredNormalStaff} nhóm bình thường + {data.requiredSupportStaff} nhóm cần hỗ trợ). Hiện có <strong>{data.totalWorking}</strong> nhân viên đi làm.
               </span>
             </div>
           </div>
@@ -947,19 +948,19 @@ const Step3StaffAvailability: React.FC<{
               className="py-1.5 px-3 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-700"
             >
               <option value="all">Tất cả tình trạng</option>
-              <option value="Working">Working (Đi làm)</option>
-              <option value="Off">Off (Nghỉ ca)</option>
-              <option value="Leave">Leave (Nghỉ phép)</option>
+              <option value="Working">Đi làm</option>
+              <option value="Off">Nghỉ ca</option>
+              <option value="Leave">Nghỉ phép</option>
             </select>
             <Button
               variant="outline"
               size="sm"
               disabled={bulkUpdating || !filteredStaff.some(s => s.availability === "Off")}
               onClick={setAllWorking}
-              title="Chuyển tất cả nhân viên Off đang hiển thị sang Working (không đổi người nghỉ phép)"
+              title="Chuyển tất cả nhân viên nghỉ ca đang hiển thị sang đi làm (không đổi người nghỉ phép)"
             >
               {bulkUpdating ? <Loader2 className="animate-spin" /> : <CheckCircle />}
-              Tất cả Off → Working
+              Tất cả nghỉ ca → đi làm
             </Button>
           </div>
 
@@ -992,7 +993,7 @@ const Step3StaffAvailability: React.FC<{
                         {staff.availability === "Working" && <CheckCircle size={10} />}
                         {staff.availability === "Leave" && <Clock size={10} />}
                         {staff.availability === "Off" && <UserX size={10} />}
-                        {staff.availability}
+                        {label(STAFF_AVAILABILITY_LABEL, staff.availability)}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right">
@@ -1006,7 +1007,7 @@ const Step3StaffAvailability: React.FC<{
                               : "bg-white text-slate-600 hover:bg-slate-100"
                           }`}
                         >
-                          Working
+                          Đi làm
                         </button>
                         <button
                           onClick={() => updateAvailability(staff.userId, "Off")}
@@ -1017,7 +1018,7 @@ const Step3StaffAvailability: React.FC<{
                               : "bg-white text-slate-600 hover:bg-slate-100"
                           }`}
                         >
-                          Off
+                          Nghỉ ca
                         </button>
                         <button
                           onClick={() => updateAvailability(staff.userId, "Leave")}
@@ -1028,7 +1029,7 @@ const Step3StaffAvailability: React.FC<{
                               : "bg-white text-slate-600 hover:bg-slate-100"
                           }`}
                         >
-                          Leave
+                          Nghỉ phép
                         </button>
                       </div>
                     </td>
@@ -1083,9 +1084,9 @@ const Step4GenerateAssignment: React.FC<{
   return (
     <div className="p-5">
       <div className="pb-4 border-b border-slate-100 mb-4">
-        <h3 className="text-sm font-bold text-slate-900">Bước 4: Staff Assignment — Phân công tự động</h3>
+        <h3 className="text-sm font-bold text-slate-900">Bước 4: Phân công tự động</h3>
         <p className="text-xs text-slate-500 mt-0.5">
-          Thuật toán tự động lấy số người dự kiến đến từng nhóm, lấy danh sách nhân viên Working và phân công vào từng nhóm
+          Thuật toán tự động lấy số người dự kiến đến từng nhóm, lấy danh sách nhân viên đi làm và phân công vào từng nhóm
         </p>
       </div>
 
@@ -1093,14 +1094,14 @@ const Step4GenerateAssignment: React.FC<{
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-blue-900">Tỷ Lệ Nhóm Normal</span>
+            <span className="text-xs font-bold text-blue-900">Tỷ lệ nhóm Bình thường</span>
             <span className="text-sm font-black text-blue-700">1 : 10</span>
           </div>
           <p className="text-[11px] text-blue-700 mt-1">1 nhân viên phụ trách tối đa 10 người bình thường</p>
         </div>
         <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-900">Tỷ Lệ Nhóm Support</span>
+            <span className="text-xs font-bold text-amber-900">Tỷ lệ nhóm Cần hỗ trợ</span>
             <span className="text-sm font-black text-amber-700">1 : 4</span>
           </div>
           <p className="text-[11px] text-amber-700 mt-1">1 nhân viên phụ trách tối đa 4 người cần hỗ trợ (ưu tiên phân bổ trước)</p>
@@ -1121,7 +1122,7 @@ const Step4GenerateAssignment: React.FC<{
         className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition shadow-sm disabled:opacity-60 mb-5"
       >
         {loading ? <Loader2 size={18} className="animate-spin" /> : <Zap size={18} />}
-        {loading ? "Đang phân công tự động..." : "Nhấn để Generate Assignment"}
+        {loading ? "Đang phân công tự động..." : "Nhấn để phân công tự động"}
       </button>
 
       {/* F-06: gợi ý phân nhân viên cho các nhóm theo quy tắc (bản nháp, Manager duyệt) */}
@@ -1150,7 +1151,7 @@ const Step4GenerateAssignment: React.FC<{
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       g.groupType === "Support" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
                     }`}>
-                      {g.groupType}
+                      {label(GROUP_TYPE_LABEL, g.groupType)}
                     </span>
                   </div>
                   <span className="text-xs font-bold px-2 py-0.5 bg-white border border-slate-200 rounded-md">
@@ -1168,7 +1169,7 @@ const Step4GenerateAssignment: React.FC<{
                     <div key={m.elderlyId} className="text-xs text-slate-700 flex items-center gap-1.5 px-2 py-1 bg-white rounded border border-slate-100">
                       <div className={`w-1.5 h-1.5 rounded-full ${m.mobilityStatus === "Support" ? "bg-amber-500" : "bg-blue-500"}`} />
                       <span>{m.fullName}</span>
-                      <span className="text-[10px] text-slate-400">({m.mobilityStatus})</span>
+                      <span className="text-[10px] text-slate-400">({label(GROUP_TYPE_LABEL, m.mobilityStatus)})</span>
                     </div>
                   ))}
                 </div>
@@ -1218,7 +1219,7 @@ const Step5ReviewPublish: React.FC<{
         <div>
           <h3 className="text-sm font-bold text-slate-900">Bước 5: Review & Publish — Kiểm tra và công bố</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Kiểm tra toàn bộ 4 khối thông tin kế hoạch trước khi Approve & Publish
+            Kiểm tra toàn bộ 4 khối thông tin kế hoạch trước khi duyệt & công bố
           </p>
         </div>
         {isPublished && (
@@ -1246,11 +1247,11 @@ const Step5ReviewPublish: React.FC<{
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-emerald-600">{summary.attendanceSummary?.totalExpected ?? summary.totalAttending}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Người Đến (Expected)</p>
+              <p className="text-[11px] text-slate-500 font-medium">Người sẽ đến</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-rose-600">{summary.attendanceSummary?.totalAbsent ?? 0}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Người Nghỉ (Absent)</p>
+              <p className="text-[11px] text-slate-500 font-medium">Người nghỉ</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-amber-600">{summary.attendanceSummary?.totalNotConfirmed ?? 0}</p>
@@ -1258,20 +1259,20 @@ const Step5ReviewPublish: React.FC<{
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-blue-600">{summary.attendanceSummary?.totalNormal ?? summary.totalNormal}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Cụ Normal</p>
+              <p className="text-[11px] text-slate-500 font-medium">Cụ bình thường</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-amber-600">{summary.attendanceSummary?.totalSupport ?? summary.totalSupport}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Cụ Support</p>
+              <p className="text-[11px] text-slate-500 font-medium">Cụ cần hỗ trợ</p>
             </div>
           </div>
         </div>
 
-        {/* 2. Group Summary */}
+        {/* 2. Tóm tắt nhóm */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
           <div className="flex items-center gap-2 mb-3">
             <Users size={16} className="text-indigo-600" />
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">2. Group Summary</h4>
+            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">2. Tóm tắt nhóm</h4>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {summary.groupSummary?.map(g => (
@@ -1281,7 +1282,7 @@ const Step5ReviewPublish: React.FC<{
                   <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
                     g.groupType === "Support" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
                   }`}>
-                    {g.groupType}
+                    {label(GROUP_TYPE_LABEL, g.groupType)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 text-[11px] mt-2">
@@ -1302,24 +1303,24 @@ const Step5ReviewPublish: React.FC<{
           </div>
         </div>
 
-        {/* 3. Staff Summary */}
+        {/* 3. Tóm tắt nhân viên */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
           <div className="flex items-center gap-2 mb-3">
             <UserCheck size={16} className="text-emerald-600" />
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">3. Staff Summary</h4>
+            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">3. Tóm tắt nhân viên</h4>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-emerald-600">{summary.staffSummary?.totalWorking ?? summary.totalWorkingStaff}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Nhân viên đi làm (Working)</p>
+              <p className="text-[11px] text-slate-500 font-medium">Nhân viên đi làm</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-slate-600">{summary.staffSummary?.totalOff ?? 0}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Nghỉ ca (Off)</p>
+              <p className="text-[11px] text-slate-500 font-medium">Nghỉ ca</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-amber-600">{summary.staffSummary?.totalLeave ?? 0}</p>
-              <p className="text-[11px] text-slate-500 font-medium">Nghỉ phép (Leave)</p>
+              <p className="text-[11px] text-slate-500 font-medium">Nghỉ phép</p>
             </div>
             <div className="bg-white p-2.5 rounded-lg border border-slate-200">
               <p className="text-xl font-black text-indigo-600">{summary.staffSummary?.totalAssigned ?? summary.totalGroups}</p>
@@ -1328,11 +1329,11 @@ const Step5ReviewPublish: React.FC<{
           </div>
         </div>
 
-        {/* 4. Assignment Summary */}
+        {/* 4. Tóm tắt phân công */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
           <div className="flex items-center gap-2 mb-3">
             <HeartHandshake size={16} className="text-rose-600" />
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">4. Assignment Summary</h4>
+            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">4. Tóm tắt phân công</h4>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {summary.assignmentSummary?.map(a => (
@@ -1343,7 +1344,7 @@ const Step5ReviewPublish: React.FC<{
                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                       a.groupType === "Support" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
                     }`}>
-                      {a.groupType}
+                      {label(GROUP_TYPE_LABEL, a.groupType)}
                     </span>
                   </div>
                   <span className="font-bold text-slate-700">{a.elderlyList?.length} cụ</span>
@@ -1392,7 +1393,7 @@ const Step5ReviewPublish: React.FC<{
           className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition shadow-sm disabled:opacity-50"
         >
           {publishing ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />}
-          {publishing ? "Đang công bố kế hoạch..." : "Approve & Publish (Công Bố Kế Hoạch)"}
+          {publishing ? "Đang công bố kế hoạch..." : "Duyệt & công bố kế hoạch"}
         </button>
       ) : (
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
