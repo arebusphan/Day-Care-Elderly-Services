@@ -17,8 +17,14 @@ public class MedicationPlanDto
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public int PendingDoseCount { get; set; }
+    /// <summary>Ảnh hộp/nhãn thuốc (Cloudinary), optional.</summary>
+    public string? ImageUrl { get; set; }
 }
 
+/// <summary>
+/// Tạo kế hoạch thuốc cho hôm nay: tên, liều, hướng dẫn, giờ uống.
+/// BE tự gán StartDate/EndDate = hôm nay và sinh liều 1 ngày.
+/// </summary>
 public class CreateMedicationPlanDto
 {
     [Required(ErrorMessage = "Vui lòng nhập tên thuốc.")]
@@ -32,22 +38,13 @@ public class CreateMedicationPlanDto
     [StringLength(1000, ErrorMessage = "Hướng dẫn tối đa 1000 ký tự.")]
     public string? Instructions { get; set; }
 
-    /// <summary>Giờ HH:mm — dùng sinh MedicationRecords.ScheduledAt, không thêm cột DB.</summary>
+    /// <summary>Giờ HH:mm — dùng sinh MedicationRecords.ScheduledAt cho hôm nay.</summary>
     [Required(ErrorMessage = "Vui lòng nhập ít nhất một giờ uống.")]
     [MinLength(1, ErrorMessage = "Vui lòng nhập ít nhất một giờ uống.")]
     public List<string> ScheduleTimes { get; set; } = new();
-
-    [Required(ErrorMessage = "Vui lòng chọn ngày bắt đầu.")]
-    public DateOnly StartDate { get; set; }
-
-    public DateOnly? EndDate { get; set; }
-
-    public bool IsActive { get; set; } = true;
-
-    /// <summary>Số ngày tạo sẵn liều (mặc định 14, tối đa 60).</summary>
-    public int? GenerateDays { get; set; }
 }
 
+/// <summary>Cập nhật nội dung kế hoạch; đổi giờ → sinh lại liều Pending hôm nay.</summary>
 public class UpdateMedicationPlanDto
 {
     [Required(ErrorMessage = "Vui lòng nhập tên thuốc.")]
@@ -61,14 +58,7 @@ public class UpdateMedicationPlanDto
     [StringLength(1000, ErrorMessage = "Hướng dẫn tối đa 1000 ký tự.")]
     public string? Instructions { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn ngày bắt đầu.")]
-    public DateOnly StartDate { get; set; }
-
-    public DateOnly? EndDate { get; set; }
-
-    public bool IsActive { get; set; } = true;
-
-    /// <summary>Optional: nếu gửi thì sinh thêm liều Pending theo giờ này.</summary>
+    /// <summary>Optional: nếu gửi thì sinh lại liều Pending hôm nay theo giờ này.</summary>
     public List<string>? ScheduleTimes { get; set; }
 }
 

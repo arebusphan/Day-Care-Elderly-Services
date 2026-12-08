@@ -23,6 +23,12 @@ public partial class MedicationPlan
 
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>Ảnh nhãn / hộp thuốc (Cloudinary URL), optional.</summary>
+    public string? ImageUrl { get; set; }
+
+    /// <summary>Public id Cloudinary để xoá đúng file.</summary>
+    public string? ImagePublicId { get; set; }
+
     public virtual ElderlyMember Elderly { get; set; } = null!;
 
     public virtual ICollection<MedicationRecord> MedicationRecords { get; set; } = new List<MedicationRecord>();

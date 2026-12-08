@@ -20,4 +20,7 @@ public interface IImageStorageService
 
     /// <summary>publicId đầy đủ (gồm thư mục gốc) của ảnh care log</summary>
     string CareLogPhotoPublicId(int photoId);
+
+    /// <summary>publicId đầy đủ của ảnh kế hoạch thuốc</summary>
+    string MedicationPlanImagePublicId(int planId);
 }

@@ -14,6 +14,7 @@ export interface MedicationPlan {
   isActive: boolean;
   createdAt: string;
   pendingDoseCount: number;
+  imageUrl?: string | null;
 }
 
 export interface CreateMedicationPlanDto {
@@ -21,21 +22,13 @@ export interface CreateMedicationPlanDto {
   dosage: string;
   instructions?: string;
   scheduleTimes: string[];
-  startDate: string;
-  endDate?: string | null;
-  isActive: boolean;
-  /** Số ngày sinh lịch liều ban đầu (BE mặc định 14, tối đa 60) */
-  generateDays?: number;
 }
 
 export interface UpdateMedicationPlanDto {
   medicationName: string;
   dosage: string;
   instructions?: string;
-  startDate: string;
-  endDate?: string | null;
-  isActive: boolean;
-  /** Gửi khi đổi giờ uống → BE sinh lại liều tương lai */
+  /** Gửi khi đổi giờ uống → BE sinh lại liều hôm nay */
   scheduleTimes?: string[];
 }
 
@@ -101,6 +94,20 @@ export const medicationService = {
 
   async generateDoses(planId: number, dto: GenerateDosesDto): Promise<ApiResponse<GenerateDosesResult>> {
     const res = await api.post(`${BASE}/medication-plans/${planId}/doses/generate`, dto);
+    return res.data;
+  },
+
+  async uploadImage(planId: number, file: File): Promise<ApiResponse<MedicationPlan>> {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await api.post(`${BASE}/medication-plans/${planId}/image`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data;
+  },
+
+  async deleteImage(planId: number): Promise<ApiResponse<MedicationPlan>> {
+    const res = await api.delete(`${BASE}/medication-plans/${planId}/image`);
     return res.data;
   },
 

@@ -10,14 +10,24 @@ namespace DayCareElderlyService.BLL.Services;
 
 public class MedicationService : IMedicationService
 {
-    private const int DefaultGenerateDays = 14;
     private const int MaxGenerateDays = 60;
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+    private static readonly HashSet<string> PhotoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp"
+    };
+    private static readonly HashSet<string> PhotoContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/webp"
+    };
 
     private readonly AppDbContext _context;
+    private readonly IImageStorageService _imageStorage;
 
-    public MedicationService(AppDbContext context)
+    public MedicationService(AppDbContext context, IImageStorageService imageStorage)
     {
         _context = context;
+        _imageStorage = imageStorage;
     }
 
     public async Task<ApiResponse<MedicationPlanDto>> CreatePlanAsync(int userId, int elderlyId, CreateMedicationPlanDto dto)
@@ -34,28 +44,24 @@ public class MedicationService : IMedicationService
             return ApiResponse<MedicationPlanDto>.Fail(timeError);
         }
 
-        if (dto.EndDate.HasValue && dto.EndDate.Value < dto.StartDate)
-        {
-            return ApiResponse<MedicationPlanDto>.Fail("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
-        }
-
+        // Kế hoạch thuốc theo ngày: luôn gán hôm nay, sinh liều 1 ngày.
+        var today = VietnamTime.Today;
         var plan = new MedicationPlan
         {
             ElderlyId = elderly!.ElderlyId,
             MedicationName = dto.MedicationName.Trim(),
             Dosage = dto.Dosage.Trim(),
             Instructions = string.IsNullOrWhiteSpace(dto.Instructions) ? null : dto.Instructions.Trim(),
-            StartDate = dto.StartDate,
-            EndDate = dto.EndDate,
-            IsActive = dto.IsActive,
+            StartDate = today,
+            EndDate = today,
+            IsActive = true,
             CreatedAt = VietnamTime.Now
         };
 
         await _context.MedicationPlans.AddAsync(plan);
         await _context.SaveChangesAsync();
 
-        var days = Math.Clamp(dto.GenerateDays ?? DefaultGenerateDays, 1, MaxGenerateDays);
-        await GenerateForPlanAsync(plan, times!, dto.StartDate, ResolveGenerateTo(dto.StartDate, dto.EndDate, days));
+        await GenerateForPlanAsync(plan, times!, today, today);
 
         await AuditLogWriter.WriteAsync(_context, userId, "CREATE_MEDICATION_PLAN", nameof(MedicationPlan),
             plan.MedicationPlanId.ToString(), new
@@ -87,8 +93,8 @@ public class MedicationService : IMedicationService
         }
 
         var plans = await query
-            .OrderByDescending(p => p.IsActive)
-            .ThenByDescending(p => p.CreatedAt)
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.MedicationPlanId)
             .ToListAsync();
 
         var result = new List<MedicationPlanDto>();
@@ -118,11 +124,6 @@ public class MedicationService : IMedicationService
             return ApiResponse<MedicationPlanDto>.Fail(error);
         }
 
-        if (dto.EndDate.HasValue && dto.EndDate.Value < dto.StartDate)
-        {
-            return ApiResponse<MedicationPlanDto>.Fail("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
-        }
-
         List<TimeOnly>? times = null;
         if (dto.ScheduleTimes is { Count: > 0 })
         {
@@ -137,21 +138,18 @@ public class MedicationService : IMedicationService
         plan.MedicationName = dto.MedicationName.Trim();
         plan.Dosage = dto.Dosage.Trim();
         plan.Instructions = string.IsNullOrWhiteSpace(dto.Instructions) ? null : dto.Instructions.Trim();
-        plan.StartDate = dto.StartDate;
-        plan.EndDate = dto.EndDate;
-        plan.IsActive = dto.IsActive;
 
         await _context.SaveChangesAsync();
 
-        // Dọn các liều chưa uống trong tương lai không còn khớp kế hoạch mới
-        // (đổi giờ uống, đổi ngày bắt đầu/kết thúc, tạm dừng) — trước đây chúng bị giữ lại
-        // nên nhân viên vẫn thấy và vẫn bị nhắc liều ở giờ cũ.
+        // Đổi giờ uống: dọn Pending tương lai không khớp rồi sinh lại liều hôm nay (nếu plan là hôm nay).
         var removed = await RemoveStalePendingDosesAsync(plan, times);
-
         if (plan.IsActive && times != null)
         {
-            var from = dto.StartDate < VietnamTime.Today ? VietnamTime.Today : dto.StartDate;
-            await GenerateForPlanAsync(plan, times, from, ResolveGenerateTo(from, dto.EndDate, DefaultGenerateDays));
+            var today = VietnamTime.Today;
+            var from = plan.StartDate > today ? plan.StartDate : today;
+            var to = plan.EndDate ?? from;
+            if (to < from) to = from;
+            await GenerateForPlanAsync(plan, times, from, to);
         }
 
         await AuditLogWriter.WriteAsync(_context, staff!.UserId, "UPDATE_MEDICATION_PLAN", nameof(MedicationPlan),
@@ -189,18 +187,13 @@ public class MedicationService : IMedicationService
             return ApiResponse<GenerateDosesResultDto>.Fail(timeError);
         }
 
-        var from = dto.From ?? (plan.StartDate < VietnamTime.Today ? VietnamTime.Today : plan.StartDate);
-        if (from < plan.StartDate)
-        {
-            from = plan.StartDate;
-        }
+        // Mặc định chỉ hôm nay (model kế hoạch theo ngày).
+        var today = VietnamTime.Today;
+        var from = dto.From ?? today;
+        if (from < plan.StartDate) from = plan.StartDate;
 
-        var to = dto.To ?? ResolveGenerateTo(from, plan.EndDate, DefaultGenerateDays);
-        if (plan.EndDate.HasValue && to > plan.EndDate.Value)
-        {
-            to = plan.EndDate.Value;
-        }
-
+        var to = dto.To ?? plan.EndDate ?? from;
+        if (plan.EndDate.HasValue && to > plan.EndDate.Value) to = plan.EndDate.Value;
         if (to < from)
         {
             return ApiResponse<GenerateDosesResultDto>.Fail("Khoảng ngày tạo liều không hợp lệ.");
@@ -227,6 +220,107 @@ public class MedicationService : IMedicationService
             CreatedCount = created,
             SkippedExistingCount = skipped
         }, $"Đã tạo {created} liều mới (bỏ qua {skipped} liều đã có).");
+    }
+
+    public async Task<ApiResponse<MedicationPlanDto>> UploadImageAsync(int userId, int planId, PhotoUploadFile file)
+    {
+        await CareLogSchema.EnsureColumnsAsync(_context);
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!PhotoExtensions.Contains(extension) || !PhotoContentTypes.Contains(file.ContentType.ToLowerInvariant()))
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Ảnh không hợp lệ. Chỉ nhận jpg, png, webp.");
+        }
+        if (file.Length == 0 || file.Length > MaxPhotoBytes)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Ảnh phải lớn hơn 0 và tối đa 5MB.");
+        }
+
+        var plan = await _context.MedicationPlans
+            .Include(p => p.Elderly)
+            .FirstOrDefaultAsync(p => p.MedicationPlanId == planId);
+        if (plan == null)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Không tìm thấy kế hoạch thuốc.");
+        }
+
+        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        if (error != null)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail(error);
+        }
+
+        if (!_imageStorage.IsConfigured)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Máy chủ chưa cấu hình Cloudinary, chưa thể tải ảnh.");
+        }
+
+        var oldPublicId = plan.ImagePublicId;
+        var publicId = _imageStorage.MedicationPlanImagePublicId(plan.MedicationPlanId)
+                       + "-" + Random.Shared.Next(100000, 999999);
+
+        string url;
+        try
+        {
+            url = await _imageStorage.UploadAsync(file.Content, file.FileName, publicId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail(ex.Message);
+        }
+
+        plan.ImageUrl = url;
+        plan.ImagePublicId = publicId;
+        await _context.SaveChangesAsync();
+
+        if (!string.IsNullOrWhiteSpace(oldPublicId))
+        {
+            await _imageStorage.DeleteAsync(oldPublicId);
+        }
+
+        await AuditLogWriter.WriteAsync(_context, userId, "UPLOAD_MEDICATION_PLAN_IMAGE", nameof(MedicationPlan),
+            plan.MedicationPlanId.ToString(), new { publicId });
+
+        return ApiResponse<MedicationPlanDto>.Ok(await ToDtoAsync(plan), "Tải ảnh thuốc thành công.");
+    }
+
+    public async Task<ApiResponse<MedicationPlanDto>> DeleteImageAsync(int userId, int planId)
+    {
+        await CareLogSchema.EnsureColumnsAsync(_context);
+
+        var plan = await _context.MedicationPlans
+            .Include(p => p.Elderly)
+            .FirstOrDefaultAsync(p => p.MedicationPlanId == planId);
+        if (plan == null)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Không tìm thấy kế hoạch thuốc.");
+        }
+
+        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        if (error != null)
+        {
+            return ApiResponse<MedicationPlanDto>.Fail(error);
+        }
+
+        if (string.IsNullOrWhiteSpace(plan.ImageUrl) && string.IsNullOrWhiteSpace(plan.ImagePublicId))
+        {
+            return ApiResponse<MedicationPlanDto>.Fail("Kế hoạch thuốc chưa có ảnh.");
+        }
+
+        var publicId = plan.ImagePublicId;
+        plan.ImageUrl = null;
+        plan.ImagePublicId = null;
+        await _context.SaveChangesAsync();
+
+        if (!string.IsNullOrWhiteSpace(publicId))
+        {
+            await _imageStorage.DeleteAsync(publicId);
+        }
+
+        await AuditLogWriter.WriteAsync(_context, userId, "DELETE_MEDICATION_PLAN_IMAGE", nameof(MedicationPlan),
+            plan.MedicationPlanId.ToString(), null);
+
+        return ApiResponse<MedicationPlanDto>.Ok(await ToDtoAsync(plan), "Đã xoá ảnh thuốc.");
     }
 
     private async Task<(int Created, int Skipped)> GenerateForPlanAsync(
@@ -271,7 +365,6 @@ public class MedicationService : IMedicationService
                 {
                     MedicationPlanId = plan.MedicationPlanId,
                     ScheduledAt = scheduledAt,
-                    // DB live còn AdministeredDate/Time NOT NULL — đồng bộ từ ScheduledAt (như seed).
                     AdministeredDate = DateOnly.FromDateTime(scheduledAt),
                     AdministeredTime = TimeOnly.FromDateTime(scheduledAt),
                     Status = DoseStatuses.Pending
@@ -349,7 +442,6 @@ public class MedicationService : IMedicationService
     /// <summary>
     /// Xóa các liều Pending có ScheduledAt sau thời điểm hiện tại mà không còn hợp lệ:
     /// kế hoạch đã tạm dừng, nằm ngoài [StartDate, EndDate], hoặc không thuộc giờ uống mới.
-    /// Liều đã qua giờ / đã cho uống / từ chối / bỏ lỡ giữ nguyên làm lịch sử.
     /// </summary>
     private async Task<int> RemoveStalePendingDosesAsync(MedicationPlan plan, List<TimeOnly>? newTimes)
     {
@@ -376,16 +468,6 @@ public class MedicationService : IMedicationService
         }
 
         return stale.Count;
-    }
-
-    private static DateOnly ResolveGenerateTo(DateOnly from, DateOnly? endDate, int days)
-    {
-        var to = from.AddDays(Math.Clamp(days, 1, MaxGenerateDays) - 1);
-        if (endDate.HasValue && to > endDate.Value)
-        {
-            to = endDate.Value;
-        }
-        return to;
     }
 
     private async Task<(User? Staff, ElderlyMember? Elderly, string? Error)> GetStaffElderlyAsync(int userId, int elderlyId)
@@ -430,7 +512,8 @@ public class MedicationService : IMedicationService
             EndDate = plan.EndDate,
             IsActive = plan.IsActive,
             CreatedAt = plan.CreatedAt,
-            PendingDoseCount = records.Count(r => r.Status == DoseStatuses.Pending)
+            PendingDoseCount = records.Count(r => r.Status == DoseStatuses.Pending),
+            ImageUrl = plan.ImageUrl
         };
     }
 }

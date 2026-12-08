@@ -12,6 +12,9 @@ public interface IAttendanceService
 
     Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckInAsync(int userId);
 
+    /// <summary>Staff: mở lại điểm danh đã chốt (chưa checkout) để sửa rồi chốt sổ lại.</summary>
+    Task<AttendanceActionResult<BatchConfirmResultDto>> ReopenCheckInAsync(int userId);
+
     Task<AttendanceActionResult<CheckOutResponseDto>> CheckOutAsync(int userId, CheckOutRequestDto request);
 
     /// <summary>
@@ -20,6 +23,9 @@ public interface IAttendanceService
     Task<AttendanceActionResult<CheckOutResponseDto>> FamilyShuttleCheckOutAsync(int userId, CheckOutRequestDto request);
 
     Task<AttendanceActionResult<BatchConfirmResultDto>> ConfirmCheckOutAsync(int userId);
+
+    /// <summary>Staff: mở lại checkout đã chốt để sửa rồi chốt sổ lại.</summary>
+    Task<AttendanceActionResult<BatchConfirmResultDto>> ReopenCheckOutAsync(int userId);
 
     Task<AttendanceActionResult<List<AttendanceListItemDto>>> GetListAsync(int userId, DateOnly? date);
 
