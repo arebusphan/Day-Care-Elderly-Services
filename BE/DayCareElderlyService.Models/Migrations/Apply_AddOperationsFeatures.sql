@@ -5,43 +5,76 @@
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
--- IncidentReports: người xử lý, các bước xử lý, chuyển viện, ảnh, phí vật tư
-IF COL_LENGTH(N'dbo.IncidentReports', N'HandledBy') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD HandledBy INT NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'HandlingActions') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD HandlingActions NVARCHAR(2000) NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalName') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD HospitalName NVARCHAR(200) NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalTransferAt') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD HospitalTransferAt DATETIME2(0) NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalEscort') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD HospitalEscort NVARCHAR(200) NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'PhotoUrls') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD PhotoUrls NVARCHAR(MAX) NULL;
-IF COL_LENGTH(N'dbo.IncidentReports', N'SupplyChargeAmount') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD SupplyChargeAmount DECIMAL(18,2) NOT NULL
-        CONSTRAINT DF_IncidentReports_SupplyChargeAmount DEFAULT 0;
-IF OBJECT_ID(N'dbo.FK_IncidentReports_HandledBy', N'F') IS NULL
-    ALTER TABLE dbo.IncidentReports ADD CONSTRAINT FK_IncidentReports_HandledBy
-        FOREIGN KEY (HandledBy) REFERENCES dbo.Users (UserId);
+-- IncidentReports: người xử lý, các bước xử lý, chuyển viện, ảnh, phí vật tư, xác nhận vật tư
+IF OBJECT_ID(N'dbo.IncidentReports', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.IncidentReports', N'IsSupplyConfirmed') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD IsSupplyConfirmed BIT NOT NULL
+            CONSTRAINT DF_IncidentReports_IsSupplyConfirmed DEFAULT 0;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'HandledBy') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD HandledBy INT NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'HandlingActions') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD HandlingActions NVARCHAR(2000) NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalName') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD HospitalName NVARCHAR(200) NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalTransferAt') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD HospitalTransferAt DATETIME2(0) NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'HospitalEscort') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD HospitalEscort NVARCHAR(200) NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'PhotoUrls') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD PhotoUrls NVARCHAR(MAX) NULL;
+    IF COL_LENGTH(N'dbo.IncidentReports', N'SupplyChargeAmount') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD SupplyChargeAmount DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_IncidentReports_SupplyChargeAmount DEFAULT 0;
+    IF OBJECT_ID(N'dbo.FK_IncidentReports_HandledBy', N'F') IS NULL
+        ALTER TABLE dbo.IncidentReports ADD CONSTRAINT FK_IncidentReports_HandledBy
+            FOREIGN KEY (HandledBy) REFERENCES dbo.Users (UserId);
+END
 
 -- SupplyTransactions: gắn sự cố + đơn giá
-IF COL_LENGTH(N'dbo.SupplyTransactions', N'IncidentId') IS NULL
-    ALTER TABLE dbo.SupplyTransactions ADD IncidentId INT NULL;
-IF COL_LENGTH(N'dbo.SupplyTransactions', N'UnitPrice') IS NULL
-    ALTER TABLE dbo.SupplyTransactions ADD UnitPrice DECIMAL(18,2) NULL;
-IF OBJECT_ID(N'dbo.FK_SupplyTransactions_IncidentReports', N'F') IS NULL
-    ALTER TABLE dbo.SupplyTransactions ADD CONSTRAINT FK_SupplyTransactions_IncidentReports
-        FOREIGN KEY (IncidentId) REFERENCES dbo.IncidentReports (IncidentId);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SupplyTransactions_IncidentId')
-    CREATE INDEX IX_SupplyTransactions_IncidentId ON dbo.SupplyTransactions (IncidentId);
+IF OBJECT_ID(N'dbo.SupplyTransactions', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.SupplyTransactions', N'IncidentId') IS NULL
+        ALTER TABLE dbo.SupplyTransactions ADD IncidentId INT NULL;
+    IF COL_LENGTH(N'dbo.SupplyTransactions', N'UnitPrice') IS NULL
+        ALTER TABLE dbo.SupplyTransactions ADD UnitPrice DECIMAL(18,2) NULL;
+    IF OBJECT_ID(N'dbo.FK_SupplyTransactions_IncidentReports', N'F') IS NULL
+        ALTER TABLE dbo.SupplyTransactions ADD CONSTRAINT FK_SupplyTransactions_IncidentReports
+            FOREIGN KEY (IncidentId) REFERENCES dbo.IncidentReports (IncidentId);
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.SupplyTransactions') AND name = N'IX_SupplyTransactions_IncidentId')
+        CREATE INDEX IX_SupplyTransactions_IncidentId ON dbo.SupplyTransactions (IncidentId);
+END
 
--- MedicalSupplies: đơn giá, hạn dùng
-IF COL_LENGTH(N'dbo.MedicalSupplies', N'UnitPrice') IS NULL
-    ALTER TABLE dbo.MedicalSupplies ADD UnitPrice DECIMAL(18,2) NOT NULL
-        CONSTRAINT DF_MedicalSupplies_UnitPrice DEFAULT 0;
-IF COL_LENGTH(N'dbo.MedicalSupplies', N'ExpiryDate') IS NULL
-    ALTER TABLE dbo.MedicalSupplies ADD ExpiryDate DATE NULL;
+-- MedicalSupplies: tồn tối thiểu, trạng thái hoạt động, tồn kho decimal, đơn giá, hạn dùng
+IF OBJECT_ID(N'dbo.MedicalSupplies', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.MedicalSupplies', N'MinimumStock') IS NULL
+        ALTER TABLE dbo.MedicalSupplies ADD MinimumStock DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_MedicalSupplies_MinimumStock DEFAULT 0;
+    IF COL_LENGTH(N'dbo.MedicalSupplies', N'IsActive') IS NULL
+        ALTER TABLE dbo.MedicalSupplies ADD IsActive BIT NOT NULL
+            CONSTRAINT DF_MedicalSupplies_IsActive DEFAULT 1;
+    IF COL_LENGTH(N'dbo.MedicalSupplies', N'QuantityInStock') IS NULL
+        ALTER TABLE dbo.MedicalSupplies ADD QuantityInStock DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_MedicalSupplies_QuantityInStock DEFAULT 0;
+    ELSE IF EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'MedicalSupplies' AND COLUMN_NAME = 'QuantityInStock' AND DATA_TYPE = 'int')
+    BEGIN
+        DECLARE @msQtyDefault NVARCHAR(200);
+        SELECT @msQtyDefault = d.name
+        FROM sys.default_constraints d
+        JOIN sys.columns c ON d.parent_column_id = c.column_id AND d.parent_object_id = c.object_id
+        WHERE c.object_id = OBJECT_ID(N'dbo.MedicalSupplies') AND c.name = N'QuantityInStock';
+        IF @msQtyDefault IS NOT NULL
+            EXEC('ALTER TABLE dbo.MedicalSupplies DROP CONSTRAINT ' + @msQtyDefault);
+        ALTER TABLE dbo.MedicalSupplies ALTER COLUMN QuantityInStock DECIMAL(18,2) NOT NULL;
+        ALTER TABLE dbo.MedicalSupplies ADD CONSTRAINT DF_MedicalSupplies_QuantityInStock DEFAULT 0 FOR QuantityInStock;
+    END
+    IF COL_LENGTH(N'dbo.MedicalSupplies', N'UnitPrice') IS NULL
+        ALTER TABLE dbo.MedicalSupplies ADD UnitPrice DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_MedicalSupplies_UnitPrice DEFAULT 0;
+    IF COL_LENGTH(N'dbo.MedicalSupplies', N'ExpiryDate') IS NULL
+        ALTER TABLE dbo.MedicalSupplies ADD ExpiryDate DATE NULL;
+END
 
 -- AuthorizedPickupPersons (BR-30)
 IF OBJECT_ID(N'dbo.AuthorizedPickupPersons', N'U') IS NULL
@@ -62,11 +95,14 @@ BEGIN
 END
 
 -- AttendanceRecords: người đã đón
-IF COL_LENGTH(N'dbo.AttendanceRecords', N'PickupPersonId') IS NULL
-    ALTER TABLE dbo.AttendanceRecords ADD PickupPersonId INT NULL;
-IF OBJECT_ID(N'dbo.FK_AttendanceRecords_PickupPerson', N'F') IS NULL
-    ALTER TABLE dbo.AttendanceRecords ADD CONSTRAINT FK_AttendanceRecords_PickupPerson
-        FOREIGN KEY (PickupPersonId) REFERENCES dbo.AuthorizedPickupPersons (PickupPersonId);
+IF OBJECT_ID(N'dbo.AttendanceRecords', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.AttendanceRecords', N'PickupPersonId') IS NULL
+        ALTER TABLE dbo.AttendanceRecords ADD PickupPersonId INT NULL;
+    IF OBJECT_ID(N'dbo.FK_AttendanceRecords_PickupPerson', N'F') IS NULL
+        ALTER TABLE dbo.AttendanceRecords ADD CONSTRAINT FK_AttendanceRecords_PickupPerson
+            FOREIGN KEY (PickupPersonId) REFERENCES dbo.AuthorizedPickupPersons (PickupPersonId);
+END
 
 -- AbsenceReports (SR-32)
 IF OBJECT_ID(N'dbo.AbsenceReports', N'U') IS NULL

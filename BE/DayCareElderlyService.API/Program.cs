@@ -1,6 +1,7 @@
 using System.Text;
 using DayCareElderlyService.API.Background;
 using DayCareElderlyService.API.Data;
+using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.Security;
 using DayCareElderlyService.BLL.Services;
 using DayCareElderlyService.BLL.Services.Interfaces;
@@ -243,12 +244,20 @@ await using (var scope = app.Services.CreateAsyncScope())
     await CancellationRefundSchema.EnsureAsync(context);
     await ShuttleSchema.EnsureAsync(context);
     await RefreshTokenSchema.EnsureAsync(context);
+    await OperationsSchema.EnsureFeaturesAsync(context);
+    await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(context);
 }
 
 // Idempotent schema sync + demo seed (Development only; không xóa data thật)
 if (app.Environment.IsDevelopment())
 {
     await DbInitializer.SeedDefaultDataAsync(app.Services);
+}
+
+await using (var opsScope = app.Services.CreateAsyncScope())
+{
+    var context = opsScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await OperationsSchema.EnsureAsync(context);
 }
 // Swagger bật ở mọi môi trường (kể cả Production trên Render) để team test API
 app.UseSwagger();

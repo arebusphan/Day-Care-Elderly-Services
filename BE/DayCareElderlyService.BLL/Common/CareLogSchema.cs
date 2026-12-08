@@ -13,7 +13,7 @@ public static class CareLogSchema
 
     public static async Task EnsureColumnsAsync(AppDbContext context)
     {
-        if (_columnsChecked) return;
+        if (_columnsChecked || !OperationsSchema.IsSqlServerProvider(context)) return;
 
         await SchemaLock.WaitAsync();
         try

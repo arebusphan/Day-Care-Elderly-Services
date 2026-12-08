@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import medicalSupplyService, { isLowStock } from "../../services/medicalSupplyService";
 import type { MedicalSupply } from "../../services/medicalSupplyService";
+import { evaluateExpiryRisk } from "../../lib/incidentSupplyCalculations";
 import type { PagedResult } from "../../types/common";
 import TablePagination from "../../components/TablePagination";
 import MedicalSupplyAnalyticsPanel from "./MedicalSupplyAnalyticsPanel";
@@ -295,11 +296,22 @@ export function MedicalSuppliesView() {
                       <TableCell className="text-right tabular-nums">{fmtQty(s.minimumStock)}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(s.unitPrice ?? 0)}</TableCell>
                       <TableCell className="text-xs">
-                        {s.expiryDate ? (
-                          <span className={s.expiryDate < new Date().toISOString().slice(0, 10) ? "font-semibold text-destructive" : ""}>
-                            {new Date(s.expiryDate + "T00:00:00").toLocaleDateString("vi-VN")}
-                          </span>
-                        ) : (
+                        {s.expiryDate ? (() => {
+                          const exp = evaluateExpiryRisk(s.expiryDate);
+                          return (
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <span className={!exp.isSafeToUse ? "font-semibold text-destructive" : exp.status === "Critical" ? "font-semibold text-orange-700" : ""}>
+                                {new Date(s.expiryDate + "T00:00:00").toLocaleDateString("vi-VN")}
+                              </span>
+                              {!exp.isSafeToUse && <Badge variant="destructive" className="text-[10px]">Hết hạn</Badge>}
+                              {exp.isSafeToUse && (exp.status === "Critical" || exp.status === "Warning") && (
+                                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[10px]">
+                                  Còn {exp.daysRemaining}n
+                                </Badge>
+                              )}
+                            </span>
+                          );
+                        })() : (
                           "—"
                         )}
                       </TableCell>
