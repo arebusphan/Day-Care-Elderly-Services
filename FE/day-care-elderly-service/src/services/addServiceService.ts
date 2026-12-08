@@ -10,6 +10,8 @@ export interface AddService {
   details: string[];
   targetAudience: string;
   priceNote: string;
+  priceAmount?: number;
+  priceUnit?: string;
 }
 
 /** Danh mục cố định để thẻ dịch vụ vẫn hiện ngay cả khi API chưa kết nối. */

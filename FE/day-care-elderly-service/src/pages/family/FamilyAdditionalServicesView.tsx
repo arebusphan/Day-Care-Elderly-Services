@@ -89,7 +89,7 @@ const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, o
         <p className="text-xs font-bold uppercase tracking-wide text-teal-700">Hỗ trợ thêm cho gia đình</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Dịch vụ bổ sung</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Xem nội dung từng dịch vụ và gửi yêu cầu cho trung tâm. Trung tâm sẽ trao đổi kế hoạch phục vụ và chi phí trước khi áp dụng.
+          Chọn dịch vụ cần thiết; giá được tính theo ngày, lượt hoặc tháng và trung tâm sẽ xác nhận lịch phục vụ.
         </p>
       </header>
 
@@ -135,7 +135,7 @@ const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, o
 
                 <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
                   <p><span className="font-semibold text-slate-700">Phù hợp:</span> {service.targetAudience}</p>
-                  <p className="mt-1"><span className="font-semibold text-slate-700">Chi phí:</span> {service.priceNote}</p>
+                  <p className="mt-1"><span className="font-semibold text-slate-700">Giá tham khảo:</span> {service.priceAmount ? `${service.priceAmount.toLocaleString("vi-VN")} đ / ${service.priceUnit}` : service.priceNote}</p>
                 </div>
 
                 {service.code === "SHUTTLE" ? (
