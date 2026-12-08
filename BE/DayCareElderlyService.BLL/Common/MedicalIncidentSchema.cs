@@ -14,7 +14,7 @@ public static class MedicalIncidentSchema
 
     public static async Task EnsureSchemaAndSeedAsync(AppDbContext context)
     {
-        if (_ready) return;
+        if (_ready || !OperationsSchema.IsSqlServerProvider(context)) return;
 
         await SyncLock.WaitAsync();
         try

@@ -95,13 +95,22 @@ export function evaluateExpiryRisk(
     };
   }
 
-  const expiry = new Date(expiryDateStr);
+  const trimmed = expiryDateStr.trim();
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const expiryMidnight = dateOnlyMatch
+    ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+    : (() => {
+        const parsed = new Date(trimmed);
+        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+      })();
+  if (isNaN(expiryMidnight.getTime())) {
+    return { status: "Good", daysRemaining: 9999, isSafeToUse: true };
+  }
   const now = new Date();
-  const expiryMidnight = new Date(expiry.getFullYear(), expiry.getMonth(), expiry.getDate());
   const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   const diffTime = expiryMidnight.getTime() - nowMidnight.getTime();
-  const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const daysRemaining = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
   if (daysRemaining < 0) {
     return {

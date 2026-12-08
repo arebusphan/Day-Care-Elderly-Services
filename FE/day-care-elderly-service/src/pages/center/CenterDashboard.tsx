@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
-import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus, RefreshCw } from "lucide-react";
+import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus, RefreshCw, Banknote } from "lucide-react";
 import CenterFeedbackView from "./CenterFeedbackView";
 import CenterShuttleView from "./CenterShuttleView";
 import PackageScheduleView from "./PackageScheduleView";
@@ -20,6 +20,7 @@ import CenterReportsView from "./CenterReportsView";
 import MessagesView from "../../components/MessagesView";
 import StaffRequestsView from "./StaffRequestsView";
 import CenterRefundsView from "./CenterRefundsView";
+import CenterFinanceReportView from "./CenterFinanceReportView";
 
 export const CenterDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -121,6 +122,12 @@ export const CenterDashboard: React.FC = () => {
       label: "Báo Cáo",
       subLabel: "Thống kê theo khoảng ngày",
       icon: BarChart3,
+    },
+    {
+      id: "finance-report",
+      label: "Báo Cáo Tài Chính",
+      subLabel: "Doanh thu và vật tư đã dùng",
+      icon: Banknote,
     },
   ];
 
@@ -232,6 +239,8 @@ export const CenterDashboard: React.FC = () => {
             <MessagesView mode="center" />
           ) : activeTab === "reports" ? (
             <CenterReportsView />
+          ) : activeTab === "finance-report" ? (
+            <CenterFinanceReportView />
           ) : activeTab === "daily-planning" ? (
             <DailyPlanningWizard />
           ) : activeTab === "shift-assignment" ? (

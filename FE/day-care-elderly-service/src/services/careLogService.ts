@@ -103,6 +103,12 @@ export interface StaffIncident {
   status: string;
   resolutionNotes: string | null;
   resolvedAt: string | null;
+  handlingActions?: string | null;
+  hospitalName?: string | null;
+  hospitalTransferAt?: string | null;
+  hospitalEscort?: string | null;
+  photoUrls?: string[];
+  supplyChargeAmount?: number;
   incidentDefinitionId?: number | null;
   definitionCriteria?: string | null;
   firstAidGuide?: string | null;
@@ -207,7 +213,7 @@ const careLogService = {
     const response = await api.get<ApiResponse<StaffIncident[]>>("/api/staff/incidents", { params: { status, days } });
     return response.data.data ?? [];
   },
-  async createIncident(input: { elderlyId: number; incidentType: string; severity?: string; description: string }): Promise<StaffIncident> {
+  async createIncident(input: { elderlyId: number; incidentDefinitionId?: number; incidentType: string; severity?: string; description: string }): Promise<StaffIncident> {
     const response = await api.post<ApiResponse<StaffIncident>>("/api/staff/incidents", input);
     return response.data.data;
   },

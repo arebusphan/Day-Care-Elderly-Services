@@ -27,6 +27,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             if (dto.MinimumStock < 0)
             {
                 return ApiResponse<MedicalSupplyDto>.Fail("Mức tồn kho tối thiểu không được âm.");
@@ -71,6 +72,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var query = _context.MedicalSupplies.AsNoTracking();
 
             if (filter.IsActive.HasValue)
@@ -114,6 +116,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supply = await _context.MedicalSupplies
                 .AsNoTracking()
                 .FirstOrDefaultAsync(s => s.SupplyId == supplyId);
@@ -136,6 +139,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supply = await _context.MedicalSupplies
                 .FirstOrDefaultAsync(s => s.SupplyId == supplyId);
 
@@ -177,6 +181,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supply = await _context.MedicalSupplies
                 .FirstOrDefaultAsync(s => s.SupplyId == supplyId);
 
@@ -227,6 +232,7 @@ public class MedicalSupplyService : IMedicalSupplyService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supply = await _context.MedicalSupplies
                 .FirstOrDefaultAsync(s => s.SupplyId == supplyId);
 

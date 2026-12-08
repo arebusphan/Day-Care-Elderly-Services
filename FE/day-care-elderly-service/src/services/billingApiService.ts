@@ -41,6 +41,7 @@ export interface CreateRegistrationRequest {
   roomSurcharge: number;
   totalAmount: number;
   selectedDates?: string[];
+  additionalServiceIds?: number[];
   cancellationPolicyAccepted: boolean;
   paymentMethod: string;
 }

@@ -11,9 +11,10 @@ interface Props {
   onNavigateToMessages: () => void;
   onNavigateToMyServices: () => void;
   onNavigateToProfile: () => void;
+  onReturnToRegistration?: () => void;
 }
 
-const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, onNavigateToMyServices, onNavigateToProfile }) => {
+const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, onNavigateToMyServices, onNavigateToProfile, onReturnToRegistration }) => {
   const [services, setServices] = useState<AddService[]>(DEFAULT_ADD_SERVICES);
   const [elderly, setElderly] = useState<ElderlyProfileDto[]>([]);
   const [elderlyError, setElderlyError] = useState("");
@@ -89,8 +90,9 @@ const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, o
         <p className="text-xs font-bold uppercase tracking-wide text-teal-700">Hỗ trợ thêm cho gia đình</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Dịch vụ bổ sung</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Xem nội dung từng dịch vụ và gửi yêu cầu cho trung tâm. Trung tâm sẽ trao đổi kế hoạch phục vụ và chi phí trước khi áp dụng.
+          Chọn dịch vụ cần thiết; giá tính theo ngày, lượt, lần hoặc suất ăn. Trung tâm sẽ xác nhận lịch phục vụ.
         </p>
+        {onReturnToRegistration && <button type="button" onClick={onReturnToRegistration} className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">← Quay lại đăng ký gói</button>}
       </header>
 
       {requestSuccess && (
@@ -135,7 +137,7 @@ const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, o
 
                 <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
                   <p><span className="font-semibold text-slate-700">Phù hợp:</span> {service.targetAudience}</p>
-                  <p className="mt-1"><span className="font-semibold text-slate-700">Chi phí:</span> {service.priceNote}</p>
+                  <p className="mt-1"><span className="font-semibold text-slate-700">Giá tham khảo:</span> {service.priceAmount ? `${service.priceAmount.toLocaleString("vi-VN")} đ / ${service.priceUnit}` : service.priceNote}</p>
                 </div>
 
                 {service.code === "SHUTTLE" ? (
