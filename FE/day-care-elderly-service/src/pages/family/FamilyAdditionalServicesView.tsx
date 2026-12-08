@@ -11,9 +11,10 @@ interface Props {
   onNavigateToMessages: () => void;
   onNavigateToMyServices: () => void;
   onNavigateToProfile: () => void;
+  onReturnToRegistration?: () => void;
 }
 
-const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, onNavigateToMyServices, onNavigateToProfile }) => {
+const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, onNavigateToMyServices, onNavigateToProfile, onReturnToRegistration }) => {
   const [services, setServices] = useState<AddService[]>(DEFAULT_ADD_SERVICES);
   const [elderly, setElderly] = useState<ElderlyProfileDto[]>([]);
   const [elderlyError, setElderlyError] = useState("");
@@ -89,8 +90,9 @@ const FamilyAdditionalServicesView: React.FC<Props> = ({ onNavigateToMessages, o
         <p className="text-xs font-bold uppercase tracking-wide text-teal-700">Hỗ trợ thêm cho gia đình</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Dịch vụ bổ sung</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Chọn dịch vụ cần thiết; giá được tính theo ngày, lượt hoặc tháng và trung tâm sẽ xác nhận lịch phục vụ.
+          Chọn dịch vụ cần thiết; giá tính theo ngày, lượt, lần hoặc suất ăn. Trung tâm sẽ xác nhận lịch phục vụ.
         </p>
+        {onReturnToRegistration && <button type="button" onClick={onReturnToRegistration} className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">← Quay lại đăng ký gói</button>}
       </header>
 
       {requestSuccess && (

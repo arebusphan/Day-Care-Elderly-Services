@@ -38,6 +38,8 @@ public class CreateServiceRegistrationDto
 
     public List<string>? SelectedDates { get; set; }
 
+    public List<int>? AdditionalServiceIds { get; set; }
+
     public bool CancellationPolicyAccepted { get; set; }
 
     public string PaymentMethod { get; set; } = "Chuyển khoản";

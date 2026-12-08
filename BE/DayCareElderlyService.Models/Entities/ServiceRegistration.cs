@@ -39,6 +39,10 @@ public partial class ServiceRegistration
 
     public string? SelectedDatesJson { get; set; }
 
+    public decimal AdditionalServicesAmount { get; set; }
+
+    public string? AdditionalServicesJson { get; set; }
+
     public DateTime? CancellationPolicyAcceptedAt { get; set; }
 
     public DateTime? CancellationRequestedAt { get; set; }
