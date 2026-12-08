@@ -55,6 +55,41 @@ public class StaffMedicationController : ControllerBase
     public Task<IActionResult> GenerateDoses(int planId, [FromBody] GenerateDosesDto dto) =>
         RunAsync(userId => _medicationService.GenerateDosesAsync(userId, planId, dto), "tạo lịch liều thuốc");
 
+    /// <summary>Đính kèm / thay ảnh hộp thuốc (jpg/png/webp, tối đa 5MB) lên Cloudinary.</summary>
+    [HttpPost("medication-plans/{planId:int}/image")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<MedicationPlanDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UploadImage(int planId, IFormFile? file)
+    {
+        if (file == null)
+        {
+            return BadRequest(ApiResponse<MedicationPlanDto>.Fail("Vui lòng chọn ảnh."));
+        }
+
+        var upload = new PhotoUploadFile
+        {
+            Content = file.OpenReadStream(),
+            FileName = file.FileName,
+            ContentType = file.ContentType ?? string.Empty,
+            Length = file.Length
+        };
+
+        try
+        {
+            return await RunAsync(userId => _medicationService.UploadImageAsync(userId, planId, upload), "tải ảnh thuốc");
+        }
+        finally
+        {
+            upload.Content.Dispose();
+        }
+    }
+
+    [HttpDelete("medication-plans/{planId:int}/image")]
+    [ProducesResponseType(typeof(ApiResponse<MedicationPlanDto>), StatusCodes.Status200OK)]
+    public Task<IActionResult> DeleteImage(int planId) =>
+        RunAsync(userId => _medicationService.DeleteImageAsync(userId, planId), "xoá ảnh thuốc");
+
     /// <summary>
     /// Lịch sử cho uống thuốc (MedicationRecords). Lọc elderlyId, from/to, status. Mặc định 7 ngày gần nhất.
     /// </summary>

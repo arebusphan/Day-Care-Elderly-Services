@@ -29,9 +29,9 @@ export interface PickupPerson {
 }
 
 export const DROPOFF_STATUS: Record<string, { label: string; className: string }> = {
-  Pending: { label: "Chờ gia đình checkout", className: "bg-amber-50 text-amber-700" },
-  Confirmed: { label: "Gia đình đã checkout", className: "bg-teal-50 text-teal-700" },
-  AutoConfirmed: { label: "Tự checkout (sau 21:00)", className: "bg-slate-100 text-slate-600" },
+  Pending: { label: "Chờ xác nhận về nhà", className: "bg-amber-50 text-amber-700" },
+  Confirmed: { label: "Gia đình đã xác nhận về nhà", className: "bg-teal-50 text-teal-700" },
+  AutoConfirmed: { label: "Tự xác nhận về nhà (sau 21:00)", className: "bg-slate-100 text-slate-600" },
 };
 
 /** Alias tương thích màn CenterShuttleView cũ */
@@ -70,6 +70,11 @@ const attendanceService = {
     const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/confirm-check-in");
     return response.data;
   },
+  /** Mở lại điểm danh đã chốt (chưa checkout) để sửa rồi chốt sổ lại */
+  async reopenCheckIn() {
+    const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/reopen-check-in");
+    return response.data;
+  },
   /** Checkout thường hoặc checkout xe đưa đón (toShuttle). */
   async checkOut(elderlyId: number, toShuttle = false) {
     const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, toShuttle });
@@ -77,6 +82,11 @@ const attendanceService = {
   },
   async confirmCheckOut() {
     const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/confirm-check-out");
+    return response.data;
+  },
+  /** Mở lại checkout đã chốt để sửa rồi chốt sổ lại */
+  async reopenCheckOut() {
+    const response = await api.post<ApiResponse<{ confirmedCount: number }>>("/api/attendance/reopen-check-out");
     return response.data;
   },
   async correct(attendanceId: number, body: {

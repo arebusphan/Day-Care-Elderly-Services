@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Loader2, Pencil, Pill, Plus, RefreshCw, X } from "lucide-react";
+import { ImagePlus, Loader2, Pencil, Pill, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -22,7 +21,7 @@ import careLogService from "../../services/careLogService";
 import type { StaffElderlyToday } from "../../services/careLogService";
 import medicationService from "../../services/medicationService";
 import type { MedicationPlan } from "../../services/medicationService";
-import { formatDateVN, localToday } from "../../lib/date";
+import { formatDateVN } from "../../lib/date";
 
 const errMsg = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
@@ -32,10 +31,6 @@ interface PlanForm {
   dosage: string;
   instructions: string;
   scheduleTimes: string[];
-  startDate: string;
-  endDate: string;
-  isActive: boolean;
-  generateDays: string;
 }
 
 const emptyForm = (): PlanForm => ({
@@ -43,10 +38,6 @@ const emptyForm = (): PlanForm => ({
   dosage: "",
   instructions: "",
   scheduleTimes: ["08:00"],
-  startDate: localToday(),
-  endDate: "",
-  isActive: true,
-  generateDays: "14",
 });
 
 export function MedicationPlanView() {
@@ -55,18 +46,16 @@ export function MedicationPlanView() {
   const [plans, setPlans] = useState<MedicationPlan[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // dialog tạo / sửa
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MedicationPlan | null>(null);
   const [form, setForm] = useState<PlanForm>(emptyForm);
   const [timesChanged, setTimesChanged] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // dialog sinh lịch liều
-  const [genPlan, setGenPlan] = useState<MedicationPlan | null>(null);
-  const [genFrom, setGenFrom] = useState("");
-  const [genTo, setGenTo] = useState("");
-  const [generating, setGenerating] = useState(false);
+  /** File chọn khi tạo mới — upload sau khi có planId */
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
 
   useEffect(() => {
     careLogService
@@ -97,15 +86,28 @@ export function MedicationPlanView() {
     loadPlans();
   }, [loadPlans]);
 
+  useEffect(() => {
+    return () => {
+      if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    };
+  }, [pendingPreview]);
+
   const elderlyItems = useMemo(
     () => elderly.map((e) => ({ value: String(e.elderlyId), label: e.fullName })),
     [elderly],
   );
 
+  const clearPendingImage = () => {
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setPendingImage(null);
+    setPendingPreview(null);
+  };
+
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm());
     setTimesChanged(false);
+    clearPendingImage();
     setFormOpen(true);
   };
 
@@ -116,12 +118,9 @@ export function MedicationPlanView() {
       dosage: p.dosage,
       instructions: p.instructions ?? "",
       scheduleTimes: p.scheduleTimes.length ? [...p.scheduleTimes] : ["08:00"],
-      startDate: p.startDate.slice(0, 10),
-      endDate: p.endDate?.slice(0, 10) ?? "",
-      isActive: p.isActive,
-      generateDays: "14",
     });
     setTimesChanged(false);
+    clearPendingImage();
     setFormOpen(true);
   };
 
@@ -138,24 +137,42 @@ export function MedicationPlanView() {
     setForm((f) => ({ ...f, scheduleTimes: f.scheduleTimes.filter((_, idx) => idx !== i) }));
   };
 
+  const onPickImage = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      toast.error("Chỉ nhận ảnh jpg, png, webp.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ảnh tối đa 5MB.");
+      return;
+    }
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setPendingImage(file);
+    setPendingPreview(URL.createObjectURL(file));
+  };
+
+  const uploadImageForPlan = async (planId: number, file: File) => {
+    const res = await medicationService.uploadImage(planId, file);
+    if (!res.success) throw new Error(res.message || "Không tải được ảnh.");
+    return res.data;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!elderlyId) return;
     const times = [...new Set(form.scheduleTimes.filter(Boolean))].sort();
     if (!form.medicationName.trim() || !form.dosage.trim()) return toast.error("Nhập tên thuốc và liều dùng.");
     if (times.length === 0) return toast.error("Cần ít nhất một giờ uống.");
-    if (form.endDate && form.endDate < form.startDate) return toast.error("Ngày kết thúc phải sau ngày bắt đầu.");
 
     const base = {
       medicationName: form.medicationName.trim(),
       dosage: form.dosage.trim(),
       instructions: form.instructions.trim() || undefined,
-      startDate: form.startDate,
-      endDate: form.endDate || null,
-      isActive: form.isActive,
     };
     setSaving(true);
     try {
+      let planId = editing?.medicationPlanId;
       const res = editing
         ? await medicationService.updatePlan(editing.medicationPlanId, {
             ...base,
@@ -164,15 +181,31 @@ export function MedicationPlanView() {
         : await medicationService.createPlan(Number(elderlyId), {
             ...base,
             scheduleTimes: times,
-            generateDays: Number(form.generateDays) || undefined,
           });
-      if (res.success) {
-        toast.success(editing ? "Đã cập nhật kế hoạch thuốc." : "Đã tạo kế hoạch thuốc.");
-        setFormOpen(false);
-        loadPlans();
-      } else {
+
+      if (!res.success || !res.data) {
         toast.error(res.message || "Không lưu được kế hoạch.");
+        return;
       }
+
+      planId = res.data.medicationPlanId;
+
+      if (pendingImage && planId) {
+        try {
+          await uploadImageForPlan(planId, pendingImage);
+        } catch (err) {
+          toast.error(errMsg(err, "Đã lưu kế hoạch nhưng tải ảnh thất bại."));
+          setFormOpen(false);
+          clearPendingImage();
+          loadPlans();
+          return;
+        }
+      }
+
+      toast.success(editing ? "Đã cập nhật kế hoạch thuốc." : "Đã tạo kế hoạch thuốc cho hôm nay.");
+      setFormOpen(false);
+      clearPendingImage();
+      loadPlans();
     } catch (err) {
       toast.error(errMsg(err, "Không lưu được kế hoạch."));
     } finally {
@@ -180,37 +213,50 @@ export function MedicationPlanView() {
     }
   };
 
-  const openGenerate = (p: MedicationPlan) => {
-    setGenPlan(p);
-    const today = localToday();
-    setGenFrom(p.startDate.slice(0, 10) > today ? p.startDate.slice(0, 10) : today);
-    setGenTo(p.endDate?.slice(0, 10) ?? "");
-  };
-
-  const handleGenerate = async () => {
-    if (!genPlan) return;
-    setGenerating(true);
+  const handleReplaceImage = async (file: File | undefined) => {
+    if (!editing || !file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      toast.error("Chỉ nhận ảnh jpg, png, webp.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ảnh tối đa 5MB.");
+      return;
+    }
+    setImageBusy(true);
     try {
-      const res = await medicationService.generateDoses(genPlan.medicationPlanId, {
-        scheduleTimes: genPlan.scheduleTimes,
-        from: genFrom || undefined,
-        to: genTo || undefined,
-      });
-      if (res.success && res.data) {
-        toast.success(
-          `Đã tạo ${res.data.createdCount} liều (${formatDateVN(res.data.from)} → ${formatDateVN(res.data.to)}), bỏ qua ${res.data.skippedExistingCount} liều đã có.`,
-        );
-        setGenPlan(null);
-        loadPlans();
-      } else {
-        toast.error(res.message || "Không sinh được lịch liều.");
-      }
+      const updated = await uploadImageForPlan(editing.medicationPlanId, file);
+      if (updated) setEditing(updated);
+      toast.success("Đã cập nhật ảnh thuốc.");
+      loadPlans();
     } catch (err) {
-      toast.error(errMsg(err, "Không sinh được lịch liều."));
+      toast.error(errMsg(err, "Không tải được ảnh."));
     } finally {
-      setGenerating(false);
+      setImageBusy(false);
     }
   };
+
+  const handleDeleteImage = async () => {
+    if (!editing?.imageUrl) return;
+    if (!window.confirm("Xoá ảnh thuốc này?")) return;
+    setImageBusy(true);
+    try {
+      const res = await medicationService.deleteImage(editing.medicationPlanId);
+      if (!res.success || !res.data) {
+        toast.error(res.message || "Không xoá được ảnh.");
+        return;
+      }
+      setEditing(res.data);
+      toast.success("Đã xoá ảnh.");
+      loadPlans();
+    } catch (err) {
+      toast.error(errMsg(err, "Không xoá được ảnh."));
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const previewSrc = pendingPreview || editing?.imageUrl || null;
 
   return (
     <div className="space-y-4">
@@ -220,7 +266,7 @@ export function MedicationPlanView() {
             <Pill className="size-4 text-emerald-600" /> Kế hoạch dùng thuốc
           </CardTitle>
           <CardDescription>
-            Tạo lịch uống thuốc cho người cao tuổi. Hệ thống tự sinh các liều và gửi nhắc khi đến giờ.
+            Tạo liều thuốc cho hôm nay (tên, liều, giờ uống, ảnh tùy chọn). Kế hoạch cũ của NCT vẫn hiện trong danh sách.
           </CardDescription>
           <CardAction className="flex items-center gap-2">
             <Select items={elderlyItems} value={elderlyId} onValueChange={(v) => setElderlyId(v as string | null)}>
@@ -252,12 +298,12 @@ export function MedicationPlanView() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-14">Ảnh</TableHead>
                   <TableHead>Thuốc</TableHead>
                   <TableHead>Liều dùng</TableHead>
                   <TableHead>Giờ uống</TableHead>
-                  <TableHead>Thời gian</TableHead>
+                  <TableHead>Ngày</TableHead>
                   <TableHead className="text-center">Liều chờ</TableHead>
-                  <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
@@ -277,6 +323,19 @@ export function MedicationPlanView() {
                 ) : (
                   plans.map((p) => (
                     <TableRow key={p.medicationPlanId}>
+                      <TableCell>
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.medicationName}
+                            className="size-10 rounded-md object-cover border"
+                          />
+                        ) : (
+                          <div className="size-10 rounded-md border bg-slate-50 text-[10px] text-slate-400 flex items-center justify-center">
+                            —
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell className="max-w-56 whitespace-normal">
                         <p className="font-medium">{p.medicationName}</p>
                         {p.instructions && <p className="text-xs text-muted-foreground">{p.instructions}</p>}
@@ -291,31 +350,12 @@ export function MedicationPlanView() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs">
-                        {formatDateVN(p.startDate)}
-                        <br />→ {p.endDate ? formatDateVN(p.endDate) : "Không thời hạn"}
-                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">{formatDateVN(p.startDate)}</TableCell>
                       <TableCell className="text-center">{p.pendingDoseCount}</TableCell>
-                      <TableCell>
-                        <Badge variant={p.isActive ? "secondary" : "ghost"}>
-                          {p.isActive ? "Đang dùng" : "Đã dừng"}
-                        </Badge>
-                      </TableCell>
                       <TableCell className="text-right">
-                        <div className="inline-flex gap-1">
-                          <Button variant="ghost" size="icon" title="Sửa" onClick={() => openEdit(p)}>
-                            <Pencil />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Sinh lịch liều"
-                            disabled={!p.isActive}
-                            onClick={() => openGenerate(p)}
-                          >
-                            <CalendarPlus />
-                          </Button>
-                        </div>
+                        <Button variant="ghost" size="icon" title="Sửa" onClick={() => openEdit(p)}>
+                          <Pencil />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -326,13 +366,19 @@ export function MedicationPlanView() {
         </CardContent>
       </Card>
 
-      {/* Tạo / sửa kế hoạch */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) clearPendingImage();
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Sửa kế hoạch thuốc" : "Thêm kế hoạch thuốc"}</DialogTitle>
             <DialogDescription>
               {elderly.find((e) => String(e.elderlyId) === elderlyId)?.fullName}
+              {" · "}Liều cho hôm nay
             </DialogDescription>
           </DialogHeader>
           <form id="med-plan-form" onSubmit={handleSave} className="grid gap-3">
@@ -383,86 +429,81 @@ export function MedicationPlanView() {
                 </Button>
               </div>
               {editing && timesChanged && (
-                <p className="text-xs text-amber-600">Đổi giờ uống sẽ sinh lại các liều chưa uống trong tương lai.</p>
+                <p className="text-xs text-amber-600">Đổi giờ uống sẽ cập nhật các liều chưa uống còn lại trong ngày.</p>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="med-start">Bắt đầu *</Label>
-                <Input
-                  id="med-start"
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="med-end">Kết thúc</Label>
-                <Input
-                  id="med-end"
-                  type="date"
-                  min={form.startDate}
-                  value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                />
-              </div>
-              {!editing && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="med-days">Sinh liều (ngày)</Label>
-                  <Input
-                    id="med-days"
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={form.generateDays}
-                    onChange={(e) => setForm({ ...form, generateDays: e.target.value })}
-                  />
+
+            <div className="space-y-1.5">
+              <Label>Ảnh thuốc (tuỳ chọn)</Label>
+              <div className="flex flex-wrap items-center gap-3">
+                {previewSrc ? (
+                  <img src={previewSrc} alt="Ảnh thuốc" className="size-20 rounded-md border object-cover" />
+                ) : (
+                  <div className="size-20 rounded-md border border-dashed bg-slate-50 flex items-center justify-center text-slate-400">
+                    <ImagePlus className="size-5" />
+                  </div>
+                )}
+                <div className="flex flex-col gap-2">
+                  {editing ? (
+                    <>
+                      <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-slate-50">
+                        {imageBusy ? "Đang tải…" : editing.imageUrl ? "Đổi ảnh" : "Thêm ảnh"}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          disabled={imageBusy || saving}
+                          onChange={(e) => {
+                            void handleReplaceImage(e.target.files?.[0]);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      {editing.imageUrl && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={imageBusy || saving}
+                          onClick={() => void handleDeleteImage()}
+                        >
+                          <Trash2 /> Xoá ảnh
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-slate-50">
+                        Chọn ảnh
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          disabled={saving}
+                          onChange={(e) => {
+                            onPickImage(e.target.files?.[0]);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      {pendingImage && (
+                        <Button type="button" variant="ghost" size="sm" onClick={clearPendingImage}>
+                          Bỏ chọn
+                        </Button>
+                      )}
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
-            <Label className="flex items-center gap-2 font-normal">
-              <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} />
-              {form.isActive ? "Đang dùng" : "Tạm dừng"}
-            </Label>
           </form>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFormOpen(false)}>
               Hủy
             </Button>
-            <Button type="submit" form="med-plan-form" disabled={saving}>
+            <Button type="submit" form="med-plan-form" disabled={saving || imageBusy}>
               {saving && <Loader2 className="animate-spin" />}
               {editing ? "Lưu thay đổi" : "Tạo kế hoạch"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Sinh lịch liều */}
-      <Dialog open={!!genPlan} onOpenChange={(o) => !o && setGenPlan(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Sinh lịch liều</DialogTitle>
-            <DialogDescription>
-              {genPlan?.medicationName} · giờ uống {genPlan?.scheduleTimes.join(", ")}. Liều đã có sẽ được bỏ qua.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="gen-from">Từ ngày</Label>
-              <Input id="gen-from" type="date" value={genFrom} onChange={(e) => setGenFrom(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="gen-to">Đến ngày</Label>
-              <Input id="gen-to" type="date" min={genFrom} value={genTo} onChange={(e) => setGenTo(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setGenPlan(null)}>
-              Hủy
-            </Button>
-            <Button onClick={handleGenerate} disabled={generating}>
-              {generating && <Loader2 className="animate-spin" />}
-              Sinh lịch
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -62,9 +62,10 @@ export const availabilityLabels: Record<MyScheduleDay["availability"], string> =
 export interface MedicationPlan {
   medicationPlanId: number; elderlyId: number; elderlyName: string; medicationName: string; dosage: string; instructions: string | null;
   scheduleTimes: string[]; startDate: string; endDate: string | null; isActive: boolean; createdAt: string; pendingDoseCount: number;
+  imageUrl?: string | null;
 }
 export interface SaveMedicationPlan {
-  medicationName: string; dosage: string; instructions?: string; scheduleTimes: string[]; startDate: string; endDate?: string | null; isActive: boolean; generateDays?: number;
+  medicationName: string; dosage: string; instructions?: string; scheduleTimes: string[];
 }
 
 export interface ElderlyProfile {

@@ -20,6 +20,16 @@ BEGIN
     );
 END;
 
+-- DB cũ có thể còn cột Details; đồng bộ sang DetailsJson trước khi MERGE.
+IF COL_LENGTH(N'dbo.AddService', N'DetailsJson') IS NULL
+    ALTER TABLE dbo.AddService ADD DetailsJson NVARCHAR(4000) NULL;
+
+IF COL_LENGTH(N'dbo.AddService', N'DetailsJson') IS NOT NULL AND COL_LENGTH(N'dbo.AddService', N'Details') IS NOT NULL
+    EXEC(N'UPDATE dbo.AddService SET DetailsJson = COALESCE(NULLIF(LTRIM(RTRIM(DetailsJson)), N''''), Details, N''[]'') WHERE DetailsJson IS NULL OR LTRIM(RTRIM(DetailsJson)) = N'''';');
+
+IF COL_LENGTH(N'dbo.AddService', N'DetailsJson') IS NOT NULL
+    EXEC(N'UPDATE dbo.AddService SET DetailsJson = N''[]'' WHERE DetailsJson IS NULL;');
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddService') AND name = N'UQ_AddService_Code')
     CREATE UNIQUE INDEX UQ_AddService_Code ON dbo.AddService (Code);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddService') AND name = N'IX_AddService_Active_Order')
