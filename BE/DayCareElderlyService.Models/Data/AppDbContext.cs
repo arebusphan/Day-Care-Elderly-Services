@@ -616,6 +616,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.RoomSurcharge).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.TotalAmount).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.SelectedDatesJson).HasMaxLength(4000);
+            entity.Property(e => e.AdditionalServicesAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.AdditionalServicesJson).HasMaxLength(4000);
             entity.Property(e => e.CancellationPolicyAcceptedAt).HasPrecision(0);
             entity.Property(e => e.CancellationRequestedAt).HasPrecision(0);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);

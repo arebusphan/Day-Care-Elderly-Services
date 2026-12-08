@@ -447,6 +447,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                           </td>
                         </tr>
                       )}
+                      {(selectedInvoice.additionalServices || []).map((service, index) => (
+                        <tr key={`${service.serviceName}-${index}`}>
+                          <td className="p-3"><span className="font-semibold text-slate-800 block">{service.serviceName}</span><span className="text-[11px] text-slate-500">{formatCurrency(service.priceAmount)} / {service.priceUnit}</span></td>
+                          <td className="p-3 text-center font-semibold">{service.quantity}</td>
+                          <td className="p-3 text-right font-bold text-teal-700">+ {formatCurrency(service.totalAmount)}</td>
+                        </tr>
+                      ))}
                     </tbody>
                     <tfoot className="bg-slate-50 font-bold border-t-2 border-slate-200 text-sm">
                       <tr>

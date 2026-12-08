@@ -735,6 +735,7 @@ public class CareLogService : ICareLogService
     public async Task<ApiResponse<IncidentDto>> CreateIncidentAsync(int userId, CreateIncidentDto dto)
     {
         await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        await OperationsSchema.EnsureFeaturesAsync(_context);
         var staff = await _context.Users
             .Include(u => u.Roles)
             .Include(u => u.StaffProfile)
@@ -750,13 +751,35 @@ public class CareLogService : ICareLogService
             return ApiResponse<IncidentDto>.Fail("Không tìm thấy người cao tuổi trong trung tâm của bạn.");
         }
 
-        var rawType = dto.IncidentType.Trim();
+        var rawType = (dto.IncidentType ?? string.Empty).Trim();
         var upperType = rawType.ToUpperInvariant();
-        var definition = await _context.IncidentDefinitions
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d => d.IsActive && (d.Code == upperType || d.Name == rawType));
+        IncidentDefinition? definition = null;
+        if (dto.IncidentDefinitionId.HasValue)
+        {
+            definition = await _context.IncidentDefinitions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.DefinitionId == dto.IncidentDefinitionId.Value);
+            if (definition == null)
+            {
+                return ApiResponse<IncidentDto>.Fail("Loại sự cố chuẩn được chọn không tồn tại.");
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(rawType))
+        {
+            definition = await _context.IncidentDefinitions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.IsActive && (d.Code == upperType || d.Name == rawType));
+        }
 
-        var incidentType = definition != null ? definition.Name : rawType;
+        var incidentType = definition != null && (string.IsNullOrWhiteSpace(rawType) || rawType.Equals(definition.Code, StringComparison.OrdinalIgnoreCase))
+            ? definition.Name
+            : (!string.IsNullOrWhiteSpace(rawType) ? rawType : definition?.Name ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(incidentType))
+        {
+            return ApiResponse<IncidentDto>.Fail("Vui lòng chọn hoặc nhập loại sự cố.");
+        }
+
         var isUrgent = IncidentTypes.Urgent.Contains(upperType)
             || string.Equals(definition?.Code, IncidentTypes.Stroke, StringComparison.OrdinalIgnoreCase)
             || string.Equals(definition?.Code, IncidentTypes.Lost, StringComparison.OrdinalIgnoreCase);
@@ -766,28 +789,26 @@ public class CareLogService : ICareLogService
             incidentType = upperType;
         }
 
-        var canOverrideSeverity = true;
-
         string? severity;
         if (isUrgent)
         {
             severity = IncidentSeverities.Critical;
         }
-        else if (definition != null && (!canOverrideSeverity || string.IsNullOrWhiteSpace(dto.Severity)))
-        {
-            severity = definition.DefaultSeverity;
-        }
-        else if (string.IsNullOrWhiteSpace(dto.Severity))
-        {
-            severity = IncidentSeverities.Medium;
-        }
-        else
+        else if (!string.IsNullOrWhiteSpace(dto.Severity))
         {
             severity = NormalizeStatus(dto.Severity, IncidentSeverities.All);
             if (severity == null)
             {
                 return ApiResponse<IncidentDto>.Fail($"Mức độ không hợp lệ. Chọn một trong: {string.Join(", ", IncidentSeverities.All)}.");
             }
+        }
+        else if (definition != null)
+        {
+            severity = definition.DefaultSeverity;
+        }
+        else
+        {
+            severity = IncidentSeverities.Medium;
         }
 
         var now = VietnamTime.Now;
@@ -808,6 +829,8 @@ public class CareLogService : ICareLogService
             OccurredAt = occurredAt,
             ReportedAt = now,
             Status = IncidentStatuses.Open,
+            IsSupplyConfirmed = false,
+            SupplyChargeAmount = 0,
             Elderly = elderly,
             ReportedByNavigation = staff,
             IncidentDefinition = definition

@@ -60,6 +60,8 @@ public class SupplyOptionDto
     public int SupplyId { get; set; }
     public string SupplyName { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
+    public decimal MinimumStock { get; set; }
     public decimal QuantityInStock { get; set; }
     public decimal UnitPrice { get; set; }
+    public DateOnly? ExpiryDate { get; set; }
 }

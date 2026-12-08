@@ -113,18 +113,21 @@ export const FamilyDashboard: React.FC = () => {
 
         {/* Khu vực nội dung */}
         <div className="dashboard-content flex-1 p-6">
-          {activeTab === "my_elderly" ? (
-            <ElderlyProfileView onNavigateToServices={() => setActiveTab("services")} />
-          ) : activeTab === "services" ? (
+          <div className={activeTab === "services" ? "" : "hidden"}>
             <ServicePackagesView
               onBackToProfile={() => setActiveTab("my_elderly")}
               onNavigateToBilling={() => setActiveTab("billing")}
+              onNavigateToAddServices={() => setActiveTab("addons")}
             />
+          </div>
+          {activeTab === "services" ? null : activeTab === "my_elderly" ? (
+            <ElderlyProfileView onNavigateToServices={() => setActiveTab("services")} />
           ) : activeTab === "addons" ? (
             <FamilyAdditionalServicesView
               onNavigateToMessages={() => setActiveTab("messages")}
               onNavigateToMyServices={() => setActiveTab("my_services")}
               onNavigateToProfile={() => setActiveTab("my_elderly")}
+              onReturnToRegistration={() => setActiveTab("services")}
             />
           ) : activeTab === "my_services" ? (
             <FamilyMyServicesView

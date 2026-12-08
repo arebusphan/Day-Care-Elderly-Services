@@ -38,6 +38,8 @@ public partial class AppDbContext
             entity.Property(e => e.DetailsJson).HasMaxLength(4000);
             entity.Property(e => e.TargetAudience).HasMaxLength(500);
             entity.Property(e => e.PriceNote).HasMaxLength(200);
+            entity.Property(e => e.PriceAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PriceUnit).HasMaxLength(50);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasPrecision(0).HasDefaultValueSql("(sysdatetime())");
         });

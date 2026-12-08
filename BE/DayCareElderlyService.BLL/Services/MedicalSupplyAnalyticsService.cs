@@ -29,6 +29,7 @@ public class MedicalSupplyAnalyticsService : IMedicalSupplyAnalyticsService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supplies = await _context.MedicalSupplies.AsNoTracking().ToListAsync();
             var today = DateOnly.FromDateTime(VietnamTime.Now);
             var warningThreshold = today.AddDays(30);
@@ -61,6 +62,7 @@ public class MedicalSupplyAnalyticsService : IMedicalSupplyAnalyticsService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var query = _context.SupplyTransactions
                 .AsNoTracking()
                 .Where(t => t.TransactionType == SupplyStock.TypeIncident || t.TransactionType == SupplyStock.TypeOut);
@@ -118,6 +120,7 @@ public class MedicalSupplyAnalyticsService : IMedicalSupplyAnalyticsService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var supplies = await _context.MedicalSupplies
                 .AsNoTracking()
                 .Where(s => s.IsActive && s.ExpiryDate.HasValue)
@@ -168,6 +171,7 @@ public class MedicalSupplyAnalyticsService : IMedicalSupplyAnalyticsService
     {
         try
         {
+            await OperationsSchema.EnsureFeaturesAsync(_context);
             var query = _context.IncidentReports
                 .AsNoTracking()
                 .Include(i => i.Elderly)

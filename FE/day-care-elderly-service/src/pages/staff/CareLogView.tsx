@@ -9,12 +9,22 @@ import type { ScheduleDay, ScheduleItem, ScheduleStatus, ScheduleWeek } from "..
 import { useAuth } from "../../context/AuthContext";
 import incidentDefinitionService from "../../services/incidentDefinitionService";
 import type { IncidentDefinition } from "../../services/incidentDefinitionService";
+import incidentReportService from "../../services/incidentReportService";
+import type { IncidentReport } from "../../services/incidentReportService";
+import IncidentDetailDialog from "../center/IncidentDetailDialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 
 /** Mục staff sửa được: các loại ghi tay + bỏ qua (không sửa chỉ số, thuốc, xác nhận / chốt ngày) */
 const EDITABLE_TYPES = ["MEAL", "HYGIENE", "NAP", "MOOD", "ACTIVITY", "NOTE", "SKIP"];
 const MAX_PHOTOS = 5;
+const MAX_INCIDENT_PHOTOS = 10;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const filterValidImageFiles = (files: FileList) => {
+  const arr = Array.from(files);
+  const valid = arr.filter((f) => ALLOWED_IMAGE_TYPES.includes(f.type) && f.size <= 5 * 1024 * 1024);
+  return { valid, hasInvalid: valid.length < arr.length };
+};
 
 const statusClass: Record<ScheduleStatus, string> = {
   Done: "bg-emerald-50 text-emerald-700",
@@ -71,7 +81,13 @@ const CareLogView: React.FC = () => {
   const [incidentDefs, setIncidentDefs] = useState<IncidentDefinition[]>([]);
   const [doseNotes, setDoseNotes] = useState<Record<number, string>>({});
   const [incidentType, setIncidentType] = useState("OTHER");
+  const [customIncidentType, setCustomIncidentType] = useState("");
+  const [customIncidentSeverity, setCustomIncidentSeverity] = useState("Medium");
   const [incidentDescription, setIncidentDescription] = useState("");
+  const [pendingIncidentPhotos, setPendingIncidentPhotos] = useState<File[]>([]);
+  const incidentPhotoPreviews = useMemo(() => pendingIncidentPhotos.map((file) => URL.createObjectURL(file)), [pendingIncidentPhotos]);
+  useEffect(() => () => incidentPhotoPreviews.forEach((url) => URL.revokeObjectURL(url)), [incidentPhotoPreviews]);
+  const [activeIncidentDetail, setActiveIncidentDetail] = useState<{ report: IncidentReport; tab: "handling" | "supplies" | "photos" } | null>(null);
   const [activeSection, setActiveSection] = useState<CareSection>("schedule");
   const [dialog, setDialog] = useState<PendingDialog>(null);
   const [resolveNote, setResolveNote] = useState("");
@@ -102,9 +118,16 @@ const CareLogView: React.FC = () => {
 
   const addPendingPhotos = (files: FileList | null) => {
     if (!files?.length) return;
-    const valid = Array.from(files).filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type) && f.size <= 5 * 1024 * 1024);
-    if (valid.length < files.length) setError("Chỉ nhận ảnh jpg, png, webp, tối đa 5MB/ảnh.");
+    const { valid, hasInvalid } = filterValidImageFiles(files);
+    if (hasInvalid) setError("Chỉ nhận ảnh jpg, png, webp, tối đa 5MB/ảnh.");
     setPendingPhotos((current) => [...current, ...valid].slice(0, MAX_PHOTOS));
+  };
+
+  const addPendingIncidentPhotos = (files: FileList | null) => {
+    if (!files?.length) return;
+    const { valid, hasInvalid } = filterValidImageFiles(files);
+    if (hasInvalid) setError("Chỉ nhận ảnh sự cố jpg, png, webp, tối đa 5MB/ảnh.");
+    setPendingIncidentPhotos((current) => [...current, ...valid].slice(0, MAX_INCIDENT_PHOTOS));
   };
 
   const saveEdit = async () => {
@@ -120,6 +143,13 @@ const CareLogView: React.FC = () => {
     finally { setSaving(false); }
   };
 
+  const applyIncidentDefinitions = (defs?: IncidentDefinition[]) => {
+    if (defs && defs.length > 0) {
+      setIncidentDefs(defs);
+      setIncidentType((cur) => (cur === "OTHER" && !customIncidentType.trim() ? defs[0].code : cur));
+    }
+  };
+
   const refreshExtras = async () => {
     const [doseRows, incidentRows, defRes] = await Promise.all([
       careLogService.getTodayDoses(),
@@ -128,10 +158,7 @@ const CareLogView: React.FC = () => {
     ]);
     setDoses(doseRows);
     setIncidents(incidentRows);
-    if (defRes.data && defRes.data.length > 0) {
-      setIncidentDefs(defRes.data);
-      setIncidentType((cur) => (cur === "OTHER" ? defRes.data![0].code : cur));
-    }
+    applyIncidentDefinitions(defRes.data);
   };
 
   const incidentDefOptions = useMemo<SearchableSelectOption[]>(
@@ -208,10 +235,20 @@ const CareLogView: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([careLogService.getTodayDoses(), careLogService.getIncidents(undefined, 30)])
-      .then(([doseRows, incidentRows]) => { if (!cancelled) { setDoses(doseRows); setIncidents(incidentRows); } })
+    Promise.all([
+      careLogService.getTodayDoses(),
+      careLogService.getIncidents(undefined, 30),
+      incidentDefinitionService.list().catch(() => ({ success: false, data: [] as IncidentDefinition[] })),
+    ])
+      .then(([doseRows, incidentRows, defRes]) => {
+        if (cancelled) return;
+        setDoses(doseRows);
+        setIncidents(incidentRows);
+        applyIncidentDefinitions(defRes.data);
+      })
       .catch((err: any) => { if (!cancelled) setError((current) => current || err?.response?.data?.message || "Không tải được thuốc hoặc sự cố."); });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -341,17 +378,49 @@ const CareLogView: React.FC = () => {
   const handleCreateIncident = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedId || !incidentDescription.trim()) return;
+    if (!selectedIncidentDef && !customIncidentType.trim()) {
+      setError("Vui lòng nhập tên loại sự cố.");
+      return;
+    }
     setSaving(true); setError(""); setNotice("");
     try {
-      await careLogService.createIncident({
+      const created = await careLogService.createIncident({
         elderlyId: selectedId,
-        incidentType: selectedIncidentDef ? selectedIncidentDef.name : incidentType,
-        severity: selectedIncidentDef?.defaultSeverity,
+        incidentDefinitionId: selectedIncidentDef?.definitionId,
+        incidentType: selectedIncidentDef ? selectedIncidentDef.name : customIncidentType.trim(),
+        severity: selectedIncidentDef ? selectedIncidentDef.defaultSeverity : customIncidentSeverity,
         description: incidentDescription.trim(),
       });
-      setIncidentDescription(""); setNotice("Đã gửi báo cáo sự cố."); await refreshExtras();
+      let photoMsg = "";
+      if (pendingIncidentPhotos.length > 0 && created?.incidentId) {
+        try {
+          const urls = await incidentReportService.uploadPhotos(created.incidentId, pendingIncidentPhotos);
+          photoMsg = ` (đính kèm ${urls.data?.length ?? pendingIncidentPhotos.length} ảnh)`;
+        } catch (uploadErr: any) {
+          setError(errorMessage(uploadErr, "Đã gửi báo cáo sự cố nhưng tải ảnh lỗi; bạn có thể thêm ảnh trong Chi tiết."));
+        }
+      }
+      setIncidentDescription("");
+      setCustomIncidentType("");
+      setPendingIncidentPhotos([]);
+      setNotice(`Đã gửi báo cáo sự cố${photoMsg}.`);
+      await refreshExtras();
     } catch (err: any) { setError(err?.response?.data?.message || "Không gửi được báo cáo sự cố."); }
     finally { setSaving(false); }
+  };
+
+  const openIncidentDetail = async (incidentId: number, tab: "handling" | "supplies" | "photos") => {
+    setError("");
+    try {
+      const res = await incidentReportService.get(incidentId);
+      if (res.success && res.data) {
+        setActiveIncidentDetail({ report: res.data, tab });
+      } else {
+        setError(res.message || "Không tải được chi tiết sự cố.");
+      }
+    } catch (err: any) {
+      setError(errorMessage(err, "Không tải được chi tiết sự cố."));
+    }
   };
 
   const uploadEntryPhotos = async (entry: CareLogEntry, files: FileList | null) => {
@@ -514,6 +583,25 @@ const CareLogView: React.FC = () => {
                 <input value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} required maxLength={2000} placeholder={`Mô tả sự cố của ${selected.fullName}`} className="h-9 rounded-lg border border-slate-300 px-3 text-sm" />
                 <button type="submit" disabled={saving} className="h-9 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Gửi báo cáo</button>
               </div>
+              {!selectedIncidentDef && <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+                <input value={customIncidentType} onChange={(event) => setCustomIncidentType(event.target.value)} required maxLength={100} placeholder="Nhập tên loại sự cố (VD: Bỏng nhẹ, dị ứng ngoài da)..." className="h-9 rounded-lg border border-slate-300 px-3 text-sm" />
+                <select value={customIncidentSeverity} onChange={(event) => setCustomIncidentSeverity(event.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                  {Object.entries(severityLabels).map(([key, label]) => <option key={key} value={key}>Mức độ: {label}</option>)}
+                </select>
+              </div>}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  📷 Chụp / chọn ảnh sự cố (tối đa {MAX_INCIDENT_PHOTOS} ảnh)
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={saving || pendingIncidentPhotos.length >= MAX_INCIDENT_PHOTOS} onChange={(event) => { addPendingIncidentPhotos(event.target.files); event.currentTarget.value = ""; }} />
+                </label>
+                {pendingIncidentPhotos.length > 0 && <span className="text-xs text-slate-500">{pendingIncidentPhotos.length} ảnh sẽ đính kèm khi gửi</span>}
+              </div>
+              {pendingIncidentPhotos.length > 0 && <div className="flex flex-wrap gap-2">
+                {incidentPhotoPreviews.map((url, idx) => <div key={url} className="relative">
+                  <img src={url} alt={`Ảnh sự cố ${idx + 1}`} className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+                  <button type="button" onClick={() => setPendingIncidentPhotos((cur) => cur.filter((_, j) => j !== idx))} disabled={saving} className="absolute -right-2 -top-2 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs text-white" aria-label="Bỏ ảnh">×</button>
+                </div>)}
+              </div>}
               {selectedIncidentDef && <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-2.5 text-xs text-slate-700 space-y-1">
                 <div className="flex flex-wrap items-center gap-2 font-semibold text-teal-900">
                   <span>Mức độ chuẩn: {severityLabels[selectedIncidentDef.defaultSeverity] ?? selectedIncidentDef.defaultSeverity}</span>
@@ -523,8 +611,33 @@ const CareLogView: React.FC = () => {
                 {selectedIncidentDef.firstAidGuide && <p><b>Sơ cứu ban đầu:</b> {selectedIncidentDef.firstAidGuide}</p>}
               </div>}
             </form>}
-            <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-rose-100 bg-rose-50/50 p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium text-slate-800">{incidentTypeLabels[incident.incidentType] ?? incident.incidentType} · {incident.elderlyName}</p><span className="text-xs font-semibold text-rose-700">Mức {(severityLabels[incident.severity] ?? incident.severity).toLowerCase()} · {incidentStatusLabels[incident.status] ?? incident.status}</span></div><p className="mt-1 text-sm text-slate-700">{incident.description}</p><p className="mt-1 text-xs text-slate-500">Xảy ra {new Date(incident.occurredAt).toLocaleString("vi-VN")} · Báo bởi {incident.reportedByName}</p>{incident.medicalDecisionLabel && <p className="mt-1.5 rounded bg-teal-50 border border-teal-200 px-2.5 py-1.5 text-xs text-teal-900"><b>{incident.medicalDecision === "TransferHospital" ? (incident.decisionByName ? `Bác sĩ duyệt chuyển viện (${incident.decisionByName}):` : "Chờ Bác sĩ duyệt chuyển viện:") : "Hướng xử lý:"}</b> {incident.medicalDecisionLabel}{incident.decisionNotes ? ` — ${incident.decisionNotes}` : ""}</p>}{incident.resolutionNotes && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-slate-600">Kết quả xử lý: {incident.resolutionNotes}</p>}{incident.status !== "Resolved" && <div className="mt-3 flex flex-wrap gap-2">{incident.status === "Open" && <button type="button" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await careLogService.updateIncident(incident.incidentId, "InProgress"); await refreshExtras(); setNotice("Đã nhận xử lý sự cố."); } catch (err: any) { setError(err?.response?.data?.message || "Không cập nhật được sự cố."); } finally { setSaving(false); } }} className="rounded-lg border px-3 py-1.5 text-xs">Nhận xử lý</button>}<button type="button" disabled={saving} onClick={() => { setResolveNote(""); setDialog({ kind: "resolve", incident }); }} className="rounded-lg border px-3 py-1.5 text-xs">Đánh dấu đã xử lý</button></div>}</article>)}</div>
+            <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-rose-100 bg-rose-50/50 p-3">
+              <div className="flex flex-wrap justify-between gap-2"><p className="font-medium text-slate-800">{incidentTypeLabels[incident.incidentType] ?? incident.incidentType} · {incident.elderlyName}</p><span className="text-xs font-semibold text-rose-700">Mức {(severityLabels[incident.severity] ?? incident.severity).toLowerCase()} · {incidentStatusLabels[incident.status] ?? incident.status}</span></div>
+              <p className="mt-1 text-sm text-slate-700">{incident.description}</p>
+              <p className="mt-1 text-xs text-slate-500">Xảy ra {new Date(incident.occurredAt).toLocaleString("vi-VN")} · Báo bởi {incident.reportedByName}{(incident.supplyChargeAmount ?? 0) > 0 ? ` · Phí vật tư: ${incident.supplyChargeAmount!.toLocaleString("vi-VN")} đ` : ""}</p>
+              {incident.photoUrls && incident.photoUrls.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{incident.photoUrls.map((url) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Ảnh sự cố" className="h-14 w-14 rounded-md border object-cover" /></a>)}</div>}
+              {incident.medicalDecisionLabel && <p className="mt-1.5 rounded bg-teal-50 border border-teal-200 px-2.5 py-1.5 text-xs text-teal-900"><b>{incident.medicalDecision === "TransferHospital" ? (incident.decisionByName ? `Bác sĩ duyệt chuyển viện (${incident.decisionByName}):` : "Chờ Bác sĩ duyệt chuyển viện:") : "Hướng xử lý:"}</b> {incident.medicalDecisionLabel}{incident.decisionNotes ? ` — ${incident.decisionNotes}` : ""}</p>}
+              {incident.resolutionNotes && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-slate-600">Kết quả xử lý: {incident.resolutionNotes}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={saving} onClick={() => void openIncidentDetail(incident.incidentId, "supplies")} className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-50">Vật tư &amp; Ảnh</button>
+                <button type="button" disabled={saving} onClick={() => void openIncidentDetail(incident.incidentId, "handling")} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Quyết định Y tế / Chi tiết</button>
+                {incident.status !== "Resolved" && <>
+                  {incident.status === "Open" && <button type="button" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await careLogService.updateIncident(incident.incidentId, "InProgress"); await refreshExtras(); setNotice("Đã nhận xử lý sự cố."); } catch (err: any) { setError(err?.response?.data?.message || "Không cập nhật được sự cố."); } finally { setSaving(false); } }} className="rounded-lg border px-3 py-1.5 text-xs">Nhận xử lý</button>}
+                  <button type="button" disabled={saving} onClick={() => { setResolveNote(""); setDialog({ kind: "resolve", incident }); }} className="rounded-lg border px-3 py-1.5 text-xs">Đánh dấu đã xử lý</button>
+                </>}
+              </div>
+            </article>)}</div>
           </section>
+
+          <IncidentDetailDialog
+            incident={activeIncidentDetail?.report ?? null}
+            defaultTab={activeIncidentDetail?.tab}
+            onClose={() => setActiveIncidentDetail(null)}
+            onChanged={(updated) => {
+              setActiveIncidentDetail((cur) => cur ? { ...cur, report: updated } : null);
+              void refreshExtras();
+            }}
+          />
 
         </div>
       </div>
