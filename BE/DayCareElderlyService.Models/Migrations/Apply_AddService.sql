@@ -20,6 +20,11 @@ BEGIN
     );
 END;
 
+IF COL_LENGTH(N'dbo.AddService', N'PriceAmount') IS NULL
+    ALTER TABLE dbo.AddService ADD PriceAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_AddService_PriceAmount DEFAULT 0;
+IF COL_LENGTH(N'dbo.AddService', N'PriceUnit') IS NULL
+    ALTER TABLE dbo.AddService ADD PriceUnit NVARCHAR(50) NOT NULL CONSTRAINT DF_AddService_PriceUnit DEFAULT N'mỗi ngày';
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddService') AND name = N'UQ_AddService_Code')
     CREATE UNIQUE INDEX UQ_AddService_Code ON dbo.AddService (Code);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AddService') AND name = N'IX_AddService_Active_Order')
@@ -97,5 +102,18 @@ WHEN MATCHED THEN UPDATE SET
     IsActive = 1
 WHEN NOT MATCHED THEN INSERT (Code, ServiceName, Category, Description, DetailsJson, TargetAudience, PriceNote, DisplayOrder, IsActive)
     VALUES (source.Code, source.ServiceName, source.Category, source.Description, source.DetailsJson, source.TargetAudience, source.PriceNote, source.DisplayOrder, 1);
+
+UPDATE dbo.AddService SET
+    PriceAmount = CASE Code
+        WHEN N'DIABETES_CARE' THEN 150000 WHEN N'HYPERTENSION_CARE' THEN 120000
+        WHEN N'HEART_CARE' THEN 180000 WHEN N'RESPIRATORY_CARE' THEN 150000
+        WHEN N'CHRONIC_CARE' THEN 120000 WHEN N'SPECIAL_NUTRITION' THEN 80000
+        WHEN N'SHUTTLE' THEN 50000 WHEN N'MEDICATION_DELIVERY' THEN 30000
+        WHEN N'EXTRA_MEAL' THEN 45000 ELSE PriceAmount END,
+    PriceUnit = CASE WHEN Code = N'SHUTTLE' THEN N'mỗi lượt'
+                     WHEN Code = N'MEDICATION_DELIVERY' THEN N'mỗi lần'
+                     WHEN Code = N'EXTRA_MEAL' THEN N'mỗi suất'
+                     ELSE N'mỗi ngày' END,
+    PriceNote = N'Giá tham khảo; trung tâm xác nhận lịch và phạm vi phục vụ.';
 
 COMMIT TRANSACTION;

@@ -12,6 +12,8 @@ public class AddService
     public string DetailsJson { get; set; } = "[]";
     public string TargetAudience { get; set; } = null!;
     public string PriceNote { get; set; } = null!;
+    public decimal PriceAmount { get; set; }
+    public string PriceUnit { get; set; } = "mỗi ngày";
     public int DisplayOrder { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }

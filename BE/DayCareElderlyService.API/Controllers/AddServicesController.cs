@@ -32,7 +32,9 @@ public class AddServicesController : ControllerBase
                 service.Description,
                 service.DetailsJson,
                 service.TargetAudience,
-                service.PriceNote
+                service.PriceNote,
+                service.PriceAmount,
+                service.PriceUnit
             })
             .ToListAsync(cancellationToken);
 
@@ -44,7 +46,9 @@ public class AddServicesController : ControllerBase
             service.Description,
             ParseDetails(service.DetailsJson),
             service.TargetAudience,
-            service.PriceNote)).ToList();
+            service.PriceNote,
+            service.PriceAmount,
+            service.PriceUnit)).ToList();
 
         return Ok(ApiResponse<List<AddServiceDto>>.Ok(result));
     }
@@ -69,5 +73,7 @@ public class AddServicesController : ControllerBase
         string Description,
         List<string> Details,
         string TargetAudience,
-        string PriceNote);
+        string PriceNote,
+        decimal PriceAmount,
+        string PriceUnit);
 }
