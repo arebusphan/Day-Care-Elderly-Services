@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { HeartPulse, LayoutDashboard, LogOut, Menu, Shield, Sun, User, Users, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { roleLabel } from "../lib/labels";
 
 const navItems = [
   { label: "Trang chủ", href: "#home" },
@@ -18,7 +19,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const role = user?.roles?.[0];
   const roleIcon = role?.toLowerCase() === "admin" ? <Shield size={12} /> : role?.toLowerCase() === "staff" ? <HeartPulse size={12} /> : <Users size={12} />;
-  const roleLabel = role?.toLowerCase() === "admin" ? "Admin" : role?.toLowerCase() === "staff" ? "Điều dưỡng" : "Người thân";
+  const roleText = roleLabel(role);
 
   return (
     <header className="site-header">
@@ -37,7 +38,7 @@ export default function Header() {
             <>
               <div className="header-user">
                 <span className="user-avatar"><User size={16} /></span>
-                <span className="user-details"><strong>{user.fullName || user.email}</strong>{role && <small>{roleIcon}{roleLabel}</small>}</span>
+                <span className="user-details"><strong>{user.fullName || user.email}</strong>{role && <small>{roleIcon}{roleText}</small>}</span>
               </div>
               <Link to={getDashboardUrl()} className="header-login header-dashboard"><LayoutDashboard size={15} /><span>Bảng điều khiển</span></Link>
               <button type="button" onClick={logout} className="header-icon-button" title="Đăng xuất" aria-label="Đăng xuất"><LogOut size={17} /></button>

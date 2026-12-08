@@ -295,7 +295,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
           onClick={handleOpenCreateModal}
           className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition self-start sm:self-auto"
         >
-          + Thêm Người Thân Mới
+          + Thêm người thân mới
         </button>
       </div>
 
@@ -315,7 +315,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
             onClick={handleOpenCreateModal}
             className="mt-2 inline-block px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition"
           >
-            + Tạo Hồ Sơ Ngay
+            + Tạo hồ sơ ngay
           </button>
         </div>
       ) : (
@@ -326,7 +326,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
             <div>
               <div className="flex items-center gap-3">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-md">
-                  Phiếu Tiếp Nhận & Quản Lý Hồ Sơ
+                  Phiếu tiếp nhận & quản lý hồ sơ
                 </span>
                 <span className="text-xs text-slate-400">
                                           Mã: <b className="text-slate-700">{String(current.elderlyId).slice(0, 8).toUpperCase()}</b>
@@ -347,7 +347,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 onClick={handleOpenEditModal}
                 className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition shadow-2xs"
               >
-                Chỉnh Sửa
+                Chỉnh sửa
               </button>
               <button
                 onClick={() => setShowDeleteConfirm(true)}
@@ -366,7 +366,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[10px]">
                   1
                 </span>
-                <span>Thông Tin Cá Nhân & Nhân Khẩu</span>
+                <span>Thông tin cá nhân & nhân khẩu</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-1">
@@ -407,7 +407,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[10px]">
                   2
                 </span>
-                <span>Thông Tin Người Liên Hệ Khẩn Cấp</span>
+                <span>Thông tin người liên hệ khẩn cấp</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -433,7 +433,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[10px]">
                   3
                 </span>
-                <span>Thông Tin Sức Khỏe & Tiền Sử Bệnh</span>
+                <span>Thông tin sức khỏe & tiền sử bệnh</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -472,7 +472,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[10px]">
                   4
                 </span>
-                <span>Khả Năng Vận Động & Yêu Cầu Chăm Sóc</span>
+                <span>Khả năng vận động & yêu cầu chăm sóc</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -523,7 +523,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 onClick={onNavigateToServices}
                 className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md shadow-blue-500/20 transition cursor-pointer whitespace-nowrap self-stretch sm:self-auto text-center"
               >
-                Đăng Ký Gói Dịch Vụ Cho Cụ
+                Đăng ký gói dịch vụ cho cụ
               </button>
             </div>
           </div>
@@ -537,7 +537,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {isEditMode ? "Chỉnh Sửa Hồ Sơ Người Cao Tuổi" : "Tạo Hồ Sơ Người Cao Tuổi Mới"}
+                  {isEditMode ? "Chỉnh sửa hồ sơ người cao tuổi" : "Tạo hồ sơ người cao tuổi mới"}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {isEditMode
@@ -558,7 +558,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
               {/* PHẦN 1 */}
               <div className="space-y-4">
                 <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] pb-1 border-b border-slate-100">
-                  Phần 1: Thông Tin Cá Nhân
+                  Phần 1: Thông tin cá nhân
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -701,7 +701,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
               {/* PHẦN 2 */}
               <div className="space-y-4 pt-3 border-t border-slate-200">
                 <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] pb-1 border-b border-slate-100">
-                  Phần 2: Thông Tin Sức Khỏe
+                  Phần 2: Thông tin sức khỏe
                 </div>
 
                 <div className="space-y-3">
@@ -752,7 +752,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
               {/* PHẦN 3 */}
               <div className="space-y-4 pt-3 border-t border-slate-200">
                 <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] pb-1 border-b border-slate-100">
-                  Phần 3: Thông Tin Chăm Sóc & Vận Động
+                  Phần 3: Thông tin chăm sóc & vận động
                 </div>
 
                 <div className="space-y-3">
@@ -777,7 +777,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                           className="mt-0.5"
                         />
                         <div>
-                          <span className="font-bold block">Normal (Bình thường)</span>
+                          <span className="font-bold block">Bình thường</span>
                           <span className="text-[11px] text-slate-500">
                             Cụ có thể tự đi lại, tự vận động trong sinh hoạt
                           </span>
@@ -800,7 +800,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                           className="mt-0.5"
                         />
                         <div>
-                          <span className="font-bold block">Support (Cần hỗ trợ)</span>
+                          <span className="font-bold block">Cần hỗ trợ</span>
                           <span className="text-[11px] text-slate-500">
                             Cần gậy chống, xe lăn hoặc người dìu đỡ
                           </span>
@@ -833,7 +833,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                   disabled={isSubmitting}
                   className="px-4 py-2 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
                 >
-                  Hủy Bỏ
+                  Hủy bỏ
                 </button>
                 <button
                   type="submit"
@@ -843,8 +843,8 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                   {isSubmitting
                     ? "Đang lưu..."
                     : isEditMode
-                    ? "Cập Nhật Hồ Sơ"
-                    : "Lưu Hồ Sơ Người Thân"}
+                    ? "Cập nhật hồ sơ"
+                    : "Lưu hồ sơ người thân"}
                 </button>
               </div>
             </form>
@@ -856,7 +856,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
       {showDeleteConfirm && current && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">Xác Nhận Xóa Hồ Sơ</h3>
+            <h3 className="text-base font-bold text-slate-900">Xác nhận xóa hồ sơ</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Bạn có chắc chắn muốn xóa hồ sơ của cụ <span className="font-bold text-slate-900">{current.fullName}</span> không? Thao tác này sẽ ẩn hồ sơ người thân khỏi danh sách theo dõi của bạn.
             </p>
@@ -875,7 +875,7 @@ export const ElderlyProfileView: React.FC<ElderlyProfileViewProps> = ({ onNaviga
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition"
               >
-                {isSubmitting ? "Đang xóa..." : "Xác Nhận Xóa"}
+                {isSubmitting ? "Đang xóa..." : "Xác nhận xóa"}
               </button>
             </div>
           </div>

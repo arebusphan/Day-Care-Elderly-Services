@@ -86,7 +86,7 @@ export const CenterPlanHistoryView: React.FC<CenterPlanHistoryViewProps> = ({ on
             </span>
             <div>
               <h2 className="text-lg font-bold text-slate-800 leading-tight">
-                Lịch Sử Kế Hoạch & Phân Công Hàng Ngày
+                Lịch sử kế hoạch & phân công hàng ngày
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Xem lại danh sách các kế hoạch đã duyệt, bản nháp, người phê duyệt và chi tiết phân công.
@@ -205,13 +205,13 @@ export const CenterPlanHistoryView: React.FC<CenterPlanHistoryViewProps> = ({ on
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-4">Ngày Kế Hoạch</th>
-                  <th className="py-3 px-4">Trạng Thái</th>
-                  <th className="py-3 px-4 text-center">Người Cao Tuổi</th>
-                  <th className="py-3 px-4 text-center">Nhân Viên</th>
-                  <th className="py-3 px-4 text-center">Số Nhóm</th>
-                  <th className="py-3 px-4">Người Duyệt & Thời Gian</th>
-                  <th className="py-3 px-4 text-right">Thao Tác</th>
+                  <th className="py-3 px-4">Ngày kế hoạch</th>
+                  <th className="py-3 px-4">Trạng thái</th>
+                  <th className="py-3 px-4 text-center">Người cao tuổi</th>
+                  <th className="py-3 px-4 text-center">Nhân viên</th>
+                  <th className="py-3 px-4 text-center">Số nhóm</th>
+                  <th className="py-3 px-4">Người duyệt & thời gian</th>
+                  <th className="py-3 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -306,7 +306,7 @@ export const CenterPlanHistoryView: React.FC<CenterPlanHistoryViewProps> = ({ on
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition shadow-2xs"
                               title="Xem chi tiết lịch phân ca ngày này"
                             >
-                              <span>Xem Lịch</span>
+                              <span>Xem lịch</span>
                               <ArrowRight size={12} />
                             </button>
                           )}
@@ -361,7 +361,7 @@ export const CenterPlanHistoryView: React.FC<CenterPlanHistoryViewProps> = ({ on
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
                     <p className="text-[10px] uppercase font-bold text-slate-400">Số nhóm chăm sóc</p>
                     <p className="text-xl font-black text-blue-700 mt-0.5">{planSummary.totalGroups}</p>
-                    <p className="text-[10px] text-blue-600">Tách Normal & Support</p>
+                    <p className="text-[10px] text-blue-600">Tách nhóm Bình thường & Cần hỗ trợ</p>
                   </div>
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
                     <p className="text-[10px] uppercase font-bold text-slate-400">Trạng thái</p>
@@ -384,7 +384,7 @@ export const CenterPlanHistoryView: React.FC<CenterPlanHistoryViewProps> = ({ on
                                 ? "bg-amber-100 text-amber-800 border border-amber-300"
                                 : "bg-emerald-100 text-emerald-800 border border-emerald-300"
                             }`}>
-                              {g.groupType === "Support" ? "Support (max 4)" : "Normal (max 10)"}
+                              {g.groupType === "Support" ? "Cần hỗ trợ (tối đa 4)" : "Bình thường (tối đa 10)"}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">

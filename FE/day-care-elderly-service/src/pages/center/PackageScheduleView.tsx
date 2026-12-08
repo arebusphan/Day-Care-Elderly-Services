@@ -160,7 +160,7 @@ const PackageScheduleView: React.FC = () => {
             <label className="text-sm font-medium text-slate-700">Kết thúc<input type="time" required value={editing.form.endTime} onChange={(e) => setField("endTime", e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
             <label className="text-sm font-medium text-slate-700 sm:col-span-3">Tên hoạt động<input required maxLength={150} value={editing.form.activityName} onChange={(e) => setField("activityName", e.target.value)} placeholder="Ví dụ: Vật lý trị liệu" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
             <label className="text-sm font-medium text-slate-700 sm:col-span-3">Mục đích (để làm gì cho cụ)<input maxLength={500} value={editing.form.purpose ?? ""} onChange={(e) => setField("purpose", e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
-            <label className="text-sm font-medium text-slate-700">Loại care log
+            <label className="text-sm font-medium text-slate-700">Loại nhật ký chăm sóc
               <select value={editing.form.careType} onChange={(e) => setField("careType", e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
                 {CARE_TYPES.map((type) => <option key={type} value={type}>{careTypeLabels[type] ?? type}</option>)}
               </select>

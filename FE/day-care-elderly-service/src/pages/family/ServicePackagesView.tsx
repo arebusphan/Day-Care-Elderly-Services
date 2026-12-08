@@ -7,6 +7,7 @@ import {
   type CreatePayOSRegistrationRequest,
   type PayOSRegistrationResultDto,
 } from "../../services/billingApiService";
+import { GROUP_TYPE_LABEL, label } from "../../lib/labels";
 
 // =====================================================================
 // TYPES
@@ -287,7 +288,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Thể dục với bóng mềm và dây thun",
         description:
           "Bài tập với bóng mềm và dây thun: tung bắt, kéo giãn. Vui và hiệu quả.",
-        intensity: "Nhẹ – Vừa",
+        intensity: "Nhẹ – vừa",
         suitableFor: "Người vận động tốt",
         type: "variable",
       },
@@ -369,7 +370,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Bài tập sức bền — đạp xe, kéo dây",
         description:
           "Đạp xe tại chỗ, kéo dây đàn hồi. Tăng sức bền cơ và tim mạch.",
-        intensity: "Vừa – Nặng",
+        intensity: "Vừa – nặng",
         suitableFor: "Người sức khỏe ổn định",
         type: "variable",
       },
@@ -398,7 +399,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Tập lên xuống bậc thang",
         description:
           "Tập lên xuống bậc thang thấp, có tay vịn và nhân viên hỗ trợ. Rèn sức mạnh chân.",
-        intensity: "Vừa – Nặng",
+        intensity: "Vừa – nặng",
         suitableFor: "Người tiến triển tốt",
         type: "variable",
       },
@@ -593,7 +594,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Tập nuốt an toàn",
         description:
           "Hướng dẫn kỹ thuật nuốt đúng cách, tập với nước đặc, thức ăn mềm. Phòng sặc.",
-        intensity: "Nhẹ – Vừa",
+        intensity: "Nhẹ – vừa",
         suitableFor: "Người khó nuốt",
         type: "variable",
       },
@@ -633,7 +634,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Tập đi có hỗ trợ",
         description:
           "Tập đi với khung tập đi hoặc nạng, có nhân viên kèm. Rèn sức mạnh và thăng bằng.",
-        intensity: "Vừa – Nặng",
+        intensity: "Vừa – nặng",
         suitableFor: "Người có tiến triển",
         type: "variable",
       },
@@ -662,7 +663,7 @@ const VARIABLE_SCHEDULES: VariableSchedule = {
         name: "Tập phối hợp tay-mắt",
         description:
           "Bắt bóng mềm, xâu hạt, vẽ theo mẫu. Rèn phối hợp tay-mắt và tập trung.",
-        intensity: "Nhẹ – Vừa",
+        intensity: "Nhẹ – vừa",
         suitableFor: "Mọi người",
         type: "variable",
       },
@@ -1371,7 +1372,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             onClick={onBackToProfile}
             className="px-6 py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition"
           >
-            Tạo Hồ Sơ Ngay
+            Tạo hồ sơ ngay
           </button>
         )}
       </div>
@@ -2148,7 +2149,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   onClick={onNavigateToBilling}
                   className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-bold hover:bg-blue-700 transition shadow-sm cursor-pointer"
                 >
-                  Xem Hóa Đơn & Chi Phí →
+                  Xem hóa đơn & chi phí →
                 </button>
               )}
               <button
@@ -2357,7 +2358,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             <div className="flex justify-between py-2 border-b border-slate-100">
               <span className="text-slate-600">Tình trạng vận động</span>
               <span className="font-semibold text-slate-800">
-                {selectedElderly.mobilityStatus}
+                {label(GROUP_TYPE_LABEL, selectedElderly.mobilityStatus)}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">

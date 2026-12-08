@@ -7,6 +7,7 @@ import type {
   UpdateUserDto,
   PagedResult,
 } from "../../services/adminUserService";
+import { roleLabel } from "../../lib/labels";
 
 // ── Helpers ───────────────────────────────────────────
 
@@ -311,7 +312,7 @@ const UserManagementView: React.FC = () => {
           >
             <option value="">Tất cả vai trò</option>
             {roles.map((r) => (
-              <option key={r} value={r}>{r}</option>
+              <option key={r} value={r}>{roleLabel(r)}</option>
             ))}
           </select>
 
@@ -334,7 +335,7 @@ const UserManagementView: React.FC = () => {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Thêm Người Dùng
+            Thêm người dùng
           </button>
         </div>
       </div>
@@ -345,13 +346,13 @@ const UserManagementView: React.FC = () => {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Họ và Tên</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Họ và tên</th>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Email</th>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">SĐT</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Vai Trò</th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Trạng Thái</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Ngày Tạo</th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Hành Động</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Vai trò</th>
+                <th className="text-center px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Trạng thái</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Ngày tạo</th>
+                <th className="text-center px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">Hành động</th>
               </tr>
             </thead>
             <tbody>
@@ -400,7 +401,7 @@ const UserManagementView: React.FC = () => {
                             key={role}
                             className={`inline-block px-2 py-0.5 text-[11px] font-semibold border rounded ${getRoleBadge(role)}`}
                           >
-                            {role}
+                            {roleLabel(role)}
                           </span>
                         ))}
                       </div>
@@ -510,7 +511,7 @@ const UserManagementView: React.FC = () => {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
               <h2 className="text-lg font-bold text-slate-800">
-                {editingUser ? "Chỉnh Sửa Người Dùng" : "Thêm Người Dùng Mới"}
+                {editingUser ? "Chỉnh sửa người dùng" : "Thêm người dùng mới"}
               </h2>
               <button
                 onClick={closeModal}
@@ -576,7 +577,7 @@ const UserManagementView: React.FC = () => {
               {/* Full Name */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Họ và Tên <span className="text-rose-500">*</span>
+                  Họ và tên <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -590,7 +591,7 @@ const UserManagementView: React.FC = () => {
 
               {/* Phone */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Số Điện Thoại</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại</label>
                 <input
                   type="tel"
                   value={formData.phoneNumber}
@@ -602,7 +603,7 @@ const UserManagementView: React.FC = () => {
 
               {/* Roles */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Vai Trò</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Vai trò</label>
                 <div className="flex flex-wrap gap-2">
                   {roles.map((role) => {
                     const selected = formData.roles.includes(role);
@@ -622,7 +623,7 @@ const UserManagementView: React.FC = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                           </svg>
                         )}
-                        {role}
+                        {roleLabel(role)}
                       </button>
                     );
                   })}
@@ -631,7 +632,7 @@ const UserManagementView: React.FC = () => {
 
               {/* Active Toggle */}
               <div className="flex items-center gap-3">
-                <label className="text-sm font-semibold text-slate-700">Trạng Thái:</label>
+                <label className="text-sm font-semibold text-slate-700">Trạng thái:</label>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
@@ -664,7 +665,7 @@ const UserManagementView: React.FC = () => {
                   disabled={submitting}
                   className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
                 >
-                  {submitting ? "Đang xử lý..." : editingUser ? "Cập Nhật" : "Tạo Mới"}
+                  {submitting ? "Đang xử lý..." : editingUser ? "Cập nhật" : "Tạo mới"}
                 </button>
               </div>
             </form>
@@ -686,7 +687,7 @@ const UserManagementView: React.FC = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
               </div>
-              <h3 className="text-base font-bold text-slate-800 mb-1">Xóa Người Dùng</h3>
+              <h3 className="text-base font-bold text-slate-800 mb-1">Xóa người dùng</h3>
               <p className="text-sm text-slate-500 mb-5">
                 Bạn có chắc chắn muốn xóa <strong className="text-slate-700">{deleteTarget.fullName}</strong>?
                 <br />Hành động này không thể hoàn tác.
@@ -702,7 +703,7 @@ const UserManagementView: React.FC = () => {
                   onClick={handleDelete}
                   className="flex-1 py-2 text-sm font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition shadow-sm"
                 >
-                  Xác Nhận Xóa
+                  Xác nhận xóa
                 </button>
               </div>
             </div>
