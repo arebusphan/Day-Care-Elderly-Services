@@ -215,7 +215,7 @@ public class OverviewController : ControllerBase
 
         var packageTotals = paidPayments
             .GroupBy(payment => payment.PackageName)
-            .Select(group => new { Name = group.Key, Amount = group.Sum(payment => Math.Max(0m, payment.Amount - payment.Registration.AdditionalServicesAmount)) })
+            .Select(group => new { Name = group.Key, Amount = group.Sum(payment => Math.Max(0m, payment.Amount - payment.AdditionalServicesAmount)) })
             .ToList();
         var packageNames = await _context.ServicePackages.AsNoTracking()
             .Select(package => package.PackageName)
