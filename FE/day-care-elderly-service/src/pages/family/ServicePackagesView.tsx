@@ -1098,8 +1098,6 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     const quantity = service.code === "MEDICATION_DELIVERY" ? 1 : Math.max(totalDays, 1);
     return sum + unitPrice * quantity;
   }, 0), [selectedAddServiceIds, addServices, totalDays]);
-  const registrationTotal = (pricing?.total ?? 0) + addServiceCost;
-
   const monthlyEndDate = useMemo(() => {
     if (!monthlyStartDate) return "";
     const start = parseDateStr(monthlyStartDate);
@@ -1119,6 +1117,8 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       selectedElderly.mobilityStatus
     );
   }, [selectedPackage, selectedElderly, regType, monthlyPattern, monthlyStartDate, totalDays, roomType]);
+
+  const registrationTotal = (pricing?.total ?? 0) + addServiceCost;
 
   // Check overlap with session registrations
   const overlapError = useMemo(() => {
