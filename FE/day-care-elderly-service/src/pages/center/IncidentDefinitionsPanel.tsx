@@ -207,7 +207,13 @@ export function IncidentDefinitionsPanel({ canManage, onDefinitionsChanged }: Pr
             />
           </div>
 
-          <Select value={severityFilter} onValueChange={(v) => setSeverityFilter((v as string) || "all")}>
+          <Select
+            items={[
+              { value: "all", label: "Mọi mức độ" },
+              ...Object.entries(INCIDENT_SEVERITY_LABEL).map(([value, label]) => ({ value, label })),
+            ]}
+            value={severityFilter}
+            onValueChange={(v) => setSeverityFilter((v as string) || "all")}>
             <SelectTrigger className="w-44">
               <SelectValue placeholder="Mọi mức độ" />
             </SelectTrigger>
@@ -221,7 +227,10 @@ export function IncidentDefinitionsPanel({ canManage, onDefinitionsChanged }: Pr
             </SelectContent>
           </Select>
 
-          <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter((v as string) || "all")}>
+          <Select
+            items={[{ value: "all", label: "Mọi nhóm phân loại" }, ...categories.map((cat) => ({ value: cat, label: cat }))]}
+            value={categoryFilter}
+            onValueChange={(v) => setCategoryFilter((v as string) || "all")}>
             <SelectTrigger className="w-52">
               <SelectValue placeholder="Mọi nhóm phân loại" />
             </SelectTrigger>

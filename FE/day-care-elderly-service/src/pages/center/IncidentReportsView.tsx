@@ -572,9 +572,6 @@ export function IncidentReportsView() {
                           <div className="truncate font-medium" title={i.incidentType}>
                             {i.incidentType}
                           </div>
-                          {i.definitionCode && (
-                            <span className="text-[11px] font-mono text-muted-foreground">{i.definitionCode}</span>
-                          )}
                         </TableCell>
                         <TableCell>
                           <Badge className={SEVERITY_CLASS[i.severity] ?? ""}>
