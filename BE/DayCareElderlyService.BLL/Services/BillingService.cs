@@ -17,7 +17,7 @@ public class BillingService : IBillingService
     private readonly AppDbContext _context;
     private readonly IPayOSService _payOSService;
 
-    private sealed record AddOnPriceLine(string ServiceName, decimal PriceAmount, string PriceUnit, int Quantity, decimal TotalAmount);
+    private sealed record AddOnPriceLine(int AddServiceId, string ServiceCode, string ServiceName, decimal PriceAmount, string PriceUnit, int Quantity, decimal TotalAmount);
 
     private async Task<(decimal Amount, string Json)> CalculateAdditionalServicesAsync(List<int>? ids, int serviceDays)
     {
@@ -35,7 +35,7 @@ public class BillingService : IBillingService
         {
             var perServiceDay = service.PriceUnit is "mỗi ngày" or "mỗi lượt" or "mỗi suất";
             var quantity = perServiceDay ? Math.Max(serviceDays, 1) : 1;
-            return new AddOnPriceLine(service.ServiceName, service.PriceAmount, service.PriceUnit, quantity, service.PriceAmount * quantity);
+            return new AddOnPriceLine(service.AddServiceId, service.Code, service.ServiceName, service.PriceAmount, service.PriceUnit, quantity, service.PriceAmount * quantity);
         }).ToList();
         return (lines.Sum(line => line.TotalAmount), JsonSerializer.Serialize(lines));
     }

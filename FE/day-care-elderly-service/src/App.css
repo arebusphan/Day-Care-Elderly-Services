@@ -445,6 +445,11 @@
 .dashboard-sidebar-heading p { color: var(--care-muted) !important; }
 .dashboard-role-badge { display: inline-flex !important; align-items: center; border-color: #dce6d8 !important; border-radius: 999px !important; background: #edf3e9 !important; color: var(--care-green-dark) !important; }
 .dashboard-nav { padding: 13px 11px !important; }
+.center-dashboard-nav { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #8a9a8e #f1f3ee; }
+.center-dashboard-nav::-webkit-scrollbar { width: 9px; }
+.center-dashboard-nav::-webkit-scrollbar-track { background: #f1f3ee; border-radius: 8px; }
+.center-dashboard-nav::-webkit-scrollbar-thumb { background: #8a9a8e; border: 2px solid #f1f3ee; border-radius: 8px; }
+.center-dashboard-nav::-webkit-scrollbar-thumb:hover { background: #547460; }
 .dashboard-nav-item { min-height: 40px; border-radius: 13px !important; padding: 10px 12px !important; font-size: 12px !important; }
 .dashboard-shell aside nav > .dashboard-nav-item.bg-blue-600,
 .dashboard-shell aside nav > .dashboard-nav-item.bg-emerald-600,

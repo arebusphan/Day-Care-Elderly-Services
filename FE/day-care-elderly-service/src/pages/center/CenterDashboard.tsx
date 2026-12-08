@@ -149,8 +149,8 @@ export const CenterDashboard: React.FC = () => {
   return (
     <div className="dashboard-shell flex h-screen w-full bg-slate-100 text-slate-800 overflow-hidden">
       {/* SIDEBAR BÊN TRÁI */}
-      <aside className="dashboard-sidebar w-64 flex-shrink-0 flex flex-col justify-between bg-white border-r border-slate-200">
-        <div>
+      <aside className="dashboard-sidebar min-h-0 w-64 flex-shrink-0 flex flex-col justify-between bg-white border-r border-slate-200">
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Header Sidebar */}
           <div className="dashboard-sidebar-heading p-5 border-b border-slate-200">
             <Link to="/" className="dashboard-brand-row"><span className="dashboard-brand-mark">☀</span><span><strong>DayCare</strong><small>CHĂM SÓC BAN NGÀY</small></span></Link>
@@ -164,7 +164,7 @@ export const CenterDashboard: React.FC = () => {
           </div>
 
           {/* Danh sách các mục */}
-          <nav className="dashboard-nav p-3 space-y-1.5 overflow-y-auto">
+          <nav className="dashboard-nav center-dashboard-nav min-h-0 flex-1 p-3 space-y-1.5 overflow-y-scroll overscroll-contain">
             {menuItems.map((item) => {
               const isActive = activeTab === item.id;
               const Icon = item.icon;
@@ -194,7 +194,7 @@ export const CenterDashboard: React.FC = () => {
         </div>
 
         {/* Nút Về Trang Chủ và Đăng Xuất */}
-        <div className="dashboard-sidebar-footer p-4 border-t border-slate-200 space-y-2 bg-slate-50">
+        <div className="dashboard-sidebar-footer flex-shrink-0 p-4 border-t border-slate-200 space-y-2 bg-slate-50">
           <Link
             to="/"
             className="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-xs"

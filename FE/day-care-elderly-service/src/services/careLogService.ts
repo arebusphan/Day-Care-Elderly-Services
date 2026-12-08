@@ -49,6 +49,17 @@ export interface CareLogDay {
   entries: CareLogEntry[];
 }
 
+export interface AdditionalServiceCareItem {
+  addServiceId: number;
+  serviceCode: string;
+  serviceName: string;
+  registrationSource: string;
+  isRecorded: boolean;
+  careLogId: number | null;
+  recordedAt: string | null;
+  notes: string | null;
+}
+
 export interface StaffElderlyToday {
   elderlyId: number;
   fullName: string;
@@ -153,6 +164,14 @@ const careLogService = {
   },
   async getDay(elderlyId: number, date: string): Promise<CareLogDay> {
     const response = await api.get<ApiResponse<CareLogDay>>(`/api/staff/care-logs/${elderlyId}`, { params: { date } });
+    return response.data.data;
+  },
+  async getAdditionalServices(elderlyId: number, date: string): Promise<AdditionalServiceCareItem[]> {
+    const response = await api.get<ApiResponse<AdditionalServiceCareItem[]>>(`/api/staff/care-logs/${elderlyId}/additional-services`, { params: { date } });
+    return response.data.data ?? [];
+  },
+  async recordAdditionalService(elderlyId: number, addServiceId: number, notes?: string): Promise<CareLogEntry> {
+    const response = await api.post<ApiResponse<CareLogEntry>>(`/api/staff/care-logs/${elderlyId}/additional-services`, { addServiceId, notes });
     return response.data.data;
   },
   async addEntry(elderlyId: number, entry: CreateCareLogEntry): Promise<CareLogEntry> {

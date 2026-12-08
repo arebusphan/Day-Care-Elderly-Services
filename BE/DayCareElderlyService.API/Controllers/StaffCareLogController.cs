@@ -62,6 +62,14 @@ public class StaffCareLogController : ControllerBase
     public Task<IActionResult> GetDay(int elderlyId, [FromQuery] DateOnly? date) =>
         RunAsync(userId => _careLogService.GetDayAsync(userId, elderlyId, date), "lấy care log");
 
+    [HttpGet("care-logs/{elderlyId:int}/additional-services")]
+    public Task<IActionResult> GetAdditionalServices(int elderlyId, [FromQuery] DateOnly? date) =>
+        RunAsync(userId => _careLogService.GetAdditionalServicesAsync(userId, elderlyId, date), "lấy dịch vụ bổ sung trong care log");
+
+    [HttpPost("care-logs/{elderlyId:int}/additional-services")]
+    public Task<IActionResult> RecordAdditionalService(int elderlyId, [FromBody] RecordAdditionalServiceCareDto dto) =>
+        RunAsync(userId => _careLogService.RecordAdditionalServiceAsync(userId, elderlyId, dto), "ghi dịch vụ bổ sung trong care log");
+
     /// <summary>
     /// Ghi 1 mục care log: MEAL, HYGIENE, NAP, MOOD, ACTIVITY, NOTE
     /// </summary>

@@ -11,6 +11,8 @@ public interface ICareLogService
 {
     Task<ApiResponse<List<StaffElderlyTodayDto>>> GetTodayElderlyAsync(int userId);
     Task<ApiResponse<CareLogDayDto>> GetDayAsync(int userId, int elderlyId, DateOnly? date);
+    Task<ApiResponse<List<AdditionalServiceCareDto>>> GetAdditionalServicesAsync(int userId, int elderlyId, DateOnly? date);
+    Task<ApiResponse<CareLogEntryDto>> RecordAdditionalServiceAsync(int userId, int elderlyId, RecordAdditionalServiceCareDto dto);
     /// <summary>Lịch hoạt động theo gói của cụ trong ngày + trạng thái từng hoạt động</summary>
     Task<ApiResponse<ScheduleDayDto>> GetScheduleAsync(int userId, int elderlyId, DateOnly? date);
     /// <summary>Tổng kết tuần (T2–T7): số buổi, số phút theo hoạt động</summary>

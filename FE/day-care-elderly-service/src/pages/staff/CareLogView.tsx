@@ -46,7 +46,7 @@ const MANUAL_TYPES = ["MEAL", "HYGIENE", "NAP", "MOOD", "ACTIVITY", "NOTE"];
 type PendingDialog = { kind: "close" } | { kind: "resolve"; incident: StaffIncident } | { kind: "skip"; item: ScheduleItem } | null;
 
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-type CareSection = "schedule" | "journal" | "health" | "medication" | "incidents";
+type CareSection = "schedule" | "additional" | "journal" | "health" | "medication" | "incidents";
 
 const errorMessage = (error: any, fallback: string) => {
   const data = error?.response?.data;
@@ -93,6 +93,8 @@ const CareLogView: React.FC = () => {
   const [resolveNote, setResolveNote] = useState("");
   const [schedule, setSchedule] = useState<ScheduleDay | null>(null);
   const [week, setWeek] = useState<ScheduleWeek | null>(null);
+  const [additionalServices, setAdditionalServices] = useState<import("../../services/careLogService").AdditionalServiceCareItem[]>([]);
+  const [additionalServiceNotes, setAdditionalServiceNotes] = useState<Record<number, string>>({});
   /** Hoạt động trong lịch đang được ghi (form Nhật ký / Chỉ số sẽ gắn PackageActivityId) */
   const [linkActivity, setLinkActivity] = useState<ScheduleItem | null>(null);
   const { user } = useAuth();
@@ -196,6 +198,25 @@ const CareLogView: React.FC = () => {
     await Promise.all([refreshExtras(), loadSchedule(elderlyId)]);
   };
 
+  const loadAdditionalServices = async (elderlyId = selectedId, selectedDate = date) => {
+    if (elderlyId === null) { setAdditionalServices([]); return; }
+    try { setAdditionalServices(await careLogService.getAdditionalServices(elderlyId, selectedDate)); }
+    catch (err: any) { setAdditionalServices([]); setError((current) => current || errorMessage(err, "Không tải được dịch vụ bổ sung.")); }
+  };
+
+  const recordAdditionalService = async (serviceId: number) => {
+    if (!selectedId) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await careLogService.recordAdditionalService(selectedId, serviceId, additionalServiceNotes[serviceId]?.trim() || undefined);
+      setAdditionalServiceNotes((current) => ({ ...current, [serviceId]: "" }));
+      setNotice("Đã ghi nhận dịch vụ bổ sung.");
+      await refreshDay(selectedId);
+      await loadAdditionalServices(selectedId, date);
+    } catch (err: any) { setError(errorMessage(err, "Không ghi nhận được dịch vụ bổ sung.")); }
+    finally { setSaving(false); }
+  };
+
   /** Bấm "Ghi" trên 1 hoạt động: mở đúng form (Chỉ số hoặc Nhật ký) đã điền sẵn loại và tên hoạt động. */
   const startRecording = (item: ScheduleItem) => {
     setLinkActivity(item); setNotice(""); setError("");
@@ -262,6 +283,8 @@ const CareLogView: React.FC = () => {
     return () => { cancelled = true; };
   }, [selectedId, date]);
 
+  useEffect(() => { void loadAdditionalServices(selectedId, date); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => { setLinkActivity(null); setEditing(null); setPendingPhotos([]); setPendingVideo(null); void loadSchedule(selectedId); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = useMemo(() => elderly.find((person) => person.elderlyId === selectedId) ?? null, [elderly, selectedId]);
@@ -297,6 +320,7 @@ const CareLogView: React.FC = () => {
     finally { setSaving(false); }
   };
   const vitalsToday = (day?.entries ?? []).filter((entry) => entry.careType === "VITALS").sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+  const journalEntries = (day?.entries ?? []).filter((entry) => entry.careType !== "ADDON");
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -465,8 +489,8 @@ const CareLogView: React.FC = () => {
         <div className="space-y-5">
           {selected && <section className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">{selected.fullName}</h3><p className="mt-1 text-sm text-slate-500">{selected.mobilityStatus ? `Vận động: ${selected.mobilityStatus}` : ""}{selected.checkInAt ? ` · Check-in ${timeLabel(selected.checkInAt)}` : ""}</p></div><div className="flex flex-wrap items-center justify-end gap-2"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{day?.entries.length ?? 0} ghi nhận hôm nay</span>{selected.isMedicalDone && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Y tế: đã xác nhận</span>}{selected.isClosed && <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white">Đã chốt</span>}{isToday && !selected.isClosed && (!selected.isMedicalDone ? <button type="button" disabled={saving} onClick={() => void runDayAction("medical")} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 disabled:opacity-40">Xác nhận y tế xong</button> : <button type="button" disabled={saving} onClick={() => setDialog({ kind: "close" })} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Chốt care log</button>)}</div></div>{selected.isClosed && isToday && <p className="mt-2 text-xs text-slate-500">Care log hôm nay đã chốt — không ghi thêm được.</p>}</section>}
 
-          <nav aria-label="Mục care log" className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-2 sm:grid-cols-5">
-            {([["schedule", "Lịch hôm nay", schedule ? `${schedule.doneCount}/${schedule.requiredCount}` : "–"], ["journal", "Nhật ký", day?.entries.length ?? 0], ["health", "Chỉ số", day?.entries.filter((entry) => entry.careType === "VITALS").length ?? 0], ["medication", "Thuốc", doses.filter((dose) => selectedId === null || dose.elderlyId === selectedId).length], ["incidents", "Sự cố", incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length]] as const).map(([key, label, count]) => <button key={key} type="button" onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined} className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${activeSection === key ? "bg-teal-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}><span>{label}</span><span className={`ml-2 rounded-full px-1.5 py-0.5 text-xs ${activeSection === key ? "bg-white/20" : "bg-slate-100"}`}>{count}</span></button>)}
+          <nav aria-label="Mục care log" className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-2 sm:grid-cols-3 xl:grid-cols-6">
+            {([["schedule", "Lịch hôm nay", schedule ? `${schedule.doneCount}/${schedule.requiredCount}` : "–"], ["additional", "Dịch vụ bổ sung", additionalServices.filter((service) => !service.isRecorded).length], ["journal", "Nhật ký", journalEntries.length], ["health", "Chỉ số", vitalsToday.length], ["medication", "Thuốc", doses.filter((dose) => selectedId === null || dose.elderlyId === selectedId).length], ["incidents", "Sự cố", incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length]] as const).map(([key, label, count]) => <button key={key} type="button" onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined} className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${activeSection === key ? "bg-teal-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}><span>{label}</span><span className={`ml-2 rounded-full px-1.5 py-0.5 text-xs ${activeSection === key ? "bg-white/20" : "bg-slate-100"}`}>{count}</span></button>)}
           </nav>
 
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "schedule" ? "" : "hidden"}`}>
@@ -507,6 +531,11 @@ const CareLogView: React.FC = () => {
               </>}
           </section>
 
+          <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "additional" ? "" : "hidden"}`}>
+            <div><h3 className="font-semibold text-slate-800">Ghi nhận dịch vụ bổ sung</h3><p className="mt-1 text-xs text-slate-500">Chỉ hiện dịch vụ đã đăng ký trong gói hoặc đã được trung tâm xác nhận. Xe đưa đón không thuộc mục này.</p></div>
+            {additionalServices.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">Người thân chưa có dịch vụ bổ sung nào cần ghi nhận trong ngày này.</p> : <div className="mt-4 space-y-3">{additionalServices.map((service) => <article key={service.addServiceId} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-800">{service.serviceName}</h4><p className="mt-1 text-xs text-slate-500">{service.registrationSource}</p></div>{service.isRecorded ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Đã ghi nhận · {service.recordedAt ? timeLabel(service.recordedAt) : "hôm nay"}</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Chưa ghi hôm nay</span>}</div>{service.isRecorded ? service.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{service.notes}</p> : <><label className="mt-3 block text-xs font-medium text-slate-600">Ghi chú thực hiện (không bắt buộc)<textarea maxLength={1000} rows={2} value={additionalServiceNotes[service.addServiceId] ?? ""} onChange={(event) => setAdditionalServiceNotes((current) => ({ ...current, [service.addServiceId]: event.target.value }))} disabled={!isToday || !!day?.isClosed} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal disabled:bg-slate-100" placeholder="Ví dụ: đã đo đường huyết, ghi nhận chỉ số và báo gia đình…" /></label><button type="button" onClick={() => void recordAdditionalService(service.addServiceId)} disabled={saving || !isToday || !!day?.isClosed || !selectedId} className="mt-3 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{saving ? "Đang lưu…" : "Ghi nhận đã thực hiện"}</button></>}</article>)}</div>}
+          </section>
+
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "journal" ? "" : "hidden"}`}>
             <h3 className="font-semibold text-slate-800">Thêm ghi nhận</h3>
             {linkActivity && linkActivity.careType !== "VITALS" && <p className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">Đang ghi cho hoạt động trong lịch: <b>{linkActivity.startTime} {linkActivity.activityName}</b><button type="button" onClick={() => setLinkActivity(null)} className="underline">Bỏ gắn</button></p>}
@@ -540,8 +569,8 @@ const CareLogView: React.FC = () => {
 
           <section className={`rounded-xl border border-slate-200 bg-white ${activeSection === "journal" ? "" : "hidden"}`}>
             <div className="border-b border-slate-200 px-4 py-3"><h3 className="font-semibold text-slate-800">Lịch sử trong ngày</h3></div>
-            {loadingDay ? <p className="p-4 text-sm text-slate-500">Đang tải carelog...</p> : !selected ? <p className="p-4 text-sm text-slate-500">Chọn người cao tuổi để xem nhật ký.</p> : (day?.entries ?? []).length === 0 ? <p className="p-6 text-center text-sm text-slate-500">Chưa có ghi nhận cho ngày này.</p> :
-              <ol className="divide-y divide-slate-100">{[...(day?.entries ?? [])].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry: CareLogEntry) => <li key={entry.careLogId} className="px-4 py-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">{typeLabels[entry.careType] ?? entry.careType}</span>{entry.isInternal && <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Nội bộ</span>}</div><div className="flex items-center gap-2"><time className="text-xs text-slate-500">{timeLabel(entry.recordedAt)}</time>{isToday && !selected.isClosed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType) && editing?.id !== entry.careLogId && <button type="button" disabled={saving} onClick={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} className="rounded-lg border px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Sửa</button>}</div></div>{editing?.id === entry.careLogId ? <form onSubmit={(event) => { event.preventDefault(); void saveEdit(); }} className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3">
+            {loadingDay ? <p className="p-4 text-sm text-slate-500">Đang tải carelog...</p> : !selected ? <p className="p-4 text-sm text-slate-500">Chọn người cao tuổi để xem nhật ký.</p> : journalEntries.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">Chưa có ghi nhận cho ngày này.</p> :
+              <ol className="divide-y divide-slate-100">{[...journalEntries].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).map((entry: CareLogEntry) => <li key={entry.careLogId} className="px-4 py-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">{typeLabels[entry.careType] ?? entry.careType}</span>{entry.isInternal && <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Nội bộ</span>}</div><div className="flex items-center gap-2"><time className="text-xs text-slate-500">{timeLabel(entry.recordedAt)}</time>{isToday && !selected.isClosed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType) && editing?.id !== entry.careLogId && <button type="button" disabled={saving} onClick={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} className="rounded-lg border px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Sửa</button>}</div></div>{editing?.id === entry.careLogId ? <form onSubmit={(event) => { event.preventDefault(); void saveEdit(); }} className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3">
                 <label className="block text-xs font-medium text-slate-600">Nội dung<textarea autoFocus required maxLength={1000} rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" /></label>
                 <label className="block text-xs font-medium text-slate-600">Ghi chú thêm<textarea maxLength={1000} rows={2} value={editing.notes} onChange={(event) => setEditing({ ...editing, notes: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" /></label>
                 <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={editing.internal} onChange={(event) => setEditing({ ...editing, internal: event.target.checked })} />Ghi chú nội bộ, gia đình không xem được</label>

@@ -127,6 +127,157 @@ public class CareLogService : ICareLogService
         return ApiResponse<CareLogDayDto>.Ok(day, "Lấy care log thành công.");
     }
 
+    public async Task<ApiResponse<List<AdditionalServiceCareDto>>> GetAdditionalServicesAsync(int userId, int elderlyId, DateOnly? date)
+    {
+        var (elderly, error) = await GetViewableAsync(userId, elderlyId);
+        if (error != null) return ApiResponse<List<AdditionalServiceCareDto>>.Fail(error);
+        var selectedDate = date ?? VietnamTime.Today;
+        var services = await GetRegisteredAdditionalServicesAsync(elderlyId, selectedDate);
+        var (from, to) = VietnamTime.DayRange(selectedDate);
+        var logs = await _context.CareLogs.AsNoTracking()
+            .Where(log => log.ElderlyId == elderlyId && log.CareType == "ADDON" && log.RecordedAt >= from && log.RecordedAt < to)
+            .Select(log => new { log.CareLogId, log.RecordedAt, log.Notes, log.Data })
+            .ToListAsync();
+        var logged = logs.Select(log => new { Log = log, Id = ReadAddServiceId(log.Data) })
+            .Where(item => item.Id.HasValue)
+            .GroupBy(item => item.Id!.Value)
+            .ToDictionary(group => group.Key, group => group.OrderBy(item => item.Log.RecordedAt).First().Log);
+
+        var result = services.Select(service =>
+        {
+            logged.TryGetValue(service.AddServiceId, out var log);
+            return new AdditionalServiceCareDto
+            {
+                AddServiceId = service.AddServiceId,
+                ServiceCode = service.ServiceCode,
+                ServiceName = service.ServiceName,
+                RegistrationSource = service.RegistrationSource,
+                IsRecorded = log != null,
+                CareLogId = log?.CareLogId,
+                RecordedAt = log?.RecordedAt,
+                Notes = log?.Notes
+            };
+        }).ToList();
+        return ApiResponse<List<AdditionalServiceCareDto>>.Ok(result, "Lấy dịch vụ bổ sung cần ghi nhận thành công.");
+    }
+
+    public async Task<ApiResponse<CareLogEntryDto>> RecordAdditionalServiceAsync(int userId, int elderlyId, RecordAdditionalServiceCareDto dto)
+    {
+        var (staff, elderly, error) = await GetWritableAsync(userId, elderlyId);
+        if (error != null) return ApiResponse<CareLogEntryDto>.Fail(error);
+
+        var service = (await GetRegisteredAdditionalServicesAsync(elderlyId, VietnamTime.Today))
+            .FirstOrDefault(item => item.AddServiceId == dto.AddServiceId);
+        if (service == null)
+            return ApiResponse<CareLogEntryDto>.Fail("Dịch vụ bổ sung này chưa được đăng ký hoặc xác nhận cho người cao tuổi.");
+
+        var (from, to) = VietnamTime.DayRange(VietnamTime.Today);
+        var existing = await _context.CareLogs.AsNoTracking()
+            .Where(log => log.ElderlyId == elderlyId && log.CareType == "ADDON" && log.RecordedAt >= from && log.RecordedAt < to)
+            .Select(log => log.Data)
+            .ToListAsync();
+        if (existing.Any(data => ReadAddServiceId(data) == dto.AddServiceId))
+            return ApiResponse<CareLogEntryDto>.Fail("Dịch vụ này đã được ghi nhận hôm nay.");
+
+        var log = NewLog(staff!, elderly!.ElderlyId, "ADDON", service.ServiceName,
+            string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
+            JsonSerializer.Serialize(new { AddServiceId = service.AddServiceId, ServiceCode = service.ServiceCode, RegistrationSource = service.RegistrationSource }), false);
+        await _context.CareLogs.AddAsync(log);
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "RECORD_ADDITIONAL_SERVICE_CARE", nameof(CareLog), log.CareLogId.ToString(), new
+        {
+            ElderlyId = elderlyId,
+            service.AddServiceId,
+            service.ServiceCode,
+            service.RegistrationSource
+        });
+        return ApiResponse<CareLogEntryDto>.Ok(CareLogShared.ToEntryDto(log), "Đã ghi nhận dịch vụ bổ sung.");
+    }
+
+    private sealed class RegisteredAdditionalServiceLine
+    {
+        public int AddServiceId { get; set; }
+        public string? ServiceCode { get; set; }
+        public string ServiceName { get; set; } = string.Empty;
+    }
+
+    private sealed class ExistingAdditionalServiceLogData
+    {
+        public int AddServiceId { get; set; }
+    }
+
+    private static int? ReadAddServiceId(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data)) return null;
+        try { return JsonSerializer.Deserialize<ExistingAdditionalServiceLogData>(data)?.AddServiceId; }
+        catch (JsonException) { return null; }
+    }
+
+    private async Task<List<AdditionalServiceCareDto>> GetRegisteredAdditionalServicesAsync(int elderlyId, DateOnly date)
+    {
+        var registrations = await _context.ServiceRegistrations.AsNoTracking()
+            .Where(registration => registration.ElderlyId == elderlyId && registration.Status == "Confirmed"
+                && registration.StartDate <= date && (!registration.EndDate.HasValue || registration.EndDate.Value >= date)
+                && registration.AdditionalServicesJson != null)
+            .Select(registration => new { registration.AdditionalServicesJson, registration.SelectedDatesJson })
+            .ToListAsync();
+        var serviceCatalog = await _context.AddServices.AsNoTracking()
+            .Select(service => new { service.AddServiceId, service.Code, service.ServiceName })
+            .ToListAsync();
+        var byId = serviceCatalog.ToDictionary(service => service.AddServiceId);
+        var byName = serviceCatalog.ToDictionary(service => service.ServiceName, StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<int, AdditionalServiceCareDto>();
+
+        foreach (var registration in registrations)
+        {
+            if (!string.IsNullOrWhiteSpace(registration.SelectedDatesJson))
+            {
+                try
+                {
+                    var selectedDays = JsonSerializer.Deserialize<List<string>>(registration.SelectedDatesJson) ?? new List<string>();
+                    if (selectedDays.Count > 0 && !selectedDays.Contains(date.ToString("yyyy-MM-dd"))) continue;
+                }
+                catch (JsonException) { }
+            }
+            try
+            {
+                var lines = JsonSerializer.Deserialize<List<RegisteredAdditionalServiceLine>>(registration.AdditionalServicesJson!) ?? new();
+                foreach (var line in lines)
+                {
+                    var code = line.ServiceCode;
+                    var id = line.AddServiceId;
+                    if (id > 0 && byId.TryGetValue(id, out var catalogItem)) code ??= catalogItem.Code;
+                    else if (byName.TryGetValue(line.ServiceName, out catalogItem)) id = catalogItem.AddServiceId;
+                    if (id <= 0 || string.Equals(code, "SHUTTLE", StringComparison.OrdinalIgnoreCase)) continue;
+                    result[id] = new AdditionalServiceCareDto
+                    {
+                        AddServiceId = id,
+                        ServiceCode = code ?? string.Empty,
+                        ServiceName = line.ServiceName,
+                        RegistrationSource = "Gói dịch vụ chính"
+                    };
+                }
+            }
+            catch (JsonException) { }
+        }
+
+        var approved = await _context.AddServiceRegistrations.AsNoTracking()
+            .Where(registration => registration.ElderlyId == elderlyId && registration.Status == "Approved" && registration.AddService.Code != "SHUTTLE")
+            .Select(registration => new { registration.AddServiceId, registration.AddService.Code, registration.AddService.ServiceName })
+            .ToListAsync();
+        foreach (var service in approved)
+        {
+            result[service.AddServiceId] = new AdditionalServiceCareDto
+            {
+                AddServiceId = service.AddServiceId,
+                ServiceCode = service.Code,
+                ServiceName = service.ServiceName,
+                RegistrationSource = "Dịch vụ đã được trung tâm xác nhận"
+            };
+        }
+        return result.Values.OrderBy(service => service.ServiceName).ToList();
+    }
+
     // ===== Lịch hoạt động theo gói =====
 
     public async Task<ApiResponse<ScheduleDayDto>> GetScheduleAsync(int userId, int elderlyId, DateOnly? date)

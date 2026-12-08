@@ -12,6 +12,7 @@ export const careTypeLabels: Record<string, string> = {
   MEDICAL_DONE: "Hoàn tất y tế",
   CLOSE: "Chốt ngày",
   SKIP: "Bỏ qua hoạt động",
+  ADDON: "Dịch vụ bổ sung",
 };
 
 /** Trường trong CareLog.Data: nhãn + đơn vị. Trường không có ở đây và không nằm trong HIDDEN_FIELDS thì hiện tên gốc. */
@@ -31,7 +32,7 @@ export const dataFieldLabels: Record<string, { label: string; unit?: string }> =
 };
 
 /** Trường kỹ thuật, không hiện cho người dùng. warnings hiện riêng thành khối cảnh báo. */
-export const HIDDEN_FIELDS = new Set(["medicationRecordId", "medicationPlanId", "scheduledAt", "tone", "warnings"]);
+export const HIDDEN_FIELDS = new Set(["medicationRecordId", "medicationPlanId", "scheduledAt", "tone", "warnings", "addServiceId", "serviceCode", "registrationSource"]);
 
 const valueLabels: Record<string, Record<string, string>> = {
   status: { Given: "Đã uống", Refused: "Từ chối uống", Missed: "Thiếu thuốc", Pending: "Chưa uống" },
