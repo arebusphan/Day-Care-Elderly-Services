@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.DTOs.CareLog;
+using DayCareElderlyService.BLL.DTOs.IncidentReport;
 using DayCareElderlyService.BLL.DTOs.Schedule;
 using DayCareElderlyService.BLL.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -74,6 +75,26 @@ public class FamilyCareLogController : ControllerBase
     public Task<IActionResult> GetIncidents([FromQuery] int days = 30) =>
         RunAsync(userId => _familyCareLogService.GetIncidentsAsync(userId, days), "lấy danh sách sự cố");
 
+    /// <summary>
+    /// Chi tiết một sự cố của người thân (kèm ảnh và hướng dẫn xử lý)
+    /// </summary>
+    [HttpGet("incidents/{incidentId:int}")]
+    [ProducesResponseType(typeof(ApiResponse<IncidentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GetIncidentById(int incidentId) =>
+        RunAsync(userId => _familyCareLogService.GetIncidentByIdAsync(userId, incidentId), "lấy chi tiết sự cố");
+
+    /// <summary>
+    /// Bảng kê vật tư y tế đã dùng khi xử lý sự cố của người thân
+    /// </summary>
+    [HttpGet("incidents/{incidentId:int}/supplies")]
+    [ProducesResponseType(typeof(ApiResponse<List<IncidentSupplyUsageDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GetIncidentSupplies(int incidentId) =>
+        RunAsync(userId => _familyCareLogService.GetIncidentSuppliesAsync(userId, incidentId), "lấy bảng kê vật tư sự cố");
+
     private int? GetCurrentUserId()
     {
         var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -103,6 +124,10 @@ public class FamilyCareLogController : ControllerBase
             {
                 // NFR-03 / DS-03b: cụ không thuộc gia đình này → 403
                 return StatusCode(StatusCodes.Status403Forbidden, result);
+            }
+            if (!result.Success && result.Errors?.Contains("INCIDENT_NOT_FOUND") == true)
+            {
+                return NotFound(result);
             }
             if (!result.Success)
             {

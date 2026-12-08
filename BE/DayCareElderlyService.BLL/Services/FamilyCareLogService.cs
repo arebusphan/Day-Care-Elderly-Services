@@ -1,5 +1,6 @@
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.DTOs.CareLog;
+using DayCareElderlyService.BLL.DTOs.IncidentReport;
 using DayCareElderlyService.BLL.DTOs.Schedule;
 using DayCareElderlyService.BLL.Services.Interfaces;
 using DayCareElderlyService.Models.Data;
@@ -155,6 +156,8 @@ public class FamilyCareLogService : IFamilyCareLogService
     public async Task<ApiResponse<List<IncidentDto>>> GetIncidentsAsync(int userId, int days)
     {
         await CareLogSchema.EnsureColumnsAsync(_context);
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        await OperationsSchema.EnsureFeaturesAsync(_context);
 
         var elderlyIds = await _context.ElderlyFamilyRelationships
             .Where(r => r.FamilyMember.UserId == userId && r.CanViewCareLogs)
@@ -169,6 +172,57 @@ public class FamilyCareLogService : IFamilyCareLogService
 
         return ApiResponse<List<IncidentDto>>.Ok(incidents.Select(CareLogShared.ToIncidentDto).ToList(), "Lấy danh sách sự cố thành công.");
     }
+
+    public async Task<ApiResponse<IncidentDto>> GetIncidentByIdAsync(int userId, int incidentId)
+    {
+        await CareLogSchema.EnsureColumnsAsync(_context);
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
+        var incident = await CareLogShared.IncidentQuery(_context)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(i => i.IncidentId == incidentId);
+        if (incident == null)
+        {
+            return ApiResponse<IncidentDto>.Fail("Không tìm thấy sự cố.", new List<string> { "INCIDENT_NOT_FOUND" });
+        }
+
+        if (!await CanViewElderlyIncidentsAsync(userId, incident.ElderlyId))
+        {
+            return ApiResponse<IncidentDto>.Fail(AccessDenied.ElderlyMessage, AccessDenied.Errors);
+        }
+
+        return ApiResponse<IncidentDto>.Ok(CareLogShared.ToIncidentDto(incident), "Lấy chi tiết sự cố thành công.");
+    }
+
+    public async Task<ApiResponse<List<IncidentSupplyUsageDto>>> GetIncidentSuppliesAsync(int userId, int incidentId)
+    {
+        await CareLogSchema.EnsureColumnsAsync(_context);
+        await MedicalIncidentSchema.EnsureSchemaAndSeedAsync(_context);
+        await OperationsSchema.EnsureFeaturesAsync(_context);
+
+        var elderlyId = await _context.IncidentReports
+            .AsNoTracking()
+            .Where(i => i.IncidentId == incidentId)
+            .Select(i => (int?)i.ElderlyId)
+            .FirstOrDefaultAsync();
+        if (!elderlyId.HasValue)
+        {
+            return ApiResponse<List<IncidentSupplyUsageDto>>.Fail("Không tìm thấy sự cố.", new List<string> { "INCIDENT_NOT_FOUND" });
+        }
+
+        if (!await CanViewElderlyIncidentsAsync(userId, elderlyId.Value))
+        {
+            return ApiResponse<List<IncidentSupplyUsageDto>>.Fail(AccessDenied.ElderlyMessage, AccessDenied.Errors);
+        }
+
+        var rows = await CareLogShared.SupplyUsageQuery(_context, incidentId).ToListAsync();
+        return ApiResponse<List<IncidentSupplyUsageDto>>.Ok(rows, "Lấy danh sách vật tư đã dùng thành công.");
+    }
+
+    private Task<bool> CanViewElderlyIncidentsAsync(int userId, int elderlyId) =>
+        _context.ElderlyFamilyRelationships.AnyAsync(r =>
+            r.FamilyMember.UserId == userId && r.ElderlyId == elderlyId && r.CanViewCareLogs);
 
     /// <summary>
     /// Lịch hoạt động theo gói của cụ trong ngày (mặc định hôm nay), ẩn ghi chú nội bộ

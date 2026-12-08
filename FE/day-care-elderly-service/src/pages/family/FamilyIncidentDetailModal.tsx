@@ -18,9 +18,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import incidentReportService from "../../services/incidentReportService";
-import type { IncidentReport, IncidentSupplyUsage } from "../../services/incidentReportService";
+import familyCareLogService from "../../services/familyCareLogService";
 import type { FamilyIncident } from "../../services/familyCareLogService";
+import type { IncidentSupplyUsage } from "../../services/incidentReportService";
+import { calculateTotalSupplyCharges } from "../../lib/incidentSupplyCalculations";
 import { formatDateTimeVN } from "../../lib/date";
 
 interface Props {
@@ -46,30 +47,50 @@ const statusLabels: Record<string, string> = {
 
 export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
   const [supplies, setSupplies] = useState<IncidentSupplyUsage[]>([]);
-  const [reportDetail, setReportDetail] = useState<IncidentReport | null>(null);
+  const [reportDetail, setReportDetail] = useState<FamilyIncident | null>(null);
   const [loading, setLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
 
   useEffect(() => {
     if (!incident || !open) return;
+    let cancelled = false;
     setLoading(true);
+    setDetailError("");
     setActivePhoto(null);
 
     Promise.all([
-      incidentReportService.getSupplies(incident.incidentId).catch(() => ({ data: [] })),
-      incidentReportService.get(incident.incidentId).catch(() => ({ data: null })),
+      familyCareLogService.getIncidentSupplies(incident.incidentId),
+      familyCareLogService.getIncident(incident.incidentId),
     ])
-      .then(([supRes, repRes]) => {
-        setSupplies(supRes.data ?? []);
-        if (repRes.data) setReportDetail(repRes.data);
+      .then(([supRows, repDetail]) => {
+        if (cancelled) return;
+        setSupplies(supRows ?? []);
+        setReportDetail(repDetail ?? null);
       })
-      .finally(() => setLoading(false));
+      .catch((err: any) => {
+        if (cancelled) return;
+        setSupplies([]);
+        setReportDetail(null);
+        setDetailError(err?.response?.data?.message || "Không tải được đầy đủ chi tiết sự cố và bảng kê vật tư.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [incident, open]);
 
   if (!incident) return null;
 
-  const photos = reportDetail?.photoUrls ?? [];
-  const totalSupplyAmount = supplies.reduce((sum, s) => sum + s.amount, 0) || (incident.supplyChargeAmount ?? 0);
+  const detail = reportDetail ?? incident;
+  const photos = detail.photoUrls ?? [];
+  const totalSupplyAmount =
+    supplies.length > 0
+      ? calculateTotalSupplyCharges(supplies)
+      : (detail.supplyChargeAmount ?? 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -98,6 +119,11 @@ export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
           </div>
         ) : (
           <div className="space-y-4 text-xs sm:text-sm">
+            {detailError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {detailError}
+              </div>
+            )}
             {/* Tóm tắt sự việc */}
             <div className="rounded-lg border bg-rose-50/50 p-3.5 space-y-2 dark:bg-rose-950/20 dark:border-rose-900/50">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -138,18 +164,18 @@ export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
                 </div>
               )}
               <p className="text-slate-700 dark:text-slate-300">
-                {incident.handlingActions || reportDetail?.handlingActions || "Đã sơ cứu, theo dõi chỉ số sinh tồn và chăm sóc tại chỗ."}
+                {detail.handlingActions || "Đã sơ cứu, theo dõi chỉ số sinh tồn và chăm sóc tại chỗ."}
               </p>
-              {incident.resolutionNotes && (
+              {detail.resolutionNotes && (
                 <div className="rounded-md bg-slate-50 p-2.5 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                   <span className="font-medium text-slate-800 dark:text-slate-200">Kết quả xử lý: </span>
-                  {incident.resolutionNotes}
+                  {detail.resolutionNotes}
                 </div>
               )}
             </div>
 
             {/* Thông tin chuyển viện (nếu có) */}
-            {incident.hospitalName && (
+            {detail.hospitalName && (
               <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3.5 space-y-2 dark:bg-indigo-950/20 dark:border-indigo-900/50">
                 <h4 className="flex items-center gap-1.5 font-semibold text-indigo-950 dark:text-indigo-200">
                   <Building2 className="size-4 text-indigo-600" /> Điều chuyển cấp cứu bệnh viện
@@ -157,20 +183,20 @@ export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
                   <div>
                     <span className="text-slate-500">Bệnh viện tiếp nhận: </span>
-                    <span className="font-semibold text-indigo-900 dark:text-indigo-300">{incident.hospitalName}</span>
+                    <span className="font-semibold text-indigo-900 dark:text-indigo-300">{detail.hospitalName}</span>
                   </div>
                   <div>
                     <span className="text-slate-500">Thời điểm chuyển: </span>
                     <span>
-                      {incident.hospitalTransferAt
-                        ? formatDateTimeVN(incident.hospitalTransferAt)
+                      {detail.hospitalTransferAt
+                        ? formatDateTimeVN(detail.hospitalTransferAt)
                         : "Đang điều chuyển"}
                     </span>
                   </div>
-                  {reportDetail?.hospitalEscort && (
+                  {detail.hospitalEscort && (
                     <div className="sm:col-span-2">
                       <span className="text-slate-500">Nhân viên hộ tống: </span>
-                      <span className="font-medium">{reportDetail.hospitalEscort}</span>
+                      <span className="font-medium">{detail.hospitalEscort}</span>
                     </div>
                   )}
                 </div>
@@ -190,8 +216,8 @@ export function FamilyIncidentDetailModal({ incident, open, onClose }: Props) {
 
               {supplies.length === 0 ? (
                 <p className="text-xs text-muted-foreground italic">
-                  {(incident.supplyChargeAmount ?? 0) > 0
-                    ? `Phụ phí vật tư sơ cứu ghi nhận: ${money(incident.supplyChargeAmount ?? 0)} (Liên hệ trung tâm để lấy phiếu chi tiết).`
+                  {(detail.supplyChargeAmount ?? 0) > 0
+                    ? `Phụ phí vật tư sơ cứu ghi nhận: ${money(detail.supplyChargeAmount ?? 0)} (Liên hệ trung tâm để lấy phiếu chi tiết).`
                     : "Không phát sinh phụ phí vật tư tiêu hao trong ca sự cố này."}
                 </p>
               ) : (
