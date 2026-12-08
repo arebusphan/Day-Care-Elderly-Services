@@ -29,79 +29,79 @@ export const CenterDashboard: React.FC = () => {
   const menuItems = [
     {
       id: "overview",
-      label: "Tổng Quan",
+      label: "Tổng quan",
       subLabel: "Tình hình trong ngày",
       icon: LayoutDashboard,
     },
     {
       id: "daily-planning",
-      label: "Lập Kế Hoạch Ngày Mai",
-      subLabel: "5 Bước Tự Động Phân Công",
+      label: "Lập kế hoạch ngày mai",
+      subLabel: "5 bước tự động phân công",
       icon: CalendarCheck,
     },
     {
       id: "shift-assignment",
-      label: "Lịch Phân Ca & Nhóm Chăm Sóc",
+      label: "Lịch phân ca & nhóm chăm sóc",
       subLabel: "Xem và điều chỉnh nhóm",
       icon: CalendarDays,
     },
     {
       id: "plan-history",
-      label: "Lịch Sử Kế Hoạch & Phân Công",
+      label: "Lịch sử kế hoạch & phân công",
       subLabel: "Kiểm tra nhật ký các ngày",
       icon: History,
     },
     {
       id: "staff-list",
-      label: "Quản Lý Nhân Viên",
+      label: "Quản lý nhân viên",
       subLabel: "Danh sách, tạo mới & lịch làm việc",
       icon: UserCheck,
     },
     {
       id: "elderly-list",
-      label: "Danh Sách Người Cao Tuổi",
+      label: "Danh sách người cao tuổi",
       subLabel: "Hồ sơ sức khỏe & phân loại",
       icon: Users2,
     },
     {
       id: "attendance",
-      label: "Điểm Danh",
+      label: "Điểm danh",
       subLabel: "Theo dõi đến / về theo ngày",
       icon: ClipboardCheck,
     },
     {
       id: "package-schedules",
-      label: "Lịch Hoạt Động Theo Gói",
+      label: "Lịch hoạt động theo gói",
       subLabel: "Lịch mẫu cho từng đối tượng bệnh",
       icon: ListChecks,
     },
     {
       id: "incidents",
-      label: "Báo Cáo Sự Cố",
+      label: "Báo cáo sự cố",
       subLabel: "Xử lý & xác nhận vật tư",
       icon: AlertTriangle,
     },
     {
       id: "supplies",
-      label: "Vật Tư Y Tế",
+      label: "Vật tư y tế",
       subLabel: "Tồn kho & cảnh báo sắp hết",
       icon: Package,
     },
     {
       id: "staff-requests",
-      label: "Duyệt Đơn Nghỉ / Đổi Ca",
+      label: "Duyệt đơn nghỉ / đổi ca",
       subLabel: "Đơn của nhân viên",
       icon: FileText,
     },
     {
       id: "messages",
-      label: "Tin Nhắn",
+      label: "Tin nhắn",
       subLabel: "Trao đổi với gia đình",
       icon: MessageSquare,
     },
     {
       id: "shuttle",
-      label: "Đưa Đón",
+      label: "Đưa đón",
       subLabel: "Duyệt đăng ký & danh sách hôm nay",
       icon: Bus,
     },
@@ -113,19 +113,19 @@ export const CenterDashboard: React.FC = () => {
     },
     {
       id: "feedback",
-      label: "Đánh Giá Từ Gia Đình",
+      label: "Đánh giá từ gia đình",
       subLabel: "Mức độ hài lòng & nhân viên",
       icon: Star,
     },
     {
       id: "reports",
-      label: "Báo Cáo",
+      label: "Báo cáo",
       subLabel: "Thống kê theo khoảng ngày",
       icon: BarChart3,
     },
     {
       id: "finance-report",
-      label: "Báo Cáo Tài Chính",
+      label: "Báo cáo tài chính",
       subLabel: "Doanh thu và vật tư đã dùng",
       icon: Banknote,
     },
@@ -159,7 +159,7 @@ export const CenterDashboard: React.FC = () => {
               {user?.fullName || user?.email || "Quản lý trung tâm"}
             </p>
             <span className="dashboard-role-badge inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
-              Vai trò: Quản lý Trung Tâm
+              Vai trò: Quản lý trung tâm
             </span>
           </div>
 
@@ -200,14 +200,14 @@ export const CenterDashboard: React.FC = () => {
             className="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-xs"
           >
             <Home size={14} />
-            <span>Về Trang Chủ</span>
+            <span>Về trang chủ</span>
           </Link>
           <button
             onClick={handleLogout}
             className="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition shadow-xs"
           >
             <LogOut size={14} />
-            <span>Đăng Xuất</span>
+            <span>Đăng xuất</span>
           </button>
         </div>
       </aside>

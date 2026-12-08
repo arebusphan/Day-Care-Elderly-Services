@@ -11,7 +11,7 @@
   --color-card-foreground: #0f172a;
   --color-popover: #ffffff;
   --color-popover-foreground: #0f172a;
-  --color-primary: #2563eb;
+  --color-primary: #3f765d;
   --color-primary-foreground: #ffffff;
   --color-secondary: #f1f5f9;
   --color-secondary-foreground: #1e293b;
@@ -23,11 +23,34 @@
   --color-destructive-foreground: #ffffff;
   --color-border: #e2e8f0;
   --color-input: #e2e8f0;
-  --color-ring: #3b82f6;
+  --color-ring: #4a8566;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
+  /* Đồng bộ màu thương hiệu: tông xanh dương/chàm của Tailwind được đổi sang xanh lá chăm sóc (#3f765d) */
+  --color-blue-50: #f1f6f2;
+  --color-blue-100: #dfece3;
+  --color-blue-200: #c0d9c8;
+  --color-blue-300: #95bfa3;
+  --color-blue-400: #65a07c;
+  --color-blue-500: #4a8566;
+  --color-blue-600: #3f765d;
+  --color-blue-700: #33614d;
+  --color-blue-800: #2a4f40;
+  --color-blue-900: #223f34;
+  --color-blue-950: #13241d;
+  --color-indigo-50: #f1f6f2;
+  --color-indigo-100: #dfece3;
+  --color-indigo-200: #c0d9c8;
+  --color-indigo-300: #95bfa3;
+  --color-indigo-400: #65a07c;
+  --color-indigo-500: #4a8566;
+  --color-indigo-600: #3f765d;
+  --color-indigo-700: #33614d;
+  --color-indigo-800: #2a4f40;
+  --color-indigo-900: #223f34;
+  --color-indigo-950: #13241d;
 }
 :root {
   --text: #6b6375;
@@ -35,9 +58,9 @@
   --bg: #fff;
   --border: #e5e4e7;
   --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
+  --accent: #3f765d;
+  --accent-bg: rgba(63, 118, 93, 0.1);
+  --accent-border: rgba(63, 118, 93, 0.5);
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;

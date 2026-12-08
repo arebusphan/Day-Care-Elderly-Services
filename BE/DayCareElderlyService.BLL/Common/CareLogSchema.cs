@@ -155,6 +155,14 @@ public static class CareLogSchema
                         ALTER TABLE CareLogPhotos ADD PublicId NVARCHAR(300) NULL;
                 END
 
+                IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'MedicationPlans')
+                BEGIN
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'MedicationPlans' AND COLUMN_NAME = 'ImageUrl')
+                        ALTER TABLE MedicationPlans ADD ImageUrl NVARCHAR(1000) NULL;
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'MedicationPlans' AND COLUMN_NAME = 'ImagePublicId')
+                        ALTER TABLE MedicationPlans ADD ImagePublicId NVARCHAR(300) NULL;
+                END
+
                 IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'IncidentReports')
                 BEGIN
                     IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'IncidentReports' AND COLUMN_NAME = 'IncidentType')

@@ -123,6 +123,8 @@ CREATE TABLE [MedicationPlans] (
     [EndDate] date NULL,
     [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
     [CreatedAt] datetime2(0) NOT NULL DEFAULT ((sysdatetime())),
+    [ImageUrl] nvarchar(1000) NULL,
+    [ImagePublicId] nvarchar(300) NULL,
     CONSTRAINT [PK_MedicationPlans] PRIMARY KEY ([MedicationPlanId]),
     CONSTRAINT [FK_MedicationPlans_Elderly] FOREIGN KEY ([ElderlyId]) REFERENCES [ElderlyMembers] ([ElderlyId])
 );

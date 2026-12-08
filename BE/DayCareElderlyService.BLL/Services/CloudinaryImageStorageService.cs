@@ -27,6 +27,8 @@ public class CloudinaryImageStorageService : IImageStorageService
 
     public string CareLogPhotoPublicId(int photoId) => $"{_settings.Folder}/carelogs/{photoId}";
 
+    public string MedicationPlanImagePublicId(int planId) => $"{_settings.Folder}/medication-plans/{planId}";
+
     public async Task<string> UploadAsync(Stream content, string fileName, string publicId)
     {
         if (_cloudinary == null)

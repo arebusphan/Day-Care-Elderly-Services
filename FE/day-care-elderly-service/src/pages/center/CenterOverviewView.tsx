@@ -91,9 +91,9 @@ export function CenterOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between"><span>Đã đến / dự kiến</span><span className="tabular-nums">{a.checkedIn}/{a.expected}</span></div>
             <RatioBar value={a.checkedIn} max={Math.max(a.expected, a.checkedIn)} />
-            <div className="flex justify-between pt-2"><span>Care log đã chốt</span><span className="tabular-nums">{data.careLogs.closed}/{a.checkedIn}</span></div>
+            <div className="flex justify-between pt-2"><span>Nhật ký đã chốt</span><span className="tabular-nums">{data.careLogs.closed}/{a.checkedIn}</span></div>
             <RatioBar value={data.careLogs.closed} max={a.checkedIn} className="bg-slate-700" />
-            <p className="text-xs text-muted-foreground">{data.careLogs.entries} ghi nhận care log hôm nay</p>
+            <p className="text-xs text-muted-foreground">{data.careLogs.entries} ghi nhận nhật ký chăm sóc hôm nay</p>
             {onNavigate && <Button variant="link" className="h-auto p-0" onClick={() => onNavigate("attendance")}>Xem điểm danh →</Button>}
           </CardContent>
         </Card>

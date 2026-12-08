@@ -180,7 +180,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         {/* Center: Menu Items Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
           <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Danh Mục Quản Trị
+            Danh mục quản trị
           </div>
 
           {menuItems.map((item) => {
@@ -229,7 +229,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition"
           >
             <Home className="h-4 w-4 text-slate-400" />
-            <span>Về Trang Chủ</span>
+            <span>Về trang chủ</span>
           </Link>
 
           <button

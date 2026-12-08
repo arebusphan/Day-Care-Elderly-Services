@@ -306,6 +306,25 @@ public class AttendanceController : ControllerBase
         }
     }
 
+    /// <summary>Staff: mở lại điểm danh đã chốt (chưa checkout) để sửa rồi chốt sổ lại.</summary>
+    [HttpPost("reopen-check-in")]
+    public async Task<IActionResult> ReopenCheckIn()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<BatchConfirmResultDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.ReopenCheckInAsync(userId.Value);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi mở lại điểm danh");
+            return StatusCode(500, ApiResponse<BatchConfirmResultDto>.Fail("Lỗi máy chủ khi mở lại điểm danh."));
+        }
+    }
+
     /// <summary>Gia đình: checkout NCT đi xe đưa đón khi cụ đã về nhà.</summary>
     [HttpPost("family-shuttle-check-out")]
     [Authorize(Roles = "FamilyMember")]
@@ -342,6 +361,25 @@ public class AttendanceController : ControllerBase
         {
             _logger.LogError(ex, "Lỗi khi xác nhận checkout hàng loạt");
             return StatusCode(500, ApiResponse<BatchConfirmResultDto>.Fail("Lỗi máy chủ khi xác nhận checkout."));
+        }
+    }
+
+    /// <summary>Staff: mở lại checkout đã chốt để sửa rồi chốt sổ lại.</summary>
+    [HttpPost("reopen-check-out")]
+    public async Task<IActionResult> ReopenCheckOut()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null)
+            return Unauthorized(ApiResponse<BatchConfirmResultDto>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
+        try
+        {
+            var result = await _attendanceService.ReopenCheckOutAsync(userId.Value);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi mở lại checkout");
+            return StatusCode(500, ApiResponse<BatchConfirmResultDto>.Fail("Lỗi máy chủ khi mở lại checkout."));
         }
     }
 

@@ -434,6 +434,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Instructions).HasMaxLength(1000);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.MedicationName).HasMaxLength(200);
+            entity.Property(e => e.ImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.ImagePublicId).HasMaxLength(300);
 
             entity.HasOne(d => d.Elderly).WithMany(p => p.MedicationPlans)
                 .HasForeignKey(d => d.ElderlyId)

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import attendanceService from "../../services/attendanceService";
 import type { AttendanceItem } from "../../services/attendanceService";
 import { formatDateVN, localToday } from "../../lib/date";
+import { ATTENDANCE_STATUS_LABEL, label } from "../../lib/labels";
 
 /** SRS 3.6.3: Manager xem điểm danh của mọi cụ theo ngày (chỉ xem — check-in/out do Staff làm). */
 type View = "all" | "present" | "left";
@@ -147,7 +148,7 @@ export function CenterAttendanceView() {
                       ) : a.checkOutAt ? (
                         <Badge variant="outline">Đã về</Badge>
                       ) : (
-                        <Badge variant="ghost">{a.status}</Badge>
+                        <Badge variant="ghost">{label(ATTENDANCE_STATUS_LABEL, a.status)}</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">

@@ -50,12 +50,7 @@ const FamilyAttendanceView: React.FC = () => {
 
   const recordByElderly = useMemo(() => new Map(records.map((r) => [r.elderlyId, r])), [records]);
 
-  /**
-   * Section checkout xe đưa đón:
-   * - Đang ở trung tâm (chờ gia đình checkout)
-   * - Hoặc đã checkout / auto confirm
-   * Chỉ NCT có SHUTTLE approved.
-   */
+  /** Section xe đưa đón: staff đã lên xe → gia đình xác nhận về nhà. */
   const shuttleSectionItems = useMemo(
     () =>
       records.filter(
@@ -63,21 +58,25 @@ const FamilyAttendanceView: React.FC = () => {
           r.hasApprovedShuttle &&
           r.isCheckInConfirmed &&
           r.status !== "Absent" &&
-          (r.status === "Present" || !!r.checkOutAt),
+          (r.isDropoffConfirmationRequired || !!r.checkOutAt || r.status === "Present"),
       ),
     [records],
   );
 
-  const familyCheckout = async (record: AttendanceItem) => {
-    if (!window.confirm(`Xác nhận ${record.elderlyName} đã về nhà (checkout xe đưa đón)?`)) return;
+  const confirmHome = async (record: AttendanceItem) => {
+    if (!window.confirm(`Xác nhận ${record.elderlyName} đã về nhà?`)) return;
     setBusyId(record.attendanceId);
     setError("");
     try {
-      await attendanceService.familyShuttleCheckOut(record.elderlyId);
-      setNotice(`Đã checkout ${record.elderlyName} — cảm ơn bạn đã xác nhận cụ về nhà.`);
+      if (record.checkOutAt && record.isDropoffConfirmationRequired) {
+        await attendanceService.confirmDropoff(record.attendanceId, true);
+      } else {
+        await attendanceService.familyShuttleCheckOut(record.elderlyId);
+      }
+      setNotice(`Đã xác nhận ${record.elderlyName} về nhà.`);
       await reload(true);
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Không checkout được.");
+      setError(err?.response?.data?.message || "Không xác nhận được.");
     } finally {
       setBusyId(null);
     }
@@ -157,18 +156,24 @@ const FamilyAttendanceView: React.FC = () => {
       {!loading && shuttleSectionItems.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-sky-200 bg-white">
           <div className="border-b border-sky-100 bg-sky-50/70 px-4 py-3">
-            <h3 className="font-semibold text-slate-900">Checkout dịch vụ xe đưa đón</h3>
+            <h3 className="font-semibold text-slate-900">Xe đưa đón — xác nhận về nhà</h3>
             <p className="mt-1 text-xs text-slate-600">
-              Staff không checkout người đi xe. Khi cụ về đến nhà, bấm Checkout. Nếu quên, hệ thống tự checkout sau 21:00.
+              Khi staff ghi nhận cụ đã lên xe và chốt sổ, bạn nhận thông báo. Bấm xác nhận khi cụ về đến nhà (tự xác nhận sau 21:00 nếu quên).
             </p>
           </div>
           <div className="divide-y divide-slate-100">
             {shuttleSectionItems.map((record) => {
-              const waiting = record.status === "Present" && !record.checkOutAt;
+              const stillAtCenter = record.status === "Present" && !record.checkOutAt;
+              const needHomeConfirm =
+                !!record.checkOutAt &&
+                record.isDropoffConfirmationRequired &&
+                record.dropoffConfirmStatus === "Pending";
               const status = record.dropoffConfirmStatus;
-              const meta = status ? DROPOFF_STATUS[status] : waiting
-                ? { label: "Chờ gia đình checkout", className: "bg-amber-50 text-amber-700" }
-                : null;
+              const meta = status
+                ? DROPOFF_STATUS[status]
+                : stillAtCenter
+                  ? { label: "Đang ở trung tâm", className: "bg-slate-100 text-slate-600" }
+                  : null;
 
               return (
                 <article key={record.attendanceId} className="p-4 sm:p-5">
@@ -176,9 +181,9 @@ const FamilyAttendanceView: React.FC = () => {
                     <div>
                       <h4 className="font-semibold text-slate-900">{record.elderlyName}</h4>
                       <p className="mt-1 text-sm text-slate-500">
-                        {waiting
+                        {stillAtCenter
                           ? `Đang ở trung tâm · check-in ${formatTime(record.checkInAt)}`
-                          : `Đã checkout lúc ${formatTime(record.checkOutAt)}`}
+                          : `Đã lên xe lúc ${formatTime(record.checkOutAt)}`}
                       </p>
                     </div>
                     {meta && (
@@ -186,13 +191,13 @@ const FamilyAttendanceView: React.FC = () => {
                     )}
                   </div>
 
-                  {waiting && (
+                  {(needHomeConfirm || stillAtCenter) && (
                     <button
                       disabled={busyId === record.attendanceId}
-                      onClick={() => void familyCheckout(record)}
+                      onClick={() => void confirmHome(record)}
                       className="mt-3 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
-                      Checkout (đã về nhà)
+                      Đã về nhà
                     </button>
                   )}
                 </article>

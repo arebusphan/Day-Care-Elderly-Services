@@ -14,17 +14,17 @@ export const AdminDashboard: React.FC = () => {
 
   // Đã có API: Người dùng, Nhân viên, lịch sử cho uống. Các tab còn lại giữ chỗ.
   const menuItems = [
-    { id: "overview", label: "Tổng Quan Hệ Thống" },
-    { id: "users", label: "Quản Lý Người Dùng" },
-    { id: "staff", label: "Quản Lý Nhân Viên" },
-    { id: "dose_history", label: "Lịch Sử Cho Uống" },
-    { id: "elderly", label: "Hồ Sơ Người Cao Tuổi" },
-    { id: "services", label: "Gói Dịch Vụ" },
-    { id: "rooms", label: "Phòng & Khu Chức Năng" },
-    { id: "schedules", label: "Lịch Trực & Hoạt Động" },
-    { id: "billing", label: "Quản Lý Hóa Đơn" },
-    { id: "reports", label: "Báo Cáo & Thống Kê" },
-    { id: "settings", label: "Cài Đặt Hệ Thống" },
+    { id: "overview", label: "Tổng quan hệ thống" },
+    { id: "users", label: "Quản lý người dùng" },
+    { id: "staff", label: "Quản lý nhân viên" },
+    { id: "dose_history", label: "Lịch sử cho uống" },
+    { id: "elderly", label: "Hồ sơ người cao tuổi" },
+    { id: "services", label: "Gói dịch vụ" },
+    { id: "rooms", label: "Phòng & khu chức năng" },
+    { id: "schedules", label: "Lịch trực & hoạt động" },
+    { id: "billing", label: "Quản lý hóa đơn" },
+    { id: "reports", label: "Báo cáo & thống kê" },
+    { id: "settings", label: "Cài đặt hệ thống" },
   ];
 
   const [activeTab, setActiveTab] = useState<string>("users");
@@ -49,7 +49,7 @@ export const AdminDashboard: React.FC = () => {
               {user?.fullName || user?.email || "Quản trị viên"}
             </p>
             <span className="dashboard-role-badge inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded">
-              Vai trò: Admin
+              Vai trò: Quản trị viên
             </span>
           </div>
 
@@ -80,13 +80,13 @@ export const AdminDashboard: React.FC = () => {
             to="/"
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition"
           >
-            Về Trang Chủ
+            Về trang chủ
           </Link>
           <button
             onClick={handleLogout}
             className="block w-full text-center py-2 px-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
           >
-            Đăng Xuất
+            Đăng xuất
           </button>
         </div>
       </aside>

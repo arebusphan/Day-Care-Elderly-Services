@@ -67,8 +67,9 @@
   letter-spacing: .15em;
 }
 
-.site-nav { display: flex; align-items: center; gap: clamp(16px, 2.3vw, 32px); }
+.site-nav { display: flex; align-items: center; gap: clamp(14px, 2vw, 30px); }
 .site-nav a, .mobile-nav a {
+  white-space: nowrap;
   color: #596a60;
   font-size: 13px;
   font-weight: 650;
@@ -326,6 +327,11 @@
 .footer-brand > span { width: 34px; height: 34px; border-radius: 12px; background: rgba(255,255,255,.12); color: #dbe7c7; }
 .footer-bottom p { font-size: 11px; }
 .footer-bottom small { color: #afc2b5; font-size: 10px; }
+
+@media (max-width: 1120px) {
+  .site-nav, .header-register { display: none; }
+  .mobile-menu-toggle { display: inline-flex; }
+}
 
 @media (max-width: 980px) {
   .site-nav, .header-register { display: none; }

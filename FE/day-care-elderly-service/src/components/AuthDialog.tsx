@@ -169,9 +169,9 @@ export const AuthDialog: React.FC = () => {
           <DialogTitle className="text-2xl font-bold tracking-tight text-slate-800">
             {authModalMode === "login"
               ? forgot
-                ? "Khôi Phục Mật Khẩu"
-                : "Chào Mừng Trở Lại"
-              : "Tạo Tài Khoản Mới"}
+                ? "Khôi phục mật khẩu"
+                : "Chào mừng trở lại"
+              : "Tạo tài khoản mới"}
           </DialogTitle>
           <DialogDescription className="text-slate-500 text-sm">
             {authModalMode === "login"
@@ -328,7 +328,7 @@ export const AuthDialog: React.FC = () => {
                     Đang đăng nhập...
                   </>
                 ) : (
-                  "Đăng Nhập Ngay"
+                  "Đăng nhập ngay"
                 )}
               </Button>
             </form>
@@ -348,7 +348,7 @@ export const AuthDialog: React.FC = () => {
             <form onSubmit={handleRegisterSubmit} className="space-y-3">
               <div className="space-y-1">
                 <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                  Họ và Tên
+                  Họ và tên
                 </Label>
                 <div className="relative">
                   <UserIcon className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -382,7 +382,7 @@ export const AuthDialog: React.FC = () => {
 
               <div className="space-y-1">
                 <Label className="text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                  Số Điện Thoại
+                  Số điện thoại
                 </Label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -450,7 +450,7 @@ export const AuthDialog: React.FC = () => {
                     Đang khởi tạo tài khoản...
                   </>
                 ) : (
-                  "Đăng Ký Tài Khoản"
+                  "Đăng ký tài khoản"
                 )}
               </Button>
             </form>

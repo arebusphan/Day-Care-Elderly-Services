@@ -6,6 +6,7 @@ import {
 import api from "../../services/api";
 import ElderlyEditDialog from "./ElderlyEditDialog";
 import InactiveElderlyDialog from "./InactiveElderlyDialog";
+import { GROUP_TYPE_LABEL, label } from "../../lib/labels";
 
 export interface CenterElderlyItem {
   elderlyId: number;
@@ -96,7 +97,7 @@ export const CenterElderlyView: React.FC = () => {
         </div>
         <div className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/20 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-blue-700 font-medium">Nhóm Normal (Tự chủ)</p>
+            <p className="text-xs text-blue-700 font-medium">Nhóm Bình thường (tự chủ)</p>
             <p className="text-2xl font-black text-blue-700 mt-0.5">{normalCount}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700">
@@ -105,7 +106,7 @@ export const CenterElderlyView: React.FC = () => {
         </div>
         <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/20 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-amber-800 font-medium">Nhóm Support (Cần hỗ trợ)</p>
+            <p className="text-xs text-amber-800 font-medium">Nhóm Cần hỗ trợ</p>
             <p className="text-2xl font-black text-amber-800 mt-0.5">{supportCount}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
@@ -134,8 +135,8 @@ export const CenterElderlyView: React.FC = () => {
               className="py-1.5 px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-700"
             >
               <option value="all">Tất cả phân loại</option>
-              <option value="Normal">Normal (Bình thường)</option>
-              <option value="Support">Support (Cần hỗ trợ)</option>
+              <option value="Normal">Bình thường</option>
+              <option value="Support">Cần hỗ trợ</option>
             </select>
             <select
               value={packageFilter}
@@ -213,7 +214,7 @@ export const CenterElderlyView: React.FC = () => {
                           ? "bg-amber-100 text-amber-800 border border-amber-200"
                           : "bg-blue-100 text-blue-800 border border-blue-200"
                       }`}>
-                        {item.mobilityStatus}
+                        {label(GROUP_TYPE_LABEL, item.mobilityStatus)}
                       </span>
                     </td>
                     <td className="py-2.5 px-3.5 font-medium text-slate-800">
@@ -263,7 +264,7 @@ export const CenterElderlyView: React.FC = () => {
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   selectedElderly.mobilityStatus === "Support" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
                 }`}>
-                  {selectedElderly.mobilityStatus}
+                  {label(GROUP_TYPE_LABEL, selectedElderly.mobilityStatus)}
                 </span>
               </div>
               <button
@@ -302,7 +303,7 @@ export const CenterElderlyView: React.FC = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-emerald-700 font-medium">Phân loại chăm sóc:</span>
-                  <strong className="text-emerald-900">{selectedElderly.mobilityStatus} (Định mức nhóm: {selectedElderly.mobilityStatus === "Support" ? "1:4" : "1:10"})</strong>
+                  <strong className="text-emerald-900">{label(GROUP_TYPE_LABEL, selectedElderly.mobilityStatus)} (Định mức nhóm: {selectedElderly.mobilityStatus === "Support" ? "1:4" : "1:10"})</strong>
                 </div>
               </div>
 

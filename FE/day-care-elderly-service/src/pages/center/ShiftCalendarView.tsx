@@ -294,15 +294,15 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               </span>
               <div>
                 <h2 className="text-lg font-bold text-slate-800 leading-tight">
-                  Lịch Phân Ca & Nhóm Chăm Sóc Người Cao Tuổi
+                  Lịch phân ca & nhóm chăm sóc người cao tuổi
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
                   <span>Định mức:</span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                    Normal: Tối đa 10 Cụ / 1 Staff
+                    Bình thường: tối đa 10 cụ / 1 nhân viên
                   </span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold border border-amber-200">
-                    Support: Tối đa 4 Cụ / 1 Staff
+                    Cần hỗ trợ: tối đa 4 cụ / 1 nhân viên
                   </span>
                   <span className="text-slate-400 font-medium">
                     (Nhóm tách riêng biệt • Mỗi nhân viên 1 nhóm duy nhất)
@@ -374,12 +374,12 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
             ) : plan.status === "Confirmed" ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                 <CheckCircle2 size={13} className="text-emerald-600" />
-                <span>Đã công bố (Confirmed)</span>
+                <span>Đã công bố</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                <span>Bản nháp (Draft) — Chờ duyệt</span>
+                <span>Bản nháp — chờ duyệt</span>
               </span>
             )}
 
@@ -408,7 +408,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                 onClick={onGoToPlanning}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition active:scale-95"
               >
-                <span>Quy Trình 5 Bước</span>
+                <span>Quy trình 5 bước</span>
                 <ArrowRight size={13} />
               </button>
             )}
@@ -420,7 +420,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-lg transition shadow-md shadow-emerald-200 active:scale-95 disabled:opacity-50"
             >
               <Zap size={14} className={autoAssigning ? "animate-spin" : "text-emerald-100"} />
-              {autoAssigning ? "Đang chia..." : "Tự Động Chia Nhanh"}
+              {autoAssigning ? "Đang chia..." : "Tự động chia nhanh"}
             </button>
 
             <button
@@ -434,7 +434,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               }`}
             >
               <ShieldCheck size={14} className={confirming ? "animate-spin" : ""} />
-              {confirming ? "Đang công bố..." : "Duyệt & Công Bố Lịch"}
+              {confirming ? "Đang công bố..." : "Duyệt & công bố lịch"}
             </button>
           </div>
         </div>
@@ -470,7 +470,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
         {/* Staff Đi Làm */}
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Staff phụ trách</p>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Nhân viên phụ trách</p>
             <p className="text-2xl font-bold text-slate-900 mt-1">{kpiData.totalStaff}</p>
             <p className="text-[11px] text-emerald-600 mt-0.5 font-medium flex items-center gap-1">
               {kpiData.groupsCount} nhóm đang hoạt động
@@ -583,7 +583,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                   className="mt-2.5 w-full py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition shadow-xs flex items-center justify-center gap-1 active:scale-95"
                 >
                   <ArrowRightLeft size={12} />
-                  <span>+ Gán vào Staff</span>
+                  <span>+ Gán cho nhân viên</span>
                 </button>
               </div>
             ))}
@@ -615,7 +615,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                 onClick={onGoToPlanning}
                 className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition shadow-sm inline-flex items-center gap-2 active:scale-95"
               >
-                <span>Mở Quy Trình Lập Kế Hoạch 5 Bước</span>
+                <span>Mở quy trình lập kế hoạch 5 bước</span>
                 <ArrowRight size={14} />
               </button>
             )}
@@ -626,7 +626,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition border border-slate-300 inline-flex items-center gap-2 active:scale-95"
             >
               <Zap size={14} className={autoAssigning ? "animate-spin" : ""} />
-              <span>{autoAssigning ? "Đang chia..." : "⚡ Chia Nhanh Tại Đây"}</span>
+              <span>{autoAssigning ? "Đang chia..." : "⚡ Chia nhanh tại đây"}</span>
             </button>
           </div>
         </div>
@@ -684,7 +684,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                           </div>
                           <p className="text-[11px] font-semibold truncate max-w-[180px]">
                             {group.staffId ? (
-                              <span className="text-slate-700">Staff: <strong className="text-emerald-700">{group.fullName}</strong></span>
+                              <span className="text-slate-700">Nhân viên: <strong className="text-emerald-700">{group.fullName}</strong></span>
                             ) : (
                               <span className="text-rose-600 italic">Chưa có nhân sự</span>
                             )}
@@ -703,7 +703,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                               : "bg-emerald-50 text-emerald-800 border-emerald-300"
                           }`}
                         >
-                          {isSupport ? "Nhóm Support" : "Nhóm Normal"}
+                          {isSupport ? "Nhóm cần hỗ trợ" : "Nhóm bình thường"}
                         </span>
                         <span className="text-[11px] font-bold text-slate-700">
                           {count}/{maxCap} cụ
@@ -720,7 +720,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                               isSupport ? "bg-amber-500" : "bg-emerald-500"
                             }`}
                           ></span>
-                          Định mức {isSupport ? "Cụ Support (Tối đa 4)" : "Cụ Normal (Tối đa 10)"}
+                          Định mức {isSupport ? "Cụ cần hỗ trợ (tối đa 4)" : "Cụ bình thường (tối đa 10)"}
                         </span>
                         <span className={`font-bold ${isOver ? "text-rose-600" : "text-slate-800"}`}>
                           {count} / {maxCap} {isOver && "(Vượt định mức!)"}
@@ -811,7 +811,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-emerald-600" />
-                <span>Chuyển Nhân Viên Phụ Trách</span>
+                <span>Chuyển nhân viên phụ trách</span>
               </h3>
               <button
                 type="button"
