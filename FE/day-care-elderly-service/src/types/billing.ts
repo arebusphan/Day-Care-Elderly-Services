@@ -13,6 +13,8 @@ export interface InvoiceRecord {
   packagePrice: number;
   supportSurcharge: number;
   roomSurcharge: number;
+  additionalServicesAmount?: number;
+  additionalServices?: { serviceName: string; priceAmount: number; priceUnit: string; quantity: number; totalAmount: number }[];
   totalAmount: number;
   paymentMethod: string; // "Chuyển khoản QR (VietQR / VNPay)"
   status: "paid" | "pending" | "refundPending" | "partiallyRefunded" | "refunded" | "cancelled";

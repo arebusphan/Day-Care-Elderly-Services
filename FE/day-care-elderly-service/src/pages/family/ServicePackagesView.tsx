@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import elderlyService from "../../services/elderlyService";
 import type { ElderlyProfileDto } from "../../types/elderly";
+import addServiceService, { DEFAULT_ADD_SERVICES, type AddService } from "../../services/addServiceService";
 import {
   billingApiService,
   type CreatePayOSRegistrationRequest,
@@ -959,15 +960,19 @@ interface ServicePackagesViewProps {
   elderlyList?: ElderlyProfileDto[];
   onBackToProfile?: () => void;
   onNavigateToBilling?: () => void;
+  onNavigateToAddServices?: () => void;
 }
 
 export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   onBackToProfile,
   onNavigateToBilling,
+  onNavigateToAddServices,
 }) => {
   // ---- State ----
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const [addServices, setAddServices] = useState<AddService[]>(DEFAULT_ADD_SERVICES);
+  const [selectedAddServiceIds, setSelectedAddServiceIds] = useState<number[]>([]);
 
   // Step 2
   const [selectedElderlyId, setSelectedElderlyId] = useState<number | null>(null);
@@ -983,7 +988,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   // Step 3
   const [roomType, setRoomType] = useState<"large" | "small">("large");
 
-  // Step 4
+  // Thanh toán
   const [holdActive, setHoldActive] = useState(false);
   const [countdown, setCountdown] = useState(900);
   const [paymentStatus, setPaymentStatus] = useState<"pending" | "success" | "failed" | "expired" | null>(null);
@@ -1008,9 +1013,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     const load = async () => {
       setIsLoading(true);
       try {
-        const [elderlyRes, pkgRes] = await Promise.all([
+        const [elderlyRes, pkgRes, addServiceRes] = await Promise.all([
           elderlyService.getMyElderlyProfiles(),
           billingApiService.getActivePackages(),
+          addServiceService.list().catch(() => null),
         ]);
         if (elderlyRes.success && elderlyRes.data) {
           setElderlyProfiles(elderlyRes.data);
@@ -1037,6 +1043,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           }));
           setPackages(mapped);
         }
+        if (addServiceRes?.success && addServiceRes.data?.length) setAddServices(addServiceRes.data);
       } catch (err) {
         console.error("Lỗi tải dữ liệu:", err);
       } finally {
@@ -1083,6 +1090,15 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   }, [regType, dailySelectedDates, monthlyStartDate, monthlyPattern]);
 
   const totalDays = selectedDates.length;
+  const addServiceCost = useMemo(() => selectedAddServiceIds.reduce((sum, id) => {
+    const service = addServices.find((item) => item.addServiceId === id);
+    if (!service) return sum;
+    const fallback: Record<string, number> = { DIABETES_CARE: 150000, HYPERTENSION_CARE: 120000, HEART_CARE: 180000, RESPIRATORY_CARE: 150000, CHRONIC_CARE: 120000, SPECIAL_NUTRITION: 80000, SHUTTLE: 50000, MEDICATION_DELIVERY: 30000, EXTRA_MEAL: 45000 };
+    const unitPrice = service.priceAmount || fallback[service.code] || 0;
+    const quantity = service.code === "MEDICATION_DELIVERY" ? 1 : Math.max(totalDays, 1);
+    return sum + unitPrice * quantity;
+  }, 0), [selectedAddServiceIds, addServices, totalDays]);
+  const registrationTotal = (pricing?.total ?? 0) + addServiceCost;
 
   const monthlyEndDate = useMemo(() => {
     if (!monthlyStartDate) return "";
@@ -1143,11 +1159,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     } else {
       setRoomType("large");
     }
-    setCurrentStep(3);
+    setCurrentStep(4);
   };
 
   const handleGoToStep4 = () => {
-    setCurrentStep(4);
+    setCurrentStep(5);
     setCancellationPolicyAccepted(false);
     setHoldActive(false);
     setPaymentStatus(null);
@@ -1249,7 +1265,8 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         packagePrice: pricing.packagePrice,
         supportSurcharge: pricing.supportSurcharge,
         roomSurcharge: pricing.roomSurcharge,
-        totalAmount: pricing.total,
+        totalAmount: registrationTotal,
+        additionalServiceIds: selectedAddServiceIds,
         selectedDates: selectedDates,
         cancellationPolicyAccepted: true,
         paymentMethod: "Chuyển khoản QR (PayOS)",
@@ -1301,6 +1318,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   const handleStartOver = () => {
     setCurrentStep(1);
     setSelectedPackageId(null);
+    setSelectedAddServiceIds([]);
     setSelectedElderlyId(elderlyProfiles.length > 0 ? elderlyProfiles[0].elderlyId : null);
     setRegType("monthly");
     setMonthlyPattern("all");
@@ -1365,9 +1383,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   // ===================================================================
   const steps = [
     { num: 1, label: "Chọn gói dịch vụ" },
-    { num: 2, label: "Hình thức đăng ký" },
-    { num: 3, label: "Chọn phòng" },
-    { num: 4, label: "Xác nhận & thanh toán" },
+    { num: 2, label: "Dịch vụ bổ sung" },
+    { num: 3, label: "Hình thức đăng ký" },
+    { num: 4, label: "Chọn phòng" },
+    { num: 5, label: "Xác nhận & thanh toán" },
   ];
 
   const renderStepIndicator = () => (
@@ -1591,6 +1610,29 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   // ===================================================================
   // STEP 2 — HÌNH THỨC ĐĂNG KÝ
   // ===================================================================
+  const renderAddServicesStep = () => (
+    <section className="mx-auto max-w-5xl space-y-5">
+      <header>
+        <h2 className="text-2xl font-bold text-slate-800">Bước 2: Chọn dịch vụ bổ sung</h2>
+        <p className="mt-2 text-sm text-slate-600">Chọn một hoặc nhiều dịch vụ cần dùng cùng gói {selectedPackage?.name}. Giá được cộng theo số ngày/lượt đăng ký ở bước tiếp theo; bạn cũng có thể bỏ qua.</p>
+      </header>
+      {onNavigateToAddServices && <button type="button" onClick={onNavigateToAddServices} className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100">Xem chi tiết các dịch vụ bổ sung →</button>}
+      <div className="grid gap-3 md:grid-cols-2">
+        {addServices.map((service) => {
+          const checked = selectedAddServiceIds.includes(service.addServiceId);
+          const fallback: Record<string, number> = { DIABETES_CARE: 150000, HYPERTENSION_CARE: 120000, HEART_CARE: 180000, RESPIRATORY_CARE: 150000, CHRONIC_CARE: 120000, SPECIAL_NUTRITION: 80000, SHUTTLE: 50000, MEDICATION_DELIVERY: 30000, EXTRA_MEAL: 45000 };
+          const amount = service.priceAmount || fallback[service.code] || 0;
+          return <label key={service.addServiceId} className={`flex cursor-pointer gap-3 rounded-xl border-2 p-4 transition ${checked ? "border-teal-600 bg-teal-50" : "border-slate-200 bg-white hover:border-teal-300"}`}>
+            <input type="checkbox" checked={checked} onChange={() => setSelectedAddServiceIds((ids) => checked ? ids.filter((id) => id !== service.addServiceId) : [...ids, service.addServiceId])} className="mt-1 size-4 accent-teal-700" />
+            <span className="min-w-0"><b className="block text-sm text-slate-900">{service.serviceName}</b><span className="mt-1 block text-xs text-slate-600">{service.description}</span><span className="mt-2 block text-sm font-bold text-teal-800">{amount.toLocaleString("vi-VN")} đ / {service.priceUnit || (service.code === "SHUTTLE" ? "mỗi lượt" : service.code === "EXTRA_MEAL" ? "mỗi suất" : service.code === "MEDICATION_DELIVERY" ? "mỗi lần" : "mỗi ngày")}</span></span>
+          </label>;
+        })}
+      </div>
+      {selectedAddServiceIds.length > 0 && <div className="rounded-xl bg-slate-100 p-4 text-sm"><b>Đã chọn {selectedAddServiceIds.length} dịch vụ.</b> Chi phí dự kiến được cộng ở bước xác nhận.</div>}
+      <div className="flex gap-3"><button type="button" onClick={() => setCurrentStep(1)} className="rounded-xl border-2 border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700">← Quay lại</button><button type="button" onClick={() => setCurrentStep(3)} className="flex-1 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">{selectedAddServiceIds.length ? "Tiếp tục với dịch vụ đã chọn →" : "Bỏ qua, tiếp tục →"}</button></div>
+    </section>
+  );
+
   const renderStep2 = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -1599,7 +1641,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div className="max-w-3xl mx-auto">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          Bước 2: Chọn hình thức đăng ký
+          Bước 3: Chọn hình thức đăng ký
         </h2>
         <p className="text-base text-slate-500 mb-6">
           Gói đã chọn:{" "}
@@ -1864,7 +1906,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Buttons */}
         <div className="flex gap-3 mt-6">
           <button
-            onClick={() => setCurrentStep(1)}
+            onClick={() => setCurrentStep(2)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
           >
             ← Quay lại
@@ -1888,7 +1930,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   };
 
   // ===================================================================
-  // STEP 3 — CHỌN PHÒNG
+  // STEP 4 — CHỌN PHÒNG
   // ===================================================================
   const renderStep3 = () => {
     if (!selectedPackageId) return null;
@@ -1899,7 +1941,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       <div className="max-w-3xl mx-auto space-y-6">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 mb-1">
-            Bước 3: Chọn loại phòng nghỉ trưa
+            Bước 4: Chọn loại phòng nghỉ trưa
           </h2>
           <p className="text-base text-slate-500">
             Gói: <strong className="text-blue-700">{pkg.name}</strong> ·{" "}
@@ -2029,7 +2071,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Buttons */}
         <div className="flex gap-3 pt-2">
           <button
-            onClick={() => setCurrentStep(2)}
+            onClick={() => setCurrentStep(3)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition cursor-pointer"
           >
             ← Quay lại
@@ -2046,7 +2088,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   };
 
   // ===================================================================
-  // STEP 4 — XÁC NHẬN & THANH TOÁN
+  // STEP 5 — XÁC NHẬN & THANH TOÁN
   // ===================================================================
   const renderStep4 = () => {
     if (!selectedPackage || !selectedElderly || !pricing) return null;
@@ -2096,7 +2138,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <p>
                 <strong>Tổng tiền:</strong>{" "}
                 <span className="text-blue-700 font-bold">
-                  {formatCurrency(pricing.total)}
+                  {formatCurrency(registrationTotal)}
                 </span>
               </p>
             </div>
@@ -2294,7 +2336,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div className="max-w-2xl mx-auto">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          Bước 4: Xác nhận và thanh toán
+          Bước 5: Xác nhận và thanh toán
         </h2>
         <p className="text-base text-slate-500 mb-6">
           Kiểm tra lại thông tin trước khi xác nhận.
@@ -2409,12 +2451,20 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 <span className="font-semibold text-green-600">Đã gồm</span>
               </div>
             )}
+            {selectedAddServiceIds.map((id) => {
+              const service = addServices.find((item) => item.addServiceId === id);
+              if (!service) return null;
+              const fallback: Record<string, number> = { DIABETES_CARE: 150000, HYPERTENSION_CARE: 120000, HEART_CARE: 180000, RESPIRATORY_CARE: 150000, CHRONIC_CARE: 120000, SPECIAL_NUTRITION: 80000, SHUTTLE: 50000, MEDICATION_DELIVERY: 30000, EXTRA_MEAL: 45000 };
+              const price = service.priceAmount || fallback[service.code] || 0;
+              const quantity = service.code === "MEDICATION_DELIVERY" ? 1 : Math.max(totalDays, 1);
+              return <div key={id} className="flex justify-between gap-4 border-b border-slate-100 py-2"><span className="text-slate-700">{service.serviceName}<small className="block text-slate-500">{formatCurrency(price)} / {service.priceUnit || "ngày/lượt"} × {quantity}</small></span><span className="shrink-0 font-semibold text-teal-700">+ {formatCurrency(price * quantity)}</span></div>;
+            })}
             <div className="flex justify-between py-3 border-t-2 border-slate-300 mt-2">
               <span className="text-lg font-bold text-slate-800">
                 TỔNG CỘNG
               </span>
               <span className="text-xl font-bold text-blue-700">
-                {formatCurrency(pricing.total)}
+                {formatCurrency(registrationTotal)}
               </span>
             </div>
           </div>
@@ -2434,7 +2484,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Buttons */}
         <div className="flex gap-3 mt-6">
           <button
-            onClick={() => setCurrentStep(3)}
+            onClick={() => setCurrentStep(4)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
           >
             ← Quay lại
@@ -2469,9 +2519,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       {renderStepIndicator()}
 
       {currentStep === 1 && renderStep1()}
-      {currentStep === 2 && renderStep2()}
-      {currentStep === 3 && renderStep3()}
-      {currentStep === 4 && renderStep4()}
+      {currentStep === 2 && renderAddServicesStep()}
+      {currentStep === 3 && renderStep2()}
+      {currentStep === 4 && renderStep3()}
+      {currentStep === 5 && renderStep4()}
     </div>
   );
 };

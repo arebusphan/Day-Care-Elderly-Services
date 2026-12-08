@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DayCareElderlyService.BLL.DTOs.Billing;
 
@@ -18,6 +19,8 @@ public class InvoiceDto
     public decimal PackagePrice { get; set; }
     public decimal SupportSurcharge { get; set; }
     public decimal RoomSurcharge { get; set; }
+    public decimal AdditionalServicesAmount { get; set; }
+    public List<AdditionalServiceInvoiceLineDto> AdditionalServices { get; set; } = new();
     public decimal TotalAmount { get; set; }
     public string Status { get; set; } = "paid";
     public string RegistrationStatus { get; set; } = string.Empty;
@@ -29,4 +32,13 @@ public class InvoiceDto
     public bool CanCancel { get; set; }
     public string PaymentMethod { get; set; } = "Chuyển khoản";
     public string? InvoiceVatNo { get; set; }
+}
+
+public class AdditionalServiceInvoiceLineDto
+{
+    public string ServiceName { get; set; } = string.Empty;
+    public decimal PriceAmount { get; set; }
+    public string PriceUnit { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal TotalAmount { get; set; }
 }

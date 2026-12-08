@@ -17,6 +17,29 @@ public class BillingService : IBillingService
     private readonly AppDbContext _context;
     private readonly IPayOSService _payOSService;
 
+    private sealed record AddOnPriceLine(string ServiceName, decimal PriceAmount, string PriceUnit, int Quantity, decimal TotalAmount);
+
+    private async Task<(decimal Amount, string Json)> CalculateAdditionalServicesAsync(List<int>? ids, int serviceDays)
+    {
+        if (ids == null || ids.Count == 0) return (0m, "[]");
+        if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Count)
+            throw new InvalidOperationException("Danh sách dịch vụ bổ sung không hợp lệ.");
+
+        var services = await _context.AddServices.AsNoTracking()
+            .Where(service => service.IsActive && ids.Contains(service.AddServiceId))
+            .ToListAsync();
+        if (services.Count != ids.Count)
+            throw new InvalidOperationException("Một hoặc nhiều dịch vụ bổ sung không còn khả dụng.");
+
+        var lines = services.Select(service =>
+        {
+            var perServiceDay = service.PriceUnit is "mỗi ngày" or "mỗi lượt" or "mỗi suất";
+            var quantity = perServiceDay ? Math.Max(serviceDays, 1) : 1;
+            return new AddOnPriceLine(service.ServiceName, service.PriceAmount, service.PriceUnit, quantity, service.PriceAmount * quantity);
+        }).ToList();
+        return (lines.Sum(line => line.TotalAmount), JsonSerializer.Serialize(lines));
+    }
+
     public BillingService(AppDbContext context, IPayOSService payOSService)
     {
         _context = context;
@@ -149,10 +172,14 @@ public class BillingService : IBillingService
 
         // 3d. BR-83 / SR-42: server tự tính tiền; client phải xác nhận đúng giá này (BR-17)
         var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType, dto.StartDate);
-        if (dto.TotalAmount != quote.Total)
+        (decimal Amount, string Json) addOnQuote;
+        try { addOnQuote = await CalculateAdditionalServicesAsync(dto.AdditionalServiceIds, numDays); }
+        catch (InvalidOperationException ex) { return ApiResponse<ServiceRegistrationResultDto>.Fail(ex.Message); }
+        var totalAmount = quote.Total + addOnQuote.Amount;
+        if (dto.TotalAmount != totalAmount)
         {
             return ApiResponse<ServiceRegistrationResultDto>.Fail(
-                $"Tổng tiền không khớp với giá hiện hành ({quote.Total:N0} đ). Vui lòng tải lại trang và xác nhận lại giá.");
+                $"Tổng tiền không khớp với giá hiện hành ({totalAmount:N0} đ). Vui lòng tải lại trang và xác nhận lại giá.");
         }
 
         // 4. Sinh mã đăng ký và số hóa đơn
@@ -180,7 +207,9 @@ public class BillingService : IBillingService
             TotalDays = numDays,
             SupportSurcharge = quote.SupportSurcharge,
             RoomSurcharge = quote.RoomSurcharge,
-            TotalAmount = quote.Total,
+            TotalAmount = totalAmount,
+            AdditionalServicesAmount = addOnQuote.Amount,
+            AdditionalServicesJson = addOnQuote.Json,
             PriceAtPurchase = quote.PackagePrice,
             SelectedDatesJson = JsonSerializer.Serialize(selectedDates.Select(d => d.ToString("yyyy-MM-dd"))),
             CancellationPolicyAcceptedAt = VietnamTime.Now
@@ -198,7 +227,7 @@ public class BillingService : IBillingService
             RegistrationId = registration.RegistrationId,
             InvoiceNo = invoiceNo,
             InvoiceVatNo = invoiceVatNo,
-            TotalAmount = quote.Total,
+            TotalAmount = totalAmount,
             Status = "Paid",
             IssuedAt = DateTime.UtcNow
         };
@@ -210,7 +239,7 @@ public class BillingService : IBillingService
         {
             RegistrationId = registration.RegistrationId,
             InvoiceId = invoice.InvoiceId,
-            Amount = quote.Total,
+            Amount = totalAmount,
             PaymentMethod = method,
             PaymentStatus = "Paid",
             TransactionReference = $"TXN-{Random.Shared.Next(10000000, 99999999)}",
@@ -239,7 +268,7 @@ public class BillingService : IBillingService
             PaymentId = payment.PaymentId,
             InvoiceNo = invoiceNo,
             InvoiceVatNo = invoiceVatNo,
-            TotalAmount = quote.Total,
+            TotalAmount = totalAmount,
             Status = registration.Status,
             CreatedAt = registration.CreatedAt
         };
@@ -298,13 +327,17 @@ public class BillingService : IBillingService
             return ApiResponse<PayOSRegistrationResultDto>.Fail($"Gói \"{package.PackageName}\" đã hết chỗ ({package.TotalSlots}/{package.TotalSlots}).");
 
         var quote = PackagePricing.Calculate(package, elderly, registrationType, dto.MonthlyPattern, numDays, dto.RoomType, dto.StartDate);
-        if (dto.TotalAmount != quote.Total)
+        (decimal Amount, string Json) addOnQuote;
+        try { addOnQuote = await CalculateAdditionalServicesAsync(dto.AdditionalServiceIds, numDays); }
+        catch (InvalidOperationException ex) { return ApiResponse<PayOSRegistrationResultDto>.Fail(ex.Message); }
+        var totalAmount = quote.Total + addOnQuote.Amount;
+        if (dto.TotalAmount != totalAmount)
         {
             return ApiResponse<PayOSRegistrationResultDto>.Fail(
-                $"Tổng tiền không khớp với giá hiện hành ({quote.Total:N0} đ). Vui lòng tải lại trang và xác nhận lại giá.");
+                $"Tổng tiền không khớp với giá hiện hành ({totalAmount:N0} đ). Vui lòng tải lại trang và xác nhận lại giá.");
         }
 
-        var amountLong = (long)Math.Round(quote.Total, MidpointRounding.AwayFromZero);
+        var amountLong = (long)Math.Round(totalAmount, MidpointRounding.AwayFromZero);
         if (amountLong <= 0)
             return ApiResponse<PayOSRegistrationResultDto>.Fail("Số tiền thanh toán phải lớn hơn 0.");
 
@@ -363,7 +396,9 @@ public class BillingService : IBillingService
             TotalDays = numDays,
             SupportSurcharge = quote.SupportSurcharge,
             RoomSurcharge = quote.RoomSurcharge,
-            TotalAmount = quote.Total,
+            TotalAmount = totalAmount,
+            AdditionalServicesAmount = addOnQuote.Amount,
+            AdditionalServicesJson = addOnQuote.Json,
             PriceAtPurchase = quote.PackagePrice,
             SelectedDatesJson = JsonSerializer.Serialize(selectedDates.Select(d => d.ToString("yyyy-MM-dd"))),
             CancellationPolicyAcceptedAt = VietnamTime.Now
@@ -376,7 +411,7 @@ public class BillingService : IBillingService
             RegistrationId = registration.RegistrationId,
             InvoiceNo = invoiceNo,
             InvoiceVatNo = invoiceVatNo,
-            TotalAmount = quote.Total,
+            TotalAmount = totalAmount,
             Status = "Pending",
             IssuedAt = DateTime.UtcNow
         };
@@ -387,7 +422,7 @@ public class BillingService : IBillingService
         {
             RegistrationId = registration.RegistrationId,
             InvoiceId = invoice.InvoiceId,
-            Amount = quote.Total,
+            Amount = totalAmount,
             PaymentMethod = "Chuyển khoản QR (PayOS)",
             PaymentStatus = "Pending",
             TransactionReference = orderCode.ToString(),
@@ -924,6 +959,10 @@ public class BillingService : IBillingService
             PackagePrice = reg.PriceAtPurchase,
             SupportSurcharge = reg.SupportSurcharge,
             RoomSurcharge = reg.RoomSurcharge,
+            AdditionalServicesAmount = reg.AdditionalServicesAmount,
+            AdditionalServices = string.IsNullOrWhiteSpace(reg.AdditionalServicesJson)
+                ? new List<AdditionalServiceInvoiceLineDto>()
+                : JsonSerializer.Deserialize<List<AdditionalServiceInvoiceLineDto>>(reg.AdditionalServicesJson) ?? new List<AdditionalServiceInvoiceLineDto>(),
             TotalAmount = invoice.TotalAmount,
             Status = invoice.Status.ToLowerInvariant() switch
             {
