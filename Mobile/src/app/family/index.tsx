@@ -53,6 +53,9 @@ export default function FamilyOverviewScreen() {
   const plan = m ? plans[m.elderlyId] : null;
   const person = m ? people[m.elderlyId] : undefined;
   const params = m ? { id: String(m.elderlyId), name: m.fullName } : undefined;
+  const openFollow = (tab?: "today" | "vitals" | "meds" | "incidents") => {
+    if (params) router.push({ pathname: "/follow/[id]", params: tab ? { ...params, tab } : params });
+  };
   const pkg = m?.packages[0];
   const left = daysLeft(pkg?.endDate ?? null);
   const statusText = m?.checkOutAt ? `Đã về ${timeLabel(m.checkOutAt)}` : m?.checkInAt ? `Đã đến ${timeLabel(m.checkInAt)}` : m ? memberStatusLabels[m.status] : "";
@@ -117,20 +120,21 @@ export default function FamilyOverviewScreen() {
                   </View>
                 </View>
                 <View style={[s.row, { justifyContent: "space-between", marginTop: 12, backgroundColor: colors.primaryTint, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }]}>
-                  <View>
+                  <Pressable onPress={() => router.push("/family/packages")} hitSlop={6}>
                     <Text style={s.muted}>Gói còn hiệu lực</Text>
                     <Text style={{ fontSize: 20, fontWeight: "700", color: colors.primaryDark }}>{left !== null ? `${left} ngày` : pkg ? "Dài hạn" : "—"}</Text>
-                  </View>
-                  <View style={{ alignItems: "flex-end" }}>
+                  </Pressable>
+                  <Pressable onPress={() => openFollow("today")} hitSlop={6} style={{ alignItems: "flex-end" }}>
                     <Text style={s.muted}>Hoạt động hôm nay</Text>
                     <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{plan?.requiredCount ? `${plan.doneCount}/${plan.requiredCount} việc xong` : "Chưa có lịch"}</Text>
-                  </View>
+                  </Pressable>
                 </View>
                 {m.openIncidents.length > 0 && (
-                  <View style={[s.row, { gap: 6, marginTop: 10 }]}>
+                  <Pressable onPress={() => openFollow("incidents")} hitSlop={6} style={[s.row, { gap: 6, marginTop: 10 }]}>
                     <Ionicons name="warning-outline" size={15} color={colors.danger} />
-                    <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.danger }}>{m.openIncidents.length} sự cố đang xử lý</Text>
-                  </View>
+                    <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.danger, flex: 1 }}>{m.openIncidents.length} sự cố đang xử lý</Text>
+                    <Ionicons name="chevron-forward" size={15} color={colors.danger} />
+                  </Pressable>
                 )}
               </Card>
             </Pressable>
@@ -144,8 +148,9 @@ export default function FamilyOverviewScreen() {
               ]} />
             </View>
 
-            <Section title="Chỉ số hôm nay" action="Xem tất cả" onAction={() => router.push({ pathname: "/follow/[id]", params: { ...params!, tab: "vitals" } })} />
+            <Section title="Chỉ số hôm nay" action="Xem tất cả" onAction={() => openFollow("vitals")} />
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+              <Pressable style={{ flex: 1 }} onPress={() => openFollow("vitals")}>
               <Card style={{ flex: 1, marginBottom: 0, padding: 12 }}>
                 <View style={[s.row, { justifyContent: "space-between" }]}>
                   <View style={[s.row, { gap: 6 }]}><Ionicons name="heart-outline" size={16} color="#e11d48" /><Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.text }}>Huyết áp</Text></View>
@@ -153,6 +158,8 @@ export default function FamilyOverviewScreen() {
                 </View>
                 <Text style={{ fontSize: 22, fontWeight: "800", color: colors.text, marginTop: 6 }}>{m.latestVitals?.bloodPressure ?? "—"}<Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}> mmHg</Text></Text>
               </Card>
+              </Pressable>
+              <Pressable style={{ flex: 1 }} onPress={() => openFollow("vitals")}>
               <Card style={{ flex: 1, marginBottom: 0, padding: 12 }}>
                 <View style={[s.row, { justifyContent: "space-between" }]}>
                   <View style={[s.row, { gap: 6 }]}><Ionicons name="water-outline" size={16} color="#7c3aed" /><Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.text }}>Đường huyết</Text></View>
@@ -160,12 +167,15 @@ export default function FamilyOverviewScreen() {
                 </View>
                 <Text style={{ fontSize: 22, fontWeight: "800", color: colors.text, marginTop: 6 }}>{m.latestVitals?.bloodGlucose ?? "—"}<Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}> mmol/L</Text></Text>
               </Card>
+              </Pressable>
             </View>
 
-            <Section title="Hôm nay của cụ" action="Nhật ký" onAction={() => router.push({ pathname: "/follow/[id]", params: params! })} />
+            <Section title="Hôm nay của cụ" action="Nhật ký" onAction={() => openFollow("today")} />
             <Card>
               {shownTimeline.length === 0 ? <Text style={s.muted}>Chưa có hoạt động hôm nay.</Text> : shownTimeline.map((it, i, arr) => (
-                <TimelineItem strong key={it.key} last={i === arr.length - 1} time={it.time} title={it.title} sub={it.sub} state={it.state} badge={<Badge text={it.badge[0]} tone={it.badge[1]} />} />
+                <Pressable key={it.key} onPress={() => openFollow("today")}>
+                  <TimelineItem strong last={i === arr.length - 1} time={it.time} title={it.title} sub={it.sub} state={it.state} badge={<Badge text={it.badge[0]} tone={it.badge[1]} />} />
+                </Pressable>
               ))}
             </Card>
           </>

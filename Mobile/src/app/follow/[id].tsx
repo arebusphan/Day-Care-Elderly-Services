@@ -3,12 +3,13 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
+import { InfoSheet } from "@/components/Sheet";
 import { Avatar, Badge, Card, Chips, colors, Empty, IconTile, Loading, Notice, s, Section, Segments, TimelineItem, type Tone } from "@/components/ui";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { careTypeLabels, incidentStatusLabels, incidentTypeLabels, severityLabels } from "@/lib/labels";
 import { familyApi } from "@/lib/services";
 import { familyMoreApi } from "@/lib/services2";
-import type { CareLogDay, CareLogEntry, HealthHistory, Incident, ScheduleDay, ScheduleStatus } from "@/lib/types";
+import type { CareLogDay, CareLogEntry, Dose, HealthHistory, Incident, ScheduleDay, ScheduleStatus } from "@/lib/types";
 import type { MemberStatus } from "@/lib/types2";
 import { levelBadge, levelOf, VITAL_RANGES } from "@/lib/vitals";
 
@@ -26,6 +27,70 @@ const itemBadge: Record<ScheduleStatus, [string, Tone]> = { Done: ["Xong", "gree
 const dm = (iso: string) => dmLabel(iso);
 const todayLabel = () => { const d = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }); return d.charAt(0).toUpperCase() + d.slice(1); };
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
+
+const vitalsText = (d: Record<string, unknown> | null) => {
+  if (!d) return "";
+  const parts = [
+    d.systolicBp != null ? `Huyết áp ${d.systolicBp}${d.diastolicBp != null ? `/${d.diastolicBp}` : ""} mmHg` : "",
+    d.bloodGlucose != null ? `Đường huyết ${d.bloodGlucose} mmol/L` : "",
+    d.heartRate != null ? `Nhịp tim ${d.heartRate}` : "",
+    d.temperature != null ? `Nhiệt độ ${d.temperature}°C` : "",
+    d.spO2 != null ? `SpO₂ ${d.spO2}%` : "",
+  ];
+  return parts.filter(Boolean).join(" · ");
+};
+
+/** 1 dòng chi tiết: tiêu đề nhỏ + nội dung */
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ backgroundColor: colors.bg, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 }}>
+      <Text style={[s.muted, { fontSize: 12 }]}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{value}</Text>
+    </View>
+  );
+}
+
+/** Ô số liệu trong tab Chỉ số (thay cho biểu đồ) */
+function StatBox({ label, value, sub, badge }: { label: string; value: string; sub?: string; badge?: [string, Tone] }) {
+  return (
+    <View style={{ flexBasis: "47%", flexGrow: 1, backgroundColor: colors.bg, borderRadius: 12, padding: 10 }}>
+      <Text style={s.muted}>{label}</Text>
+      <Text style={{ fontSize: 18, fontWeight: "800", color: colors.text, marginTop: 2 }}>{value}</Text>
+      <View style={[s.row, { gap: 6, marginTop: 2, flexWrap: "wrap" }]}>
+        {!!sub && <Text style={[s.muted, { fontSize: 12 }]}>{sub}</Text>}
+        {badge && <Badge text={badge[0]} tone={badge[1]} />}
+      </View>
+    </View>
+  );
+}
+
+/** 1 ghi nhận của nhân viên: người ghi, giờ, nội dung, ảnh */
+function NoteCard({ e, onPhoto, flat }: { e: CareLogEntry; onPhoto: (url: string) => void; flat?: boolean }) {
+  const when = new Date(e.recordedAt).toDateString() === new Date().toDateString() ? timeLabel(e.recordedAt) : `${dm(e.recordedAt)} ${timeLabel(e.recordedAt)}`;
+  const body = [e.careType === "VITALS" ? vitalsText(e.data) : "", e.description].filter(Boolean).join("\n");
+  const content = (
+    <>
+      <View style={[s.row, { gap: 10 }]}>
+        <Avatar name={e.staffName || "Nhân viên"} size={flat ? 28 : 32} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.text }}>{e.staffName || "Nhân viên"} · {when}</Text>
+          <Text style={s.muted}>{careTypeLabels[e.careType] ?? e.careType}</Text>
+        </View>
+      </View>
+      {!!body && <Text style={{ marginTop: 6, fontSize: 14, lineHeight: 21, color: colors.text }}>{body}</Text>}
+      {e.photos?.length > 0 && (
+        <View style={[s.row, { marginTop: 8, flexWrap: "wrap" }]}>
+          {e.photos.map((p) => (
+            <Pressable key={p.photoId} onPress={() => onPhoto(p.url)}>
+              <Image source={{ uri: p.url }} style={{ width: 90, height: 70, borderRadius: 10, backgroundColor: "#ccfbf1" }} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </>
+  );
+  return flat ? <View style={{ paddingVertical: 6 }}>{content}</View> : <Card>{content}</Card>;
+}
 
 /** Gia đình › Theo dõi 1 cụ (bản Figma): đầu màn có avatar + 4 tab Hôm nay / Chỉ số / Thuốc / Sự cố */
 export default function Follow() {
@@ -59,17 +124,43 @@ export default function Follow() {
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
 
-  const notes: CareLogEntry[] = useMemo(() => timeline.flatMap((d) => d.entries).filter((e) => e.careType !== "VITALS")
+  const allEntries: CareLogEntry[] = useMemo(() => timeline.flatMap((d) => d.entries)
     .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)), [timeline]);
+  const [openAct, setOpenAct] = useState<number | null>(null);
+  const [openMed, setOpenMed] = useState<string | null>(null);
+  const [openInc, setOpenInc] = useState<number | null>(null);
+  /** Gom liều thuốc theo từng loại thuốc, mới nhất trước */
+  const medGroups = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; dosage: string; instructions: string | null; doses: Dose[] }>();
+    for (const d of [...(health?.doses ?? [])].sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt))) {
+      const key = `${d.medicationName}|${d.dosage}`;
+      if (!map.has(key)) map.set(key, { key, name: d.medicationName, dosage: d.dosage, instructions: d.instructions, doses: [] });
+      map.get(key)!.doses.push(d);
+    }
+    return [...map.values()];
+  }, [health]);
+  const actItem = schedule?.items.find((x) => x.packageActivityId === openAct);
+  const medItem = medGroups.find((g) => g.key === openMed);
+  const incItem = incidents.find((x) => x.incidentId === openInc);
+  const [showOther, setShowOther] = useState(false);
+  const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+  /** Ghi nhận hôm nay của 1 hoạt động theo gói */
+  const entriesOf = (it: { packageActivityId: number; careLogId: number | null }) =>
+    allEntries.filter((e) => isToday(e.recordedAt) && (e.packageActivityId === it.packageActivityId || (it.careLogId != null && e.careLogId === it.careLogId)));
+  const shownIds = new Set((schedule?.items ?? []).flatMap((it) => entriesOf(it).map((e) => e.careLogId)));
+  const otherNotes = allEntries.filter((e) => e.careType !== "VITALS" && !shownIds.has(e.careLogId));
   const vitals = useMemo(() => [...(health?.vitals ?? [])].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)), [health]);
   const points = vitals.filter((e) => num(e.data?.[metric]) !== null);
   const values = points.map((e) => num(e.data?.[metric])!);
   const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const outCount = points.filter((e) => levelOf(metric, e.data?.[metric]) !== "ok").length;
-  const chart = [...points].reverse().slice(-14);
   const [lo, hi] = VITAL_RANGES[metric];
-  const max = Math.max(hi * 1.15, ...values), min = Math.min(lo * 0.6, ...values);
   const meta = METRICS.find((x) => x.key === metric)!;
+  const latest = points[0];
+  const latestLevel = latest ? levelOf(metric, latest.data?.[metric]) ?? "ok" : "ok";
+  const highest = points.reduce<CareLogEntry | undefined>((b, e) => !b || num(e.data?.[metric])! > num(b.data?.[metric])! ? e : b, undefined)!;
+  const lowest = points.reduce<CareLogEntry | undefined>((b, e) => !b || num(e.data?.[metric])! < num(b.data?.[metric])! ? e : b, undefined)!;
+  const fmtVal = (e: CareLogEntry) => metric === "systolicBp" && e.data?.diastolicBp != null ? `${e.data.systolicBp}/${e.data.diastolicBp}` : String(e.data?.[metric]);
   const firstTodo = schedule?.items.findIndex((x) => x.status === "Pending" || x.status === "Overdue") ?? -1;
   const openPhoto = (url: string) => { void Linking.openURL(url); };
 
@@ -103,36 +194,22 @@ export default function Follow() {
                     : schedule.items.map((it, i) => {
                       const [label, tone] = i === firstTodo && it.status === "Pending" ? ["Đang diễn ra", "teal" as Tone] : itemBadge[it.status];
                       return (
-                        <TimelineItem key={it.packageActivityId} last={i === schedule.items.length - 1}
-                          time={it.startTime.slice(0, 5)} title={it.activityName}
-                          sub={it.note && it.status !== "Pending" ? `${it.status === "Skipped" ? "Lý do bỏ qua: " : ""}${it.note}` : undefined}
-                          state={it.status === "Done" ? "done" : i === firstTodo ? "now" : "todo"}
-                          badge={<Badge text={label} tone={tone} />} />
+                        <Pressable key={it.packageActivityId} onPress={() => setOpenAct(it.packageActivityId)}>
+                          <TimelineItem last={i === schedule.items.length - 1}
+                            time={it.startTime.slice(0, 5)} title={it.activityName}
+                            sub={it.note && it.status !== "Pending" ? `${it.status === "Skipped" ? "Lý do bỏ qua: " : ""}${it.note}` : undefined}
+                            state={it.status === "Done" ? "done" : i === firstTodo ? "now" : "todo"}
+                            badge={<View style={[s.row, { gap: 4 }]}><Badge text={label} tone={tone} /><Ionicons name="chevron-forward" size={16} color={colors.muted} /></View>} />
+                        </Pressable>
                       );
                     })}
                 </Card>
-                <Section title="Ghi nhận của nhân viên" right={<Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>7 ngày</Text>} />
-                {notes.length === 0 ? <Empty text="Chưa có ghi nhận trong 7 ngày." /> : notes.map((e) => (
-                  <Card key={e.careLogId}>
-                    <View style={[s.row, { gap: 10 }]}>
-                      <Avatar name={e.staffName || "Nhân viên"} size={32} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.text }}>{e.staffName || "Nhân viên"} · {new Date(e.recordedAt).toDateString() === new Date().toDateString() ? timeLabel(e.recordedAt) : `${dm(e.recordedAt)} ${timeLabel(e.recordedAt)}`}</Text>
-                        <Text style={s.muted}>{careTypeLabels[e.careType] ?? e.careType}</Text>
-                      </View>
-                    </View>
-                    <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.text }}>{e.description}</Text>
-                    {e.photos?.length > 0 && (
-                      <View style={[s.row, { marginTop: 8, flexWrap: "wrap" }]}>
-                        {e.photos.map((p) => (
-                          <Pressable key={p.photoId} onPress={() => openPhoto(p.url)}>
-                            <Image source={{ uri: p.url }} style={{ width: 90, height: 70, borderRadius: 10, backgroundColor: "#ccfbf1" }} />
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
+                <Pressable onPress={() => setShowOther(true)}>
+                  <Card style={[s.row, { justifyContent: "space-between" }]}>
+                    <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14.5 }}>Ghi nhận khác · 7 ngày ({otherNotes.length})</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                   </Card>
-                ))}
+                </Pressable>
               </>
             )}
 
@@ -147,20 +224,16 @@ export default function Follow() {
                     </View>
                     {values.length > 0 && <Badge text={outCount ? `${outCount} lần vượt ngưỡng` : "Ổn định"} tone={outCount ? "red" : "green"} />}
                   </View>
-                  {chart.length === 0 ? <Text style={[s.muted, { marginTop: 12 }]}>Chưa có lần đo nào.</Text> : (
+                  {points.length === 0 ? <Text style={[s.muted, { marginTop: 12 }]}>Chưa có lần đo nào.</Text> : (
                     <>
-                      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 7, height: 110, marginTop: 8, paddingTop: 6 }}>
-                        {chart.map((e) => {
-                          const v = num(e.data?.[metric])!;
-                          const bad = levelOf(metric, v) !== "ok";
-                          return <View key={e.careLogId} style={{ flex: 1, height: `${Math.max(8, ((v - min) / (max - min)) * 100)}%`, backgroundColor: bad ? "#fb7185" : "#99f6e4", borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 }} />;
-                        })}
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                        <StatBox label="Gần nhất" value={`${fmtVal(latest)} ${meta.unit}`} sub={dm(latest.recordedAt)}
+                          badge={latestLevel === "ok" ? ["Bình thường", "green"] : levelBadge(latestLevel)} />
+                        <StatBox label="Cao nhất" value={`${fmtVal(highest)}`} sub={dm(highest.recordedAt)} />
+                        <StatBox label="Thấp nhất" value={`${fmtVal(lowest)}`} sub={dm(lowest.recordedAt)} />
+                        <StatBox label="Số lần đo" value={String(points.length)} sub="30 ngày" />
                       </View>
-                      <View style={[s.row, { justifyContent: "space-between", marginTop: 4 }]}>
-                        <Text style={s.muted}>{dm(chart[0].recordedAt)}</Text>
-                        {chart.length > 2 && <Text style={s.muted}>{dm(chart[Math.floor(chart.length / 2)].recordedAt)}</Text>}
-                        <Text style={s.muted}>{dm(chart[chart.length - 1].recordedAt)}</Text>
-                      </View>
+                      <Text style={[s.muted, { marginTop: 10 }]}>Bình thường: {lo}–{hi} {meta.unit}</Text>
                     </>
                   )}
                 </Card>
@@ -187,38 +260,97 @@ export default function Follow() {
               </>
             )}
 
-            {tab === "meds" && (!health?.doses.length ? <Empty text="Chưa có liều thuốc trong 30 ngày." /> : (
-              <Card style={{ paddingVertical: 4 }}>
-                {[...health.doses].sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)).map((d, i, arr) => (
-                  <View key={d.medicationRecordId} style={[s.row, { gap: 12, paddingVertical: 12, borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderColor: "#f1f5f9" }]}>
-                    <IconTile icon="medkit-outline" tone="teal" size={36} iconSize={18} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontWeight: "700", color: colors.text }}>{d.medicationName} · {d.dosage}</Text>
-                      <Text style={s.muted}>{dm(d.scheduledAt)} {timeLabel(d.scheduledAt)}{d.notes ? ` · ${d.notes}` : ""}</Text>
+            {tab === "meds" && (medGroups.length === 0 ? <Empty text="Chưa có liều thuốc trong 30 ngày." /> : medGroups.map((g) => {
+              const given = g.doses.filter((d) => d.status === "Given").length;
+              const missed = g.doses.filter((d) => d.status !== "Given" && d.status !== "Pending").length;
+              const done = g.doses.filter((d) => d.status !== "Pending");
+              const lastGiven = g.doses.find((d) => d.status === "Given");
+              return (
+                <Pressable key={g.key} onPress={() => setOpenMed(g.key)}>
+                  <Card>
+                    <View style={[s.row, { gap: 12 }]}>
+                      <IconTile icon="medkit-outline" tone="teal" size={40} iconSize={20} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14.5 }}>{g.name} · {g.dosage}</Text>
+                        <Text style={s.muted}>30 ngày: {given}/{done.length} lần đã uống{lastGiven ? ` · gần nhất ${dm(lastGiven.scheduledAt)} ${timeLabel(lastGiven.scheduledAt)}` : ""}</Text>
+                      </View>
+                      {missed > 0 && <Badge text={`${missed} lần không uống`} tone="red" />}
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                     </View>
-                    <Badge text={d.statusLabel || d.status} tone={d.status === "Given" ? "green" : d.status === "Pending" ? "orange" : "red"} />
-                  </View>
-                ))}
-              </Card>
-            ))}
+                  </Card>
+                </Pressable>
+              );
+            }))}
 
-            {tab === "incidents" && (incidents.length === 0 ? <Empty text="Không có sự cố trong 30 ngày." /> : incidents.map((inc) => (
-              <Card key={inc.incidentId} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
-                <IconTile icon="warning-outline" tone={inc.status === "Resolved" ? "green" : "red"} size={40} iconSize={20} />
-                <View style={{ flex: 1 }}>
-                  <View style={[s.row, { justifyContent: "space-between" }]}>
-                    <Text style={{ fontWeight: "700", color: colors.text, flex: 1, fontSize: 14.5 }}>{incidentTypeLabels[inc.incidentType] ?? inc.incidentType}</Text>
-                    <Badge text={incidentStatusLabels[inc.status] ?? inc.status} tone={inc.status === "Resolved" ? "green" : "orange"} />
-                  </View>
-                  <Text style={[s.muted, { marginTop: 2 }]}>Mức {(severityLabels[inc.severity] ?? inc.severity).toLowerCase()} · {dm(inc.occurredAt)} {timeLabel(inc.occurredAt)}</Text>
-                  <Text style={{ marginTop: 6, color: colors.text, fontSize: 13.5, lineHeight: 20 }}>{inc.description}</Text>
-                  {!!inc.resolutionNotes && <Text style={{ marginTop: 4, color: "#334155", fontSize: 13.5 }}>Đã xử lý: {inc.resolutionNotes}</Text>}
-                </View>
-              </Card>
-            )))}
+            {tab === "incidents" && (incidents.length === 0 ? <Empty text="Không có sự cố trong 30 ngày." /> : incidents.map((inc) => {
+              const resolved = inc.status === "Resolved";
+              const severity = severityLabels[inc.severity] ?? inc.severity;
+              return (
+                <Pressable key={inc.incidentId} onPress={() => setOpenInc(inc.incidentId)}>
+                  <Card>
+                    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+                      <IconTile icon="warning-outline" tone={resolved ? "green" : "red"} size={40} iconSize={20} />
+                      <View style={{ flex: 1 }}>
+                        <View style={[s.row, { justifyContent: "space-between", alignItems: "flex-start", gap: 6 }]}>
+                          <Text style={{ fontWeight: "700", color: colors.text, flex: 1, fontSize: 14.5 }}>{incidentTypeLabels[inc.incidentType] ?? inc.incidentType}</Text>
+                          <Badge text={incidentStatusLabels[inc.status] ?? inc.status} tone={resolved ? "green" : "orange"} />
+                        </View>
+                        <Text style={[s.muted, { marginTop: 2 }]}>Mức {severity.toLowerCase()} · {dm(inc.occurredAt)} {timeLabel(inc.occurredAt)}</Text>
+                        <Text style={{ marginTop: 4, color: "#334155", fontSize: 13.5 }} numberOfLines={1}>{inc.description}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} style={{ marginTop: 2 }} />
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            }))}
           </>
         )}
       </ScrollView>
+
+      {/* Màn hình nhỏ xem chi tiết */}
+      <InfoSheet visible={!!actItem} title={actItem?.activityName ?? ""} subtitle={actItem ? `${actItem.startTime.slice(0, 5)} · ${itemBadge[actItem.status][0]}` : undefined} onClose={() => setOpenAct(null)}>
+        {!!actItem?.purpose && <DetailRow label="Mục đích" value={actItem.purpose} />}
+        <Text style={[s.muted, { marginTop: 10, fontWeight: "700" }]}>Ghi nhận của nhân viên hôm nay</Text>
+        {actItem && (entriesOf(actItem).length === 0 ? <Text style={[s.muted, { marginTop: 6 }]}>Chưa có ghi nhận cho hoạt động này.</Text>
+          : entriesOf(actItem).map((e) => <NoteCard key={e.careLogId} e={e} onPhoto={openPhoto} flat />))}
+      </InfoSheet>
+
+      <InfoSheet visible={showOther} title="Ghi nhận khác" subtitle="7 ngày gần nhất" onClose={() => setShowOther(false)}>
+        {otherNotes.length === 0 ? <Text style={s.muted}>Không có ghi nhận khác trong 7 ngày.</Text>
+          : otherNotes.map((e, i) => <View key={e.careLogId} style={{ borderTopWidth: i ? 1 : 0, borderColor: "#f1f5f9" }}><NoteCard e={e} onPhoto={openPhoto} flat /></View>)}
+      </InfoSheet>
+
+      <InfoSheet visible={!!medItem} title={medItem ? `${medItem.name} · ${medItem.dosage}` : ""} subtitle="30 ngày gần nhất" onClose={() => setOpenMed(null)}>
+        {medItem && (
+          <>
+            <DetailRow label="Hướng dẫn dùng" value={medItem.instructions || "Theo chỉ định của bác sĩ"} />
+            <Text style={[s.muted, { marginTop: 10, marginBottom: 2, fontWeight: "700" }]}>Lịch sử uống thuốc</Text>
+            {medItem.doses.map((d, i, arr) => (
+              <View key={d.medicationRecordId} style={[s.row, { gap: 8, paddingVertical: 8, borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderColor: "#f1f5f9" }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontSize: 13.5 }}>{dm(d.scheduledAt)} lúc {timeLabel(d.scheduledAt)}</Text>
+                  {!!d.notes && <Text style={s.muted}>Ghi chú: {d.notes}</Text>}
+                </View>
+                <Badge text={d.statusLabel || d.status} tone={d.status === "Given" ? "green" : d.status === "Pending" ? "orange" : "red"} />
+              </View>
+            ))}
+          </>
+        )}
+      </InfoSheet>
+
+      <InfoSheet visible={!!incItem} title={incItem ? incidentTypeLabels[incItem.incidentType] ?? incItem.incidentType : ""}
+        subtitle={incItem ? incidentStatusLabels[incItem.status] ?? incItem.status : undefined} onClose={() => setOpenInc(null)}>
+        {incItem && (
+          <>
+            <DetailRow label="Thời gian" value={`${timeLabel(incItem.occurredAt)} ngày ${new Date(incItem.occurredAt).toLocaleDateString("vi-VN")}`} />
+            <DetailRow label="Mức độ" value={severityLabels[incItem.severity] ?? incItem.severity} />
+            <DetailRow label="Người báo cáo" value={incItem.reportedByName || "Nhân viên trung tâm"} />
+            <DetailRow label="Mô tả sự việc" value={incItem.description} />
+            <DetailRow label="Kết quả xử lý" value={incItem.resolutionNotes ? incItem.resolutionNotes.replace(/^\[[^\]]*\]:\s*/, "") : incItem.status === "Resolved" ? "Đã xử lý xong." : "Trung tâm đang xử lý, sẽ cập nhật cho gia đình."} />
+          </>
+        )}
+      </InfoSheet>
     </>
   );
 }
