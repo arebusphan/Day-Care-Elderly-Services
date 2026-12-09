@@ -15,12 +15,12 @@ const time = (value: string | null) =>
 
 const statusLabel = (item?: AttendanceItem) => {
   if (!item) return "Chưa điểm danh";
-  if (!item.isCheckInConfirmed) return item.status === "Absent" ? "Vắng (chưa xác nhận)" : "Có mặt (chưa xác nhận)";
+  if (!item.isCheckInConfirmed) return item.status === "Absent" ? "Vắng" : "Có mặt";
   if (item.status === "Absent") return "Vắng";
   if (item.checkOutAt && !item.isCheckOutConfirmed) {
     return item.isDropoffConfirmationRequired || item.hasApprovedShuttle
-      ? "Đã lên xe (chưa xác nhận)"
-      : "Đã checkout (chưa xác nhận)";
+      ? "Đã lên xe"
+      : "Đã checkout";
   }
   if (item.checkOutAt && item.isCheckOutConfirmed) {
     if (item.isDropoffConfirmationRequired) {
@@ -79,6 +79,8 @@ const AttendanceView: React.FC = () => {
   const confirmedCount = attendance.filter((a) => a.isCheckInConfirmed).length;
   const confirmedCheckOutCount = attendance.filter((a) => a.checkOutAt && a.isCheckOutConfirmed).length;
   const canFinalizeCheckOut = pendingCheckOutCount > 0;
+  /** Chỉ coi là đã chốt khi có bản ghi checkout đã xác nhận và không còn bản nháp. */
+  const isCheckOutFinalized = !canFinalizeCheckOut && confirmedCheckOutCount > 0;
 
   const runRow = async (elderlyId: number, action: () => Promise<unknown>, okMsg: string) => {
     setBusyId(elderlyId);
@@ -192,9 +194,6 @@ const AttendanceView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Điểm danh người cao tuổi</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Tab Check-in để điểm danh; tab Checkout để cho về. NCT có xe đưa đón: bấm &quot;Đã lên xe&quot;, chốt sổ vẫn gửi thông báo gia đình.
-          </p>
         </div>
         <span className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700">
           Hôm nay · {new Date().toLocaleDateString("vi-VN")}
@@ -258,8 +257,10 @@ const AttendanceView: React.FC = () => {
             }
           >
             {canFinalizeCheckIn
-              ? `Chốt sổ điểm danh${unmarkedCount > 0 ? ` (${unmarkedCount} chưa điểm danh → vắng)` : pendingCheckInCount > 0 ? ` (${pendingCheckInCount})` : ""}`
-              : "Đã chốt sổ điểm danh"}
+              ? `Chốt sổ checkin${unmarkedCount > 0 ? ` (${unmarkedCount} chưa điểm danh → vắng)` : pendingCheckInCount > 0 ? ` (${pendingCheckInCount})` : ""}`
+              : confirmedCount > 0
+                ? "Đã chốt sổ checkin"
+                : "Chốt sổ checkin"}
           </button>
           {!canFinalizeCheckIn && confirmedCount > 0 && (
             <button
@@ -271,11 +272,6 @@ const AttendanceView: React.FC = () => {
               Sửa
             </button>
           )}
-          <p className="text-sm text-slate-500">
-            {canFinalizeCheckIn
-              ? "Bấm Check-in / Vắng (đổi qua lại được). Ai chưa điểm danh khi chốt sổ sẽ được ghi vắng."
-              : "Đã chốt sổ. Bấm Sửa để chỉnh lại; chốt sổ lại chỉ gửi thông báo cho người đổi trạng thái."}
-          </p>
         </div>
       )}
 
@@ -292,9 +288,11 @@ const AttendanceView: React.FC = () => {
           >
             {canFinalizeCheckOut
               ? `Chốt sổ checkout (${pendingCheckOutCount})`
-              : "Đã chốt sổ checkout"}
+              : isCheckOutFinalized
+                ? "Đã chốt sổ checkout"
+                : "Chốt sổ checkout"}
           </button>
-          {!canFinalizeCheckOut && confirmedCheckOutCount > 0 && (
+          {isCheckOutFinalized && (
             <button
               type="button"
               disabled={batchBusy}
@@ -304,13 +302,6 @@ const AttendanceView: React.FC = () => {
               Sửa
             </button>
           )}
-          <p className="text-sm text-slate-500">
-            {canFinalizeCheckOut
-              ? "Bấm Checkout / Đã lên xe cho từng cụ (có mặt), rồi chốt sổ để gửi thông báo gia đình."
-              : confirmedCheckOutCount > 0
-                ? "Đã chốt sổ. Bấm Sửa để chỉnh lại; chốt sổ lại chỉ gửi thông báo cho người đổi trạng thái."
-                : "Chưa có ai checkout. NCT có mặt: bấm Checkout hoặc Đã lên xe (xe đưa đón)."}
-          </p>
         </div>
       )}
 
