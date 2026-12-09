@@ -52,6 +52,15 @@ public class DailyPlanningService : IDailyPlanningService
         return "Expected";
     }
 
+    private static void ReopenPublishedPlan(DailySchedulePlan plan)
+    {
+        if (plan.Status != "Published") return;
+        plan.Status = "Draft";
+        plan.ConfirmedAt = null;
+        plan.ConfirmedBy = null;
+        plan.UpdatedAt = DateTime.UtcNow;
+    }
+
     // ════════════════════════════════════════════════════════════════════
     // INIT PLAN
     // ════════════════════════════════════════════════════════════════════
@@ -213,7 +222,19 @@ public class DailyPlanningService : IDailyPlanningService
             forecast.UpdatedAt = DateTime.UtcNow;
         }
 
+        if (normStatus != "Expected")
+        {
+            foreach (var group in plan.CareGroups)
+            {
+                var members = group.Members.Where(m => m.ElderlyId == dto.ElderlyId).ToList();
+                foreach (var member in members) { group.Members.Remove(member); _context.CareGroupMembers.Remove(member); }
+            }
+            var assignments = await _context.StaffCareAssignments.Where(a => a.PlanId == planId && a.ElderlyId == dto.ElderlyId).ToListAsync();
+            _context.StaffCareAssignments.RemoveRange(assignments);
+        }
+
         plan.UpdatedAt = DateTime.UtcNow;
+        ReopenPublishedPlan(plan);
         await _context.SaveChangesAsync();
 
         return ApiResponse<AttendanceForecastResultDto>.Ok(BuildForecastResult(plan));
@@ -256,7 +277,17 @@ public class DailyPlanningService : IDailyPlanningService
             }
         }
 
+        var absentIds = dto.Updates.Where(update => NormalizeStatus(update.AttendanceStatus) != "Expected").Select(update => update.ElderlyId).ToHashSet();
+        foreach (var group in plan.CareGroups)
+        {
+            var members = group.Members.Where(m => absentIds.Contains(m.ElderlyId)).ToList();
+            foreach (var member in members) { group.Members.Remove(member); _context.CareGroupMembers.Remove(member); }
+        }
+        var assignmentsToRemove = await _context.StaffCareAssignments.Where(a => a.PlanId == planId && absentIds.Contains(a.ElderlyId)).ToListAsync();
+        _context.StaffCareAssignments.RemoveRange(assignmentsToRemove);
+
         plan.UpdatedAt = DateTime.UtcNow;
+        ReopenPublishedPlan(plan);
         await _context.SaveChangesAsync();
 
         return ApiResponse<AttendanceForecastResultDto>.Ok(BuildForecastResult(plan));
@@ -327,6 +358,25 @@ public class DailyPlanningService : IDailyPlanningService
         if (plan == null)
             return ApiResponse<GroupArrangementResultDto>.Fail("Không tìm thấy kế hoạch.");
 
+        if (plan.CareGroups.Count == 0)
+        {
+            var expected = plan.AttendanceForecasts
+                .Where(f => NormalizeStatus(f.AttendanceStatus) == "Expected" && f.Elderly != null)
+                .Select(f => f.Elderly!).ToList();
+            var initialGroups = new List<DailyCareGroup>();
+            foreach (var chunk in expected.Where(e => IsSupport(e)).Chunk(MaxSupportPerStaff))
+                initialGroups.Add(new DailyCareGroup { PlanId = planId, GroupName = $"Nhóm Support {initialGroups.Count(g => g.GroupType == "Support") + 1}", GroupType = "Support", MaxNormalCapacity = 0, MaxSupportCapacity = MaxSupportPerStaff, CreatedAt = DateTime.UtcNow, Members = chunk.Select(e => new CareGroupMember { ElderlyId = e.ElderlyId, AssignedAt = DateTime.UtcNow }).ToList() });
+            foreach (var chunk in expected.Where(e => !IsSupport(e)).Chunk(MaxNormalPerStaff))
+                initialGroups.Add(new DailyCareGroup { PlanId = planId, GroupName = $"Nhóm Normal {initialGroups.Count(g => g.GroupType == "Normal") + 1}", GroupType = "Normal", MaxNormalCapacity = MaxNormalPerStaff, MaxSupportCapacity = 0, CreatedAt = DateTime.UtcNow, Members = chunk.Select(e => new CareGroupMember { ElderlyId = e.ElderlyId, AssignedAt = DateTime.UtcNow }).ToList() });
+            if (initialGroups.Count > 0)
+            {
+                await _context.DailyCareGroups.AddRangeAsync(initialGroups);
+                plan.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                return await GetGroupArrangementAsync(planId);
+            }
+        }
+
         return ApiResponse<GroupArrangementResultDto>.Ok(BuildGroupArrangement(plan));
     }
 
@@ -349,6 +399,7 @@ public class DailyPlanningService : IDailyPlanningService
 
         await _context.DailyCareGroups.AddAsync(newGroup);
         plan.UpdatedAt = DateTime.UtcNow;
+        ReopenPublishedPlan(plan);
         await _context.SaveChangesAsync();
 
         return await GetGroupArrangementAsync(planId);
@@ -363,6 +414,8 @@ public class DailyPlanningService : IDailyPlanningService
         if (group == null)
             return ApiResponse<GroupArrangementResultDto>.Fail("Không tìm thấy nhóm cần xóa.");
 
+        var plan = await _context.DailySchedulePlans.FirstOrDefaultAsync(p => p.PlanId == planId);
+
         _context.CareGroupMembers.RemoveRange(group.Members);
         _context.DailyCareGroups.Remove(group);
 
@@ -371,6 +424,7 @@ public class DailyPlanningService : IDailyPlanningService
             .ToListAsync();
         _context.StaffCareAssignments.RemoveRange(assignments);
 
+        if (plan != null) ReopenPublishedPlan(plan);
         await _context.SaveChangesAsync();
         return await GetGroupArrangementAsync(planId);
     }
@@ -383,6 +437,8 @@ public class DailyPlanningService : IDailyPlanningService
 
         if (targetGroup == null)
             return ApiResponse<GroupArrangementResultDto>.Fail("Không tìm thấy nhóm đích.");
+
+        var planToEdit = await _context.DailySchedulePlans.FirstOrDefaultAsync(p => p.PlanId == planId);
 
         var elderly = await _context.ElderlyMembers.FindAsync(dto.ElderlyId);
         if (elderly == null)
@@ -432,7 +488,15 @@ public class DailyPlanningService : IDailyPlanningService
                 });
             }
         }
+        else
+        {
+            var oldAssignments = await _context.StaffCareAssignments
+                .Where(a => a.PlanId == planId && a.ElderlyId == dto.ElderlyId)
+                .ToListAsync();
+            _context.StaffCareAssignments.RemoveRange(oldAssignments);
+        }
 
+        if (planToEdit != null) ReopenPublishedPlan(planToEdit);
         await _context.SaveChangesAsync();
         return await GetGroupArrangementAsync(planId);
     }
@@ -639,6 +703,9 @@ public class DailyPlanningService : IDailyPlanningService
         if (workingStaff.Count == 0)
             return ApiResponse<DailySchedulePlanDto>.Fail("Không có nhân viên nào đi làm. Vui lòng cập nhật Staff Availability ở bước 3.");
 
+        if (plan.CareGroups.Count > 0)
+            return await GenerateAssignmentForPreparedGroupsAsync(plan, attendingElderly, workingStaff);
+
         var normalElderly = attendingElderly.Where(e => !IsSupport(e)).ToList();
         var supportElderly = attendingElderly.Where(e => IsSupport(e)).ToList();
 
@@ -768,6 +835,107 @@ public class DailyPlanningService : IDailyPlanningService
         return ApiResponse<DailySchedulePlanDto>.Ok(BuildFullPlanDto(plan, warnings));
     }
 
+    private async Task<ApiResponse<DailySchedulePlanDto>> GenerateAssignmentForPreparedGroupsAsync(
+        DailySchedulePlan plan, List<ElderlyMember> attendingElderly, List<User> workingStaff)
+    {
+        var attendingById = attendingElderly.ToDictionary(e => e.ElderlyId);
+        var warnings = new List<string>();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        foreach (var group in plan.CareGroups)
+        {
+            foreach (var member in group.Members.Where(m => !attendingById.ContainsKey(m.ElderlyId)).ToList())
+            {
+                group.Members.Remove(member);
+                _context.CareGroupMembers.Remove(member);
+            }
+        }
+
+        var groups = plan.CareGroups.Where(g => g.Members.Count > 0).ToList();
+        foreach (var empty in plan.CareGroups.Where(g => g.Members.Count == 0).ToList())
+        {
+            _context.DailyCareGroups.Remove(empty);
+            plan.CareGroups.Remove(empty);
+        }
+
+        var assignedIds = groups.SelectMany(g => g.Members.Select(m => m.ElderlyId)).ToHashSet();
+        foreach (var elderly in attendingElderly.Where(e => !assignedIds.Contains(e.ElderlyId)))
+        {
+            var type = IsSupport(elderly) ? "Support" : "Normal";
+            var capacity = type == "Support" ? MaxSupportPerStaff : MaxNormalPerStaff;
+            var target = groups.FirstOrDefault(g => g.GroupType == type && g.Members.Count < capacity);
+            if (target == null)
+            {
+                target = new DailyCareGroup
+                {
+                    PlanId = plan.PlanId,
+                    GroupName = $"Nhóm {type} {groups.Count(g => g.GroupType == type) + 1}",
+                    GroupType = type,
+                    MaxNormalCapacity = type == "Normal" ? MaxNormalPerStaff : 0,
+                    MaxSupportCapacity = type == "Support" ? MaxSupportPerStaff : 0,
+                    CreatedAt = DateTime.UtcNow
+                };
+                groups.Add(target);
+                plan.CareGroups.Add(target);
+                _context.DailyCareGroups.Add(target);
+            }
+            var member = new CareGroupMember { GroupId = target.GroupId, ElderlyId = elderly.ElderlyId, AssignedAt = DateTime.UtcNow };
+            target.Members.Add(member);
+            assignedIds.Add(elderly.ElderlyId);
+        }
+
+        var workingIds = workingStaff.Select(s => s.UserId).ToHashSet();
+        var usedStaff = new HashSet<int>();
+        foreach (var group in groups.OrderBy(g => g.GroupType == "Support" ? 0 : 1).ThenBy(g => g.GroupName))
+        {
+            if (!group.StaffId.HasValue) continue;
+            if (!workingIds.Contains(group.StaffId.Value) || !usedStaff.Add(group.StaffId.Value))
+            {
+                group.StaffId = null;
+                warnings.Add($"Đã bỏ staff không đi làm hoặc bị trùng khỏi {group.GroupName}; vui lòng rà soát phân công.");
+            }
+        }
+
+        var staffQueue = new Queue<User>(workingStaff.Where(s => !usedStaff.Contains(s.UserId)).OrderBy(s => s.UserId));
+        foreach (var group in groups.OrderBy(g => g.GroupType == "Support" ? 0 : 1).ThenBy(g => g.GroupName))
+        {
+            var count = group.Members.Count;
+            var capacity = group.GroupType == "Support" ? MaxSupportPerStaff : MaxNormalPerStaff;
+            if (count > capacity) warnings.Add($"{group.GroupName} có {count} người, vượt định mức {capacity}.");
+            if (group.StaffId.HasValue) continue;
+            if (staffQueue.Count > 0) { group.StaffId = staffQueue.Dequeue().UserId; usedStaff.Add(group.StaffId.Value); }
+            else warnings.Add($"{group.GroupName} chưa có nhân viên phụ trách.");
+        }
+
+        var oldAssignments = await _context.StaffCareAssignments.Where(a => a.PlanId == plan.PlanId).ToListAsync();
+        _context.StaffCareAssignments.RemoveRange(oldAssignments);
+        plan.Status = "ReadyToReview";
+        plan.ConfirmedAt = null;
+        plan.ConfirmedBy = null;
+        plan.TotalStaff = usedStaff.Count;
+        plan.TotalElderly = attendingElderly.Count;
+        plan.UpdatedAt = DateTime.UtcNow;
+        plan.Notes = warnings.Count > 0 ? string.Join(" | ", warnings) : null;
+        await _context.SaveChangesAsync();
+
+        var assignments = groups.Where(g => g.StaffId.HasValue).SelectMany(g => g.Members.Select(m => new StaffCareAssignment
+        {
+            PlanId = plan.PlanId, StaffId = g.StaffId!.Value, ElderlyId = m.ElderlyId, CreatedAt = DateTime.UtcNow
+        })).ToList();
+        await _context.StaffCareAssignments.AddRangeAsync(assignments);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        var refreshed = await _context.DailySchedulePlans
+            .Include(p => p.ConfirmedByNavigation)
+            .Include(p => p.CareGroups).ThenInclude(g => g.Staff)
+            .Include(p => p.CareGroups).ThenInclude(g => g.Members).ThenInclude(m => m.Elderly)
+            .Include(p => p.Assignments).ThenInclude(a => a.Staff)
+            .Include(p => p.Assignments).ThenInclude(a => a.Elderly)
+            .FirstAsync(p => p.PlanId == plan.PlanId);
+        return ApiResponse<DailySchedulePlanDto>.Ok(BuildFullPlanDto(refreshed, warnings));
+    }
+
     public async Task<ApiResponse<DailySchedulePlanDto>> AssignStaffToGroupAsync(int planId, AssignStaffToGroupDto dto)
     {
         var group = await _context.DailyCareGroups
@@ -779,12 +947,18 @@ public class DailyPlanningService : IDailyPlanningService
 
         if (dto.StaffId.HasValue)
         {
+            var planDate = await _context.DailySchedulePlans.Where(p => p.PlanId == planId).Select(p => p.PlanDate).FirstOrDefaultAsync();
             var staff = await _context.Users
                 .Include(u => u.Roles)
+                .Include(u => u.StaffSchedules.Where(s => s.WorkDate == planDate))
                 .FirstOrDefaultAsync(u => u.UserId == dto.StaffId.Value && u.IsActive && u.Roles.Any(r => r.RoleName == "Staff"));
 
             if (staff == null)
                 return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy nhân viên hoặc nhân viên không hoạt động.");
+
+            var schedule = staff.StaffSchedules.FirstOrDefault();
+            if (schedule != null && (!schedule.IsWorking || schedule.Availability == "Off" || schedule.Availability == "Leave"))
+                return ApiResponse<DailySchedulePlanDto>.Fail("Chỉ có thể gán nhân viên đã xác nhận đi làm trong ngày kế hoạch.");
 
             // Kiểm tra staff này đã phụ trách nhóm nào khác chưa
             var anotherGroup = await _context.DailyCareGroups
@@ -825,6 +999,14 @@ public class DailyPlanningService : IDailyPlanningService
             _context.StaffCareAssignments.RemoveRange(existingAssignments);
         }
 
+        var planToUpdate = await _context.DailySchedulePlans.FirstOrDefaultAsync(p => p.PlanId == planId);
+        if (planToUpdate != null && planToUpdate.Status == "Published")
+        {
+            planToUpdate.Status = "Draft";
+            planToUpdate.ConfirmedAt = null;
+            planToUpdate.ConfirmedBy = null;
+            planToUpdate.UpdatedAt = DateTime.UtcNow;
+        }
         await _context.SaveChangesAsync();
 
         var plan = await _context.DailySchedulePlans
@@ -854,6 +1036,7 @@ public class DailyPlanningService : IDailyPlanningService
     public async Task<ApiResponse<DailyPlanSummaryDto>> PublishPlanAsync(int planId, int userId)
     {
         var plan = await _context.DailySchedulePlans
+            .Include(p => p.AttendanceForecasts)
             .Include(p => p.CareGroups).ThenInclude(g => g.Members)
             .FirstOrDefaultAsync(p => p.PlanId == planId);
 
@@ -865,6 +1048,16 @@ public class DailyPlanningService : IDailyPlanningService
 
         if (!plan.CareGroups.Any())
             return ApiResponse<DailyPlanSummaryDto>.Fail("Kế hoạch chưa có phân công nhóm. Vui lòng thực hiện Generate Assignment ở bước 4.");
+
+        if (plan.CareGroups.Any(group => group.Members.Count > 0 && !group.StaffId.HasValue))
+            return ApiResponse<DailyPlanSummaryDto>.Fail("Còn nhóm chưa có nhân viên phụ trách. Hãy quay lại bước phân công và chọn staff trước khi công bố.");
+
+        var expectedIds = plan.AttendanceForecasts.Where(f => NormalizeStatus(f.AttendanceStatus) == "Expected").Select(f => f.ElderlyId).ToHashSet();
+        var groupedIds = plan.CareGroups.SelectMany(group => group.Members.Select(member => member.ElderlyId)).ToHashSet();
+        if (expectedIds.Except(groupedIds).Any())
+            return ApiResponse<DailyPlanSummaryDto>.Fail("Còn người cao tuổi dự kiến đến chưa được xếp vào nhóm. Hãy quay lại bước kiểm tra nhóm.");
+        if (plan.CareGroups.Any(group => group.Members.Count > (group.GroupType == "Support" ? MaxSupportPerStaff : MaxNormalPerStaff)))
+            return ApiResponse<DailyPlanSummaryDto>.Fail("Có nhóm vượt định mức người cao tuổi. Hãy chỉnh nhóm trước khi công bố.");
 
         plan.Status = "Published";
         plan.ConfirmedAt = DateTime.UtcNow;
@@ -956,6 +1149,9 @@ public class DailyPlanningService : IDailyPlanningService
         var unassigned = expectedCount - assignedIds.Count;
         if (unassigned > 0)
             warnings.Add($"Còn {unassigned} người cao tuổi chưa được phân nhóm.");
+        var groupsWithoutStaff = plan.CareGroups.Count(g => g.Members.Count > 0 && !g.StaffId.HasValue);
+        if (groupsWithoutStaff > 0)
+            warnings.Add($"Còn {groupsWithoutStaff} nhóm chưa có nhân viên phụ trách.");
 
         // 1. Attendance Summary
         var attendanceSummary = new AttendanceSummaryBlockDto
