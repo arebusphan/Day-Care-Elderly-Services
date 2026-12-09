@@ -131,6 +131,19 @@ export interface PendingRefundDto {
   refundAccountNumber?: string;
 }
 
+export interface AdditionalServiceCharge {
+  careLogId: number;
+  elderlyId: number;
+  elderlyName: string;
+  serviceName: string;
+  usedAt: string;
+  amount: number;
+  priceUnit: string;
+  paymentStatus: string;
+  paidAt: string | null;
+  paymentNote: string | null;
+}
+
 export const billingApiService = {
   /** Lấy danh sách gói dịch vụ từ BE */
   getActivePackages: async (): Promise<ApiResponse<ServicePackageApiDto[]>> => {
@@ -174,6 +187,11 @@ export const billingApiService = {
   /** Lấy danh sách hóa đơn từ BE */
   getInvoices: async (): Promise<ApiResponse<InvoiceRecord[]>> => {
     const response = await api.get<ApiResponse<InvoiceRecord[]>>("/api/family/billing/invoices");
+    return response.data;
+  },
+
+  getAdditionalServiceCharges: async (): Promise<ApiResponse<AdditionalServiceCharge[]>> => {
+    const response = await api.get<ApiResponse<AdditionalServiceCharge[]>>("/api/family/billing/additional-service-charges");
     return response.data;
   },
 

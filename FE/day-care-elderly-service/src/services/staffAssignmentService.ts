@@ -70,6 +70,9 @@ export interface ConfirmScheduleRequest {
   notes?: string;
 }
 
+export interface ReplaceGroupStaffRequest { planId: number; groupId: number; newStaffId: number; notes?: string; }
+export interface RemoveElderlyFromGroupRequest { planId: number; elderlyId: number; notes?: string; }
+
 export const staffAssignmentService = {
   /** Tự động chia lịch chăm sóc theo quy định (10 thường / 4 cần hỗ trợ) */
   async autoAssign(dto: AutoAssignRequest): Promise<ApiResponse<DailySchedulePlan>> {
@@ -87,6 +90,16 @@ export const staffAssignmentService = {
   /** Chuyển người cao tuổi sang staff khác phụ trách */
   async reassignElderly(dto: ReassignElderlyRequest): Promise<ApiResponse<DailySchedulePlan>> {
     const res = await api.put("/api/center/staff-assignment/reassign", dto);
+    return res.data;
+  },
+
+  async replaceGroupStaff(dto: ReplaceGroupStaffRequest): Promise<ApiResponse<DailySchedulePlan>> {
+    const res = await api.put("/api/center/staff-assignment/replace-group-staff", dto);
+    return res.data;
+  },
+
+  async removeElderlyFromGroup(dto: RemoveElderlyFromGroupRequest): Promise<ApiResponse<DailySchedulePlan>> {
+    const res = await api.put("/api/center/staff-assignment/remove-elderly", dto);
     return res.data;
   },
 

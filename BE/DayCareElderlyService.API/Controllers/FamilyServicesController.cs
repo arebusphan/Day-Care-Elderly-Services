@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text.Json;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.Services;
 using DayCareElderlyService.Models.Data;
@@ -56,6 +57,51 @@ public class FamilyServicesController : ControllerBase
         string? CenterNote,
         DateTime CreatedAt,
         DateTime? ReviewedAt);
+
+    public sealed record AdditionalServiceChargeDto(
+        int CareLogId, int ElderlyId, string ElderlyName, string ServiceName, DateTime UsedAt,
+        decimal Amount, string PriceUnit, string PaymentStatus, DateTime? PaidAt, string? PaymentNote);
+
+    [HttpGet("billing/additional-service-charges")]
+    public async Task<IActionResult> GetAdditionalServiceCharges(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        if (userId == null) return Unauthorized(ApiResponse.Fail("Không xác thực được người dùng."));
+
+        var rows = await _context.CareLogs.AsNoTracking()
+            .Where(log => log.CareType == "ADDON" && log.Data != null
+                && log.Elderly.ElderlyFamilyRelationships.Any(link => link.FamilyMember.UserId == userId.Value))
+            .OrderByDescending(log => log.RecordedAt)
+            .Select(log => new { log.CareLogId, log.ElderlyId, ElderlyName = log.Elderly.FullName, log.Description, log.Data, log.RecordedAt })
+            .ToListAsync(cancellationToken);
+        var serviceIds = rows.Select(row =>
+        {
+            try { using var json = JsonDocument.Parse(row.Data!); return json.RootElement.TryGetProperty("AddServiceId", out var id) ? id.GetInt32() : 0; }
+            catch (JsonException) { return 0; }
+        }).Where(id => id > 0).Distinct().ToList();
+        var serviceCatalog = await _context.AddServices.AsNoTracking().Where(item => serviceIds.Contains(item.AddServiceId))
+            .ToDictionaryAsync(item => item.AddServiceId, cancellationToken);
+        var charges = new List<AdditionalServiceChargeDto>();
+        foreach (var row in rows)
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(row.Data!);
+                var root = json.RootElement;
+                var serviceId = root.TryGetProperty("AddServiceId", out var idNode) ? idNode.GetInt32() : 0;
+                serviceCatalog.TryGetValue(serviceId, out var service);
+                var amount = root.TryGetProperty("PriceAmount", out var amountNode) && amountNode.TryGetDecimal(out var capturedAmount) ? capturedAmount : service?.PriceAmount ?? 0;
+                var unit = root.TryGetProperty("PriceUnit", out var unitNode) ? unitNode.GetString() ?? string.Empty : service?.PriceUnit ?? string.Empty;
+                var status = root.TryGetProperty("PaymentStatus", out var statusNode) ? statusNode.GetString() ?? "Pending" : "Pending";
+                if (status == "Included" || (root.TryGetProperty("RegistrationSource", out var sourceNode) && sourceNode.GetString() == "Gói dịch vụ chính")) continue;
+                DateTime? paidAt = root.TryGetProperty("PaymentConfirmedAt", out var paidNode) && paidNode.ValueKind == JsonValueKind.String && paidNode.TryGetDateTime(out var parsedPaidAt) ? parsedPaidAt : null;
+                var note = root.TryGetProperty("PaymentNote", out var noteNode) && noteNode.ValueKind == JsonValueKind.String ? noteNode.GetString() : null;
+                charges.Add(new AdditionalServiceChargeDto(row.CareLogId, row.ElderlyId, row.ElderlyName, service?.ServiceName ?? row.Description, row.RecordedAt, amount, unit, status, paidAt, note));
+            }
+            catch (JsonException) { }
+        }
+        return Ok(ApiResponse<List<AdditionalServiceChargeDto>>.Ok(charges));
+    }
 
     [HttpGet("services")]
     [ProducesResponseType(typeof(ApiResponse<List<PackageRegistrationDto>>), StatusCodes.Status200OK)]

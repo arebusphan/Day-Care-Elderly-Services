@@ -276,6 +276,8 @@ public class StaffAssignmentService : IStaffAssignmentService
                 .ThenInclude(g => g.Members)
             .FirstOrDefaultAsync(p => p.PlanDate == targetDate);
 
+        // Replace the current plan's assignments atomically, including a previously published plan.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         DailySchedulePlan plan;
         if (existingPlan != null)
         {
@@ -353,6 +355,7 @@ public class StaffAssignmentService : IStaffAssignmentService
         await _context.DailyCareGroups.AddRangeAsync(newGroups);
         await _context.StaffCareAssignments.AddRangeAsync(newAssignments);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         // 9. Xây dựng kết quả trả về
         return await GetSchedulePlanAsync(targetDate, warnings);
@@ -542,15 +545,21 @@ public class StaffAssignmentService : IStaffAssignmentService
             return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy kế hoạch chia lịch.");
         }
 
+        if (plan.Status == "Confirmed" && string.IsNullOrWhiteSpace(dto.Notes))
+            return ApiResponse<DailySchedulePlanDto>.Fail("Lịch đã công bố. Vui lòng nhập lý do điều chỉnh; lịch sẽ cần được công bố lại.");
+
         // 2. Kiểm tra Staff mới
         var newStaff = await _context.Users
             .Include(u => u.Roles)
+            .Include(u => u.StaffSchedules.Where(s => s.WorkDate == plan.PlanDate))
             .FirstOrDefaultAsync(u => u.UserId == dto.NewStaffId && u.IsActive && u.Roles.Any(r => r.RoleName == "Staff"));
 
         if (newStaff == null)
         {
             return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy nhân viên mới hoặc nhân viên không hoạt động.");
         }
+        if (newStaff.StaffSchedules.Any(s => !s.IsWorking))
+            return ApiResponse<DailySchedulePlanDto>.Fail("Nhân viên được chọn đã được ghi nhận nghỉ trong ngày này.");
 
         var elderly = await _context.ElderlyMembers.FindAsync(dto.ElderlyId);
         if (elderly == null)
@@ -643,10 +652,67 @@ public class StaffAssignmentService : IStaffAssignmentService
         });
 
         plan.UpdatedAt = DateTime.UtcNow;
+        ReopenIfConfirmed(plan, centerManagerUserId, "Điều chuyển người cao tuổi", dto.Notes);
         _context.DailySchedulePlans.Update(plan);
         await _context.SaveChangesAsync();
 
         return await GetSchedulePlanAsync(plan.PlanDate);
+    }
+
+    public async Task<ApiResponse<DailySchedulePlanDto>> ReplaceGroupStaffAsync(int centerManagerUserId, ReplaceGroupStaffDto dto)
+    {
+        var group = await _context.DailyCareGroups.Include(g => g.Members).FirstOrDefaultAsync(g => g.GroupId == dto.GroupId && g.PlanId == dto.PlanId);
+        if (group == null) return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy nhóm trong kế hoạch.");
+        var plan = await _context.DailySchedulePlans.FirstOrDefaultAsync(p => p.PlanId == dto.PlanId);
+        if (plan == null) return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy kế hoạch.");
+        if (plan.Status == "Confirmed" && string.IsNullOrWhiteSpace(dto.Notes))
+            return ApiResponse<DailySchedulePlanDto>.Fail("Lịch đã công bố. Vui lòng nhập lý do điều chỉnh; lịch sẽ cần được công bố lại.");
+
+        var newStaff = await _context.Users.Include(u => u.Roles).Include(u => u.StaffSchedules.Where(s => s.WorkDate == plan.PlanDate))
+            .FirstOrDefaultAsync(u => u.UserId == dto.NewStaffId && u.IsActive && u.Roles.Any(r => r.RoleName == "Staff"));
+        if (newStaff == null) return ApiResponse<DailySchedulePlanDto>.Fail("Nhân viên không tồn tại, không hoạt động hoặc không có vai trò Staff.");
+        if (newStaff.StaffSchedules.Any(s => !s.IsWorking)) return ApiResponse<DailySchedulePlanDto>.Fail("Nhân viên được chọn đã được ghi nhận nghỉ trong ngày này.");
+        if (await _context.DailyCareGroups.AnyAsync(g => g.PlanId == dto.PlanId && g.StaffId == dto.NewStaffId && g.GroupId != dto.GroupId))
+            return ApiResponse<DailySchedulePlanDto>.Fail("Nhân viên này đã phụ trách nhóm khác trong ngày. Hãy chuyển thành viên hoặc đổi staff nhóm đó trước.");
+
+        group.StaffId = dto.NewStaffId;
+        foreach (var assignment in await _context.StaffCareAssignments.Where(a => a.PlanId == dto.PlanId && group.Members.Select(m => m.ElderlyId).Contains(a.ElderlyId)).ToListAsync())
+        {
+            assignment.StaffId = dto.NewStaffId;
+            if (!string.IsNullOrWhiteSpace(dto.Notes)) assignment.Notes = dto.Notes.Trim();
+        }
+        group.GroupName = $"Nhóm {group.GroupType} ({newStaff.FullName})";
+        plan.UpdatedAt = DateTime.UtcNow;
+        ReopenIfConfirmed(plan, centerManagerUserId, "Đổi staff phụ trách nhóm", dto.Notes);
+        await _context.SaveChangesAsync();
+        return await GetSchedulePlanAsync(plan.PlanDate);
+    }
+
+    public async Task<ApiResponse<DailySchedulePlanDto>> RemoveElderlyFromGroupAsync(int centerManagerUserId, RemoveElderlyFromGroupDto dto)
+    {
+        var plan = await _context.DailySchedulePlans.FirstOrDefaultAsync(p => p.PlanId == dto.PlanId);
+        if (plan == null) return ApiResponse<DailySchedulePlanDto>.Fail("Không tìm thấy kế hoạch.");
+        if (plan.Status == "Confirmed" && string.IsNullOrWhiteSpace(dto.Notes))
+            return ApiResponse<DailySchedulePlanDto>.Fail("Lịch đã công bố. Vui lòng nhập lý do điều chỉnh; lịch sẽ cần được công bố lại.");
+        var members = await _context.CareGroupMembers.Include(m => m.Group).Where(m => m.Group.PlanId == dto.PlanId && m.ElderlyId == dto.ElderlyId).ToListAsync();
+        if (members.Count == 0) return ApiResponse<DailySchedulePlanDto>.Fail("Người cao tuổi này không nằm trong nhóm của kế hoạch.");
+        _context.CareGroupMembers.RemoveRange(members);
+        var assignments = await _context.StaffCareAssignments.Where(a => a.PlanId == dto.PlanId && a.ElderlyId == dto.ElderlyId).ToListAsync();
+        _context.StaffCareAssignments.RemoveRange(assignments);
+        plan.UpdatedAt = DateTime.UtcNow;
+        ReopenIfConfirmed(plan, centerManagerUserId, "Gỡ người cao tuổi khỏi nhóm", dto.Notes);
+        await _context.SaveChangesAsync();
+        return await GetSchedulePlanAsync(plan.PlanDate);
+    }
+
+    private static void ReopenIfConfirmed(DailySchedulePlan plan, int actorId, string action, string? reason)
+    {
+        if (plan.Status != "Confirmed") return;
+        var entry = $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC] User {actorId}: {action}. Lý do: {reason?.Trim()}";
+        plan.Notes = string.IsNullOrWhiteSpace(plan.Notes) ? entry : $"{plan.Notes}\n{entry}";
+        plan.Status = "Draft";
+        plan.ConfirmedAt = null;
+        plan.ConfirmedBy = null;
     }
 
     public async Task<ApiResponse<DailySchedulePlanDto>> ConfirmScheduleAsync(int centerManagerUserId, ConfirmScheduleDto dto)

@@ -101,6 +101,24 @@ public class StaffAssignmentController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPut("api/center/staff-assignment/replace-group-staff")]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
+    public async Task<IActionResult> ReplaceGroupStaff([FromBody] ReplaceGroupStaffDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ApiResponse<DailySchedulePlanDto>.Fail("Dữ liệu không hợp lệ."));
+        var result = await _assignmentService.ReplaceGroupStaffAsync(GetCurrentUserId() ?? 0, dto);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
+    [HttpPut("api/center/staff-assignment/remove-elderly")]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
+    public async Task<IActionResult> RemoveElderlyFromGroup([FromBody] RemoveElderlyFromGroupDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ApiResponse<DailySchedulePlanDto>.Fail("Dữ liệu không hợp lệ."));
+        var result = await _assignmentService.RemoveElderlyFromGroupAsync(GetCurrentUserId() ?? 0, dto);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
     /// <summary>
     /// Center: Xác nhận lịch chăm sóc của ngày hôm sau (chuyển trạng thái sang Confirmed để nhân viên thấy group)
     /// </summary>

@@ -58,6 +58,10 @@ export interface AdditionalServiceCareItem {
   careLogId: number | null;
   recordedAt: string | null;
   notes: string | null;
+  priceAmount: number;
+  priceUnit: string;
+  paymentStatus: "Pending" | "Paid" | string | null;
+  paymentConfirmedAt: string | null;
 }
 
 export interface StaffElderlyToday {
@@ -172,6 +176,10 @@ const careLogService = {
   },
   async recordAdditionalService(elderlyId: number, addServiceId: number, notes?: string): Promise<CareLogEntry> {
     const response = await api.post<ApiResponse<CareLogEntry>>(`/api/staff/care-logs/${elderlyId}/additional-services`, { addServiceId, notes });
+    return response.data.data;
+  },
+  async confirmAdditionalServicePayment(careLogId: number, notes?: string): Promise<AdditionalServiceCareItem> {
+    const response = await api.post<ApiResponse<AdditionalServiceCareItem>>(`/api/staff/care-logs/additional-services/${careLogId}/confirm-payment`, { notes });
     return response.data.data;
   },
   async addEntry(elderlyId: number, entry: CreateCareLogEntry): Promise<CareLogEntry> {

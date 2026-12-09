@@ -22,6 +22,10 @@ public interface IStaffAssignmentService
     /// </summary>
     Task<ApiResponse<DailySchedulePlanDto>> ReassignElderlyAsync(int centerManagerUserId, ReassignElderlyDto dto);
 
+    Task<ApiResponse<DailySchedulePlanDto>> ReplaceGroupStaffAsync(int centerManagerUserId, ReplaceGroupStaffDto dto);
+
+    Task<ApiResponse<DailySchedulePlanDto>> RemoveElderlyFromGroupAsync(int centerManagerUserId, RemoveElderlyFromGroupDto dto);
+
     /// <summary>
     /// Center xác nhận lịch chăm sóc của ngày hôm sau (chuyển trạng thái sang Confirmed)
     /// </summary>

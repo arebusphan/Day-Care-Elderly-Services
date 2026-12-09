@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using DayCareElderlyService.BLL.Common;
@@ -155,7 +156,11 @@ public class CareLogService : ICareLogService
                 IsRecorded = log != null,
                 CareLogId = log?.CareLogId,
                 RecordedAt = log?.RecordedAt,
-                Notes = log?.Notes
+                Notes = log?.Notes,
+                PriceAmount = service.PriceAmount,
+                PriceUnit = service.PriceUnit,
+                PaymentStatus = log == null ? null : ReadPaymentStatus(log.Data, service.RegistrationSource == "Gói dịch vụ chính"),
+                PaymentConfirmedAt = log == null ? null : ReadPaymentConfirmedAt(log.Data)
             };
         }).ToList();
         return ApiResponse<List<AdditionalServiceCareDto>>.Ok(result, "Lấy dịch vụ bổ sung cần ghi nhận thành công.");
@@ -181,7 +186,7 @@ public class CareLogService : ICareLogService
 
         var log = NewLog(staff!, elderly!.ElderlyId, "ADDON", service.ServiceName,
             string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
-            JsonSerializer.Serialize(new { AddServiceId = service.AddServiceId, ServiceCode = service.ServiceCode, RegistrationSource = service.RegistrationSource }), false);
+            JsonSerializer.Serialize(new { AddServiceId = service.AddServiceId, ServiceCode = service.ServiceCode, RegistrationSource = service.RegistrationSource, PriceAmount = service.PriceAmount, PriceUnit = service.PriceUnit, PaymentStatus = service.RegistrationSource == "Gói dịch vụ chính" ? "Included" : "Pending" }), false);
         await _context.CareLogs.AddAsync(log);
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "RECORD_ADDITIONAL_SERVICE_CARE", nameof(CareLog), log.CareLogId.ToString(), new
@@ -194,6 +199,41 @@ public class CareLogService : ICareLogService
         return ApiResponse<CareLogEntryDto>.Ok(CareLogShared.ToEntryDto(log), "Đã ghi nhận dịch vụ bổ sung.");
     }
 
+    public async Task<ApiResponse<AdditionalServiceCareDto>> ConfirmAdditionalServicePaymentAsync(int userId, int careLogId, ConfirmAdditionalServicePaymentDto dto)
+    {
+        var log = await _context.CareLogs.FirstOrDefaultAsync(item => item.CareLogId == careLogId && item.StaffId == userId && item.CareType == "ADDON");
+        if (log == null) return ApiResponse<AdditionalServiceCareDto>.Fail("Không tìm thấy dịch vụ do bạn ghi nhận.");
+        var serviceId = ReadAddServiceId(log.Data);
+        if (!serviceId.HasValue) return ApiResponse<AdditionalServiceCareDto>.Fail("Dữ liệu dịch vụ không hợp lệ.");
+        JsonObject data;
+        try { data = JsonNode.Parse(string.IsNullOrWhiteSpace(log.Data) ? "{}" : log.Data) as JsonObject ?? new JsonObject(); }
+        catch (JsonException) { return ApiResponse<AdditionalServiceCareDto>.Fail("Không đọc được dữ liệu dịch vụ."); }
+        if (ReadPaymentStatus(log.Data) == "Included" || ReadString(data, "RegistrationSource") == "Gói dịch vụ chính") return ApiResponse<AdditionalServiceCareDto>.Fail("Dịch vụ này đã nằm trong hóa đơn gói, không cần thu riêng.");
+        if (ReadPaymentStatus(log.Data) == "Paid") return ApiResponse<AdditionalServiceCareDto>.Fail("Khoản dịch vụ này đã được xác nhận thanh toán.");
+
+        var confirmedAt = VietnamTime.Now;
+        data["PaymentStatus"] = "Paid";
+        data["PaymentConfirmedAt"] = confirmedAt;
+        data["PaymentConfirmedBy"] = userId;
+        data["PaymentNote"] = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
+        log.Data = data.ToJsonString();
+        await _context.SaveChangesAsync();
+        await AuditLogWriter.WriteAsync(_context, userId, "CONFIRM_ADDITIONAL_SERVICE_PAYMENT", nameof(CareLog), log.CareLogId.ToString(), new { log.ElderlyId, AddServiceId = serviceId.Value, log.CareLogId, confirmedAt, Note = dto.Notes });
+
+        var service = await _context.AddServices.AsNoTracking().FirstOrDefaultAsync(item => item.AddServiceId == serviceId.Value);
+        return ApiResponse<AdditionalServiceCareDto>.Ok(new AdditionalServiceCareDto
+        {
+            AddServiceId = serviceId.Value, ServiceCode = service?.Code ?? string.Empty, ServiceName = service?.ServiceName ?? log.Description,
+            IsRecorded = true, CareLogId = log.CareLogId, RecordedAt = log.RecordedAt, Notes = log.Notes,
+            PriceAmount = ReadDecimal(data, "PriceAmount") ?? service?.PriceAmount ?? 0,
+            PriceUnit = ReadString(data, "PriceUnit") ?? service?.PriceUnit ?? string.Empty,
+            PaymentStatus = "Paid", PaymentConfirmedAt = confirmedAt
+        }, "Đã xác nhận đã thu tiền dịch vụ bổ sung.");
+    }
+
+    private static decimal? ReadDecimal(JsonObject data, string key) => decimal.TryParse(data[key]?.ToString(), out var value) ? value : null;
+    private static string? ReadString(JsonObject data, string key) => data[key]?.ToString();
+
     private sealed class RegisteredAdditionalServiceLine
     {
         public int AddServiceId { get; set; }
@@ -204,12 +244,29 @@ public class CareLogService : ICareLogService
     private sealed class ExistingAdditionalServiceLogData
     {
         public int AddServiceId { get; set; }
+        public string? PaymentStatus { get; set; }
+        public DateTime? PaymentConfirmedAt { get; set; }
     }
 
     private static int? ReadAddServiceId(string? data)
     {
         if (string.IsNullOrWhiteSpace(data)) return null;
         try { return JsonSerializer.Deserialize<ExistingAdditionalServiceLogData>(data)?.AddServiceId; }
+        catch (JsonException) { return null; }
+    }
+
+    private static string ReadPaymentStatus(string? data, bool includedInPackage = false)
+    {
+        var fallback = includedInPackage ? "Included" : "Pending";
+        if (string.IsNullOrWhiteSpace(data)) return fallback;
+        try { return JsonSerializer.Deserialize<ExistingAdditionalServiceLogData>(data)?.PaymentStatus ?? fallback; }
+        catch (JsonException) { return fallback; }
+    }
+
+    private static DateTime? ReadPaymentConfirmedAt(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data)) return null;
+        try { return JsonSerializer.Deserialize<ExistingAdditionalServiceLogData>(data)?.PaymentConfirmedAt; }
         catch (JsonException) { return null; }
     }
 
@@ -222,7 +279,7 @@ public class CareLogService : ICareLogService
             .Select(registration => new { registration.AdditionalServicesJson, registration.SelectedDatesJson })
             .ToListAsync();
         var serviceCatalog = await _context.AddServices.AsNoTracking()
-            .Select(service => new { service.AddServiceId, service.Code, service.ServiceName })
+            .Select(service => new { service.AddServiceId, service.Code, service.ServiceName, service.PriceAmount, service.PriceUnit })
             .ToListAsync();
         var byId = serviceCatalog.ToDictionary(service => service.AddServiceId);
         var byName = serviceCatalog.ToDictionary(service => service.ServiceName, StringComparer.OrdinalIgnoreCase);
@@ -254,7 +311,9 @@ public class CareLogService : ICareLogService
                         AddServiceId = id,
                         ServiceCode = code ?? string.Empty,
                         ServiceName = line.ServiceName,
-                        RegistrationSource = "Gói dịch vụ chính"
+                        RegistrationSource = "Gói dịch vụ chính",
+                        PriceAmount = byId.TryGetValue(id, out var catalog) ? catalog.PriceAmount : 0,
+                        PriceUnit = byId.TryGetValue(id, out catalog) ? catalog.PriceUnit : string.Empty
                     };
                 }
             }
@@ -263,7 +322,7 @@ public class CareLogService : ICareLogService
 
         var approved = await _context.AddServiceRegistrations.AsNoTracking()
             .Where(registration => registration.ElderlyId == elderlyId && registration.Status == "Approved" && registration.AddService.Code != "SHUTTLE")
-            .Select(registration => new { registration.AddServiceId, registration.AddService.Code, registration.AddService.ServiceName })
+            .Select(registration => new { registration.AddServiceId, registration.AddService.Code, registration.AddService.ServiceName, registration.AddService.PriceAmount, registration.AddService.PriceUnit })
             .ToListAsync();
         foreach (var service in approved)
         {
@@ -272,7 +331,9 @@ public class CareLogService : ICareLogService
                 AddServiceId = service.AddServiceId,
                 ServiceCode = service.Code,
                 ServiceName = service.ServiceName,
-                RegistrationSource = "Dịch vụ đã được trung tâm xác nhận"
+                RegistrationSource = "Dịch vụ đã được trung tâm xác nhận",
+                PriceAmount = service.PriceAmount,
+                PriceUnit = service.PriceUnit
             };
         }
         return result.Values.OrderBy(service => service.ServiceName).ToList();

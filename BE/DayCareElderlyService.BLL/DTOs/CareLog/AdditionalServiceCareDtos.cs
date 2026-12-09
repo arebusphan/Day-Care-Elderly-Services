@@ -12,6 +12,16 @@ public class AdditionalServiceCareDto
     public int? CareLogId { get; set; }
     public DateTime? RecordedAt { get; set; }
     public string? Notes { get; set; }
+    public decimal PriceAmount { get; set; }
+    public string PriceUnit { get; set; } = string.Empty;
+    public string? PaymentStatus { get; set; }
+    public DateTime? PaymentConfirmedAt { get; set; }
+}
+
+public class ConfirmAdditionalServicePaymentDto
+{
+    [StringLength(500)]
+    public string? Notes { get; set; }
 }
 
 public class RecordAdditionalServiceCareDto

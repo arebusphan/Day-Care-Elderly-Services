@@ -13,6 +13,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import staffAssignmentService from "../../services/staffAssignmentService";
+import centerStaffService, { type CenterStaff } from "../../services/centerStaffService";
 import { nextWorkingDay } from "../../lib/date";
 import type {
   DailySchedulePlan,
@@ -83,6 +84,10 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
   const [newStaffId, setNewStaffId] = useState<number | "">("");
   const [reassignNotes, setReassignNotes] = useState<string>("");
   const [reassigning, setReassigning] = useState<boolean>(false);
+  const [staffChangeGroup, setStaffChangeGroup] = useState<{ groupId: number; staffId: number | null; groupName: string } | null>(null);
+  const [staffOptions, setStaffOptions] = useState<CenterStaff[]>([]);
+  const [selectedReplacementStaff, setSelectedReplacementStaff] = useState<number | "">("");
+  const [savingStaffChange, setSavingStaffChange] = useState(false);
 
   // ── Fetch Plan ──────────────────────────────────────────────
   const fetchPlan = useCallback(async () => {
@@ -116,6 +121,11 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
 
   // ── Auto Assign Action ──────────────────────────────────────
   const handleAutoAssign = async () => {
+    if (plan) {
+      const statusText = plan.status === "Confirmed" ? "đã công bố" : "bản nháp";
+      const accepted = window.confirm(`Ngày ${selectedDate} đã có lịch ${statusText} với ${plan.groups.length} nhóm. Chia lại sẽ xóa toàn bộ phân công cũ và thay bằng lịch mới ở trạng thái bản nháp. Bạn có muốn tiếp tục không?`);
+      if (!accepted) return;
+    }
     setAutoAssigning(true);
     setError(null);
     try {
@@ -219,6 +229,49 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
     } finally {
       setReassigning(false);
     }
+  };
+
+  const handleOpenGroupStaffChange = async (group: DailySchedulePlan["groups"][number]) => {
+    if (!plan || !group.groupId) return;
+    setError(null);
+    try {
+      const list = await centerStaffService.getStaffList({ isActive: true, pageSize: 100 });
+      const allStaff = list.data?.items ?? [];
+      const scheduled = await Promise.all(allStaff.map(async (staff) => {
+        const schedules = await centerStaffService.getSchedules(staff.userId);
+        const day = schedules.data?.find(s => s.workDate.slice(0, 10) === selectedDate);
+        return !day || day.isWorking ? staff : null;
+      }));
+      setStaffOptions(scheduled.filter((staff): staff is CenterStaff => !!staff));
+      setSelectedReplacementStaff("");
+      setStaffChangeGroup({ groupId: group.groupId, staffId: group.staffId, groupName: group.groupName || "Nhóm" });
+    } catch {
+      setError("Không tải được danh sách nhân viên. Vui lòng thử lại.");
+    }
+  };
+
+  const handleReplaceGroupStaff = async () => {
+    if (!plan || !staffChangeGroup || !selectedReplacementStaff) return;
+    const note = plan.status === "Confirmed" ? window.prompt("Lịch đã công bố. Nhập lý do đổi staff; lịch sẽ chuyển về bản nháp và cần công bố lại:") : window.prompt("Ghi chú đổi staff (có thể để trống):") ?? "";
+    if (note === null || (plan.status === "Confirmed" && !note.trim())) return;
+    setSavingStaffChange(true);
+    try {
+      const res = await staffAssignmentService.replaceGroupStaff({ planId: plan.planId, groupId: staffChangeGroup.groupId, newStaffId: Number(selectedReplacementStaff), notes: note.trim() || undefined });
+      if (res.success && res.data) { setPlan(res.data); setStaffChangeGroup(null); setSuccessMsg(plan.status === "Confirmed" ? "Đã điều chỉnh. Lịch chuyển về bản nháp; hãy duyệt và công bố lại." : "Đã đổi nhân viên phụ trách nhóm."); }
+      else setError(res.message || "Không thể đổi nhân viên phụ trách nhóm.");
+    } catch (err: any) { setError(err?.response?.data?.message || "Không thể đổi nhân viên phụ trách nhóm."); }
+    finally { setSavingStaffChange(false); }
+  };
+
+  const handleRemoveElderly = async (elderly: ElderlyInGroup) => {
+    if (!plan) return;
+    const reason = window.prompt(plan.status === "Confirmed" ? `Lịch đã công bố. Nhập lý do gỡ ${elderly.fullName} khỏi nhóm; lịch sẽ cần công bố lại:` : `Ghi chú gỡ ${elderly.fullName} khỏi nhóm (có thể để trống):`);
+    if (reason === null || (plan.status === "Confirmed" && !reason.trim())) return;
+    try {
+      const res = await staffAssignmentService.removeElderlyFromGroup({ planId: plan.planId, elderlyId: elderly.elderlyId, notes: reason.trim() || undefined });
+      if (res.success && res.data) { setPlan(res.data); setSuccessMsg("Đã gỡ khỏi nhóm và đưa vào danh sách chưa phân công."); }
+      else setError(res.message || "Không thể gỡ người cao tuổi khỏi nhóm.");
+    } catch (err: any) { setError(err?.response?.data?.message || "Không thể gỡ người cao tuổi khỏi nhóm."); }
   };
 
   // ── Derived KPI Metrics ─────────────────────────────────────
@@ -420,7 +473,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-lg transition shadow-md shadow-emerald-200 active:scale-95 disabled:opacity-50"
             >
               <Zap size={14} className={autoAssigning ? "animate-spin" : "text-emerald-100"} />
-              {autoAssigning ? "Đang chia..." : "Tự động chia nhanh"}
+              {autoAssigning ? "Đang chia..." : plan ? "Chia lại (thay lịch cũ)" : "Tự động chia nhanh"}
             </button>
 
             <button
@@ -626,7 +679,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
               className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition border border-slate-300 inline-flex items-center gap-2 active:scale-95"
             >
               <Zap size={14} className={autoAssigning ? "animate-spin" : ""} />
-              <span>{autoAssigning ? "Đang chia..." : "⚡ Chia nhanh tại đây"}</span>
+              <span>{autoAssigning ? "Đang chia..." : plan ? "⚡ Chia lại (thay lịch cũ)" : "⚡ Chia nhanh tại đây"}</span>
             </button>
           </div>
         </div>
@@ -692,6 +745,7 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                           <p className="text-[10px] text-slate-400 truncate max-w-[180px]">
                             {group.email || group.phoneNumber || (group.staffId ? "" : "Cần phân bổ thêm staff")}
                           </p>
+                          {group.groupId && <button type="button" onClick={() => handleOpenGroupStaffChange(group)} className="mt-1 text-[10px] font-bold text-emerald-700 hover:underline">Đổi staff phụ trách nhóm</button>}
                         </div>
                       </div>
 
@@ -778,14 +832,10 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
                                 {elderly.mobilityStatus || (isSupport ? "Support" : "Normal")}
                               </span>
                               {group.staffId && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenReassignModal(elderly, group.staffId)}
-                                  className="p-1 text-slate-400 hover:text-emerald-700 hover:bg-white rounded transition opacity-80 group-hover/item:opacity-100"
-                                  title="Chuyển sang staff khác"
-                                >
-                                  <ArrowRightLeft size={13} />
-                                </button>
+                                <>
+                                  <button type="button" onClick={() => handleOpenReassignModal(elderly, group.staffId)} className="p-1 text-slate-400 hover:text-emerald-700 hover:bg-white rounded transition" title="Chuyển sang staff khác"><ArrowRightLeft size={13} /></button>
+                                  <button type="button" onClick={() => handleRemoveElderly(elderly)} className="px-1.5 py-1 text-[10px] text-rose-600 hover:bg-white rounded" title="Gỡ khỏi phân công">Gỡ</button>
+                                </>
                               )}
                             </div>
                           </div>
@@ -878,11 +928,12 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
 
               {/* Notes */}
               <div>
-                <label htmlFor="reassign-notes-input" className="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú điều chuyển (tuỳ chọn):</label>
+                <label htmlFor="reassign-notes-input" className="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú điều chuyển {plan?.status === "Confirmed" ? "(bắt buộc; lịch sẽ về bản nháp)" : "(tuỳ chọn)"}:</label>
                 <textarea
                   id="reassign-notes-input"
                   rows={2}
                   value={reassignNotes}
+                  required={plan?.status === "Confirmed"}
                   onChange={(e) => setReassignNotes(e.target.value)}
                   placeholder="Ví dụ: Đổi theo yêu cầu gia đình hoặc phân bổ ca..."
                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs resize-none"
@@ -917,6 +968,18 @@ export const ShiftCalendarView: React.FC<ShiftCalendarViewProps> = ({ onGoToPlan
           </div>
         </div>
       )}
+
+      {staffChangeGroup && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <h3 className="font-bold text-slate-900">Đổi staff phụ trách {staffChangeGroup.groupName}</h3>
+          <p className="mt-1 text-xs text-slate-500">Chỉ chọn nhân viên đang hoạt động và không có lịch nghỉ trong ngày {selectedDate}. Mỗi staff chỉ phụ trách một nhóm.</p>
+          <select value={selectedReplacementStaff} onChange={e => setSelectedReplacementStaff(e.target.value ? Number(e.target.value) : "")} className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="">-- Chọn nhân viên --</option>
+            {staffOptions.filter(s => s.userId !== staffChangeGroup.staffId && !plan?.groups.some(g => g.groupId !== staffChangeGroup.groupId && g.staffId === s.userId)).map(s => <option key={s.userId} value={s.userId}>{s.fullName} · {s.position || "Staff"}</option>)}
+          </select>
+          <div className="mt-5 flex justify-end gap-2"><button onClick={() => setStaffChangeGroup(null)} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Hủy</button><button disabled={!selectedReplacementStaff || savingStaffChange} onClick={handleReplaceGroupStaff} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{savingStaffChange ? "Đang lưu..." : "Xác nhận đổi staff"}</button></div>
+        </div>
+      </div>}
     </div>
   );
 };

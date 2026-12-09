@@ -97,6 +97,7 @@ const CareLogView: React.FC = () => {
   const [week, setWeek] = useState<ScheduleWeek | null>(null);
   const [additionalServices, setAdditionalServices] = useState<import("../../services/careLogService").AdditionalServiceCareItem[]>([]);
   const [additionalServiceNotes, setAdditionalServiceNotes] = useState<Record<number, string>>({});
+  const [confirmingAddonPayment, setConfirmingAddonPayment] = useState<number | null>(null);
   /** Hoạt động trong lịch đang được ghi (form Nhật ký / Chỉ số sẽ gắn PackageActivityId) */
   const [linkActivity, setLinkActivity] = useState<ScheduleItem | null>(null);
   const { user } = useAuth();
@@ -217,6 +218,20 @@ const CareLogView: React.FC = () => {
       await loadAdditionalServices(selectedId, date);
     } catch (err: any) { setError(errorMessage(err, "Không ghi nhận được dịch vụ bổ sung.")); }
     finally { setSaving(false); }
+  };
+
+  const confirmAddonPayment = async (service: import("../../services/careLogService").AdditionalServiceCareItem) => {
+    if (!service.careLogId) return;
+    if (!window.confirm(`Xác nhận đã nhận ${service.priceAmount.toLocaleString("vi-VN")} ₫ cho dịch vụ ${service.serviceName} của gia đình?`)) return;
+    const note = window.prompt("Ghi chú thu tiền (không bắt buộc):", "Tiền mặt tại trung tâm");
+    if (note === null) return;
+    setConfirmingAddonPayment(service.careLogId); setError(""); setNotice("");
+    try {
+      await careLogService.confirmAdditionalServicePayment(service.careLogId, note.trim() || undefined);
+      setNotice("Đã xác nhận thu tiền; khoản này được lưu trong lịch sử thanh toán.");
+      await loadAdditionalServices(selectedId, date);
+    } catch (err: any) { setError(errorMessage(err, "Không xác nhận được thanh toán.")); }
+    finally { setConfirmingAddonPayment(null); }
   };
 
   /** Bấm "Ghi" trên 1 hoạt động: mở đúng form (Chỉ số hoặc Nhật ký) đã điền sẵn loại và tên hoạt động. */
@@ -534,8 +549,9 @@ const CareLogView: React.FC = () => {
           </section>
 
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "additional" ? "" : "hidden"}`}>
-            <div><h3 className="font-semibold text-slate-800">Ghi nhận dịch vụ bổ sung</h3><p className="mt-1 text-xs text-slate-500">Chỉ hiện dịch vụ đã đăng ký trong gói hoặc đã được trung tâm xác nhận. Xe đưa đón không thuộc mục này.</p></div>
-            {additionalServices.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">Người thân chưa có dịch vụ bổ sung nào cần ghi nhận trong ngày này.</p> : <div className="mt-4 space-y-3">{additionalServices.map((service) => <article key={service.addServiceId} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-800">{service.serviceName}</h4><p className="mt-1 text-xs text-slate-500">{service.registrationSource}</p></div>{service.isRecorded ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Đã ghi nhận · {service.recordedAt ? timeLabel(service.recordedAt) : "hôm nay"}</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Chưa ghi hôm nay</span>}</div>{service.isRecorded ? service.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{service.notes}</p> : <><label className="mt-3 block text-xs font-medium text-slate-600">Ghi chú thực hiện (không bắt buộc)<textarea maxLength={1000} rows={2} value={additionalServiceNotes[service.addServiceId] ?? ""} onChange={(event) => setAdditionalServiceNotes((current) => ({ ...current, [service.addServiceId]: event.target.value }))} disabled={!isToday || !!day?.isClosed} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal disabled:bg-slate-100" placeholder="Ví dụ: đã đo đường huyết, ghi nhận chỉ số và báo gia đình…" /></label><button type="button" onClick={() => void recordAdditionalService(service.addServiceId)} disabled={saving || !isToday || !!day?.isClosed || !selectedId} className="mt-3 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{saving ? "Đang lưu…" : "Ghi nhận đã thực hiện"}</button></>}</article>)}</div>}
+            <div><h3 className="font-semibold text-slate-800">Dịch vụ bổ sung đã chọn</h3><p className="mt-1 text-xs text-slate-500">Đánh dấu khi đã sử dụng. Khoản chưa thu tiền sẽ nằm trong danh sách chờ; khi gia đình thanh toán tại trung tâm, xác nhận thu để chuyển vào lịch sử.</p></div>
+            {additionalServices.filter(service => service.isRecorded && service.paymentStatus === "Pending").length > 0 && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-bold text-amber-900">Chờ thu cuối ngày · {additionalServices.filter(service => service.isRecorded && service.paymentStatus === "Pending").length} dịch vụ</p><p className="mt-1 text-xs text-amber-800">{additionalServices.filter(service => service.isRecorded && service.paymentStatus === "Pending").map(service => service.serviceName).join(" · ")}</p></div>}
+            {additionalServices.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">Người thân chưa có dịch vụ bổ sung cần ghi nhận trong ngày này.</p> : <div className="mt-4 space-y-3">{additionalServices.map((service) => <article key={service.addServiceId} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-800">{service.serviceName}</h4><p className="mt-1 text-xs text-slate-500">{service.registrationSource} · {service.priceAmount.toLocaleString("vi-VN")} ₫ {service.priceUnit}</p></div>{!service.isRecorded ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Chưa ghi hôm nay</span> : service.paymentStatus === "Included" ? <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">Đã nằm trong hóa đơn gói</span> : service.paymentStatus === "Paid" ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Đã thu · {service.paymentConfirmedAt ? timeLabel(service.paymentConfirmedAt) : "đã xác nhận"}</span> : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Chờ thanh toán</span>}</div>{service.isRecorded ? <>{service.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{service.notes}</p>}{service.paymentStatus !== "Paid" && service.paymentStatus !== "Included" && <button type="button" onClick={() => void confirmAddonPayment(service)} disabled={confirmingAddonPayment === service.careLogId} className="mt-3 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{confirmingAddonPayment === service.careLogId ? "Đang xác nhận…" : "Xác nhận đã thu tiền"}</button>}</> : <><label className="mt-3 block text-xs font-medium text-slate-600">Ghi chú thực hiện (không bắt buộc)<textarea maxLength={1000} rows={2} value={additionalServiceNotes[service.addServiceId] ?? ""} onChange={(event) => setAdditionalServiceNotes((current) => ({ ...current, [service.addServiceId]: event.target.value }))} disabled={!isToday || !!day?.isClosed} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal disabled:bg-slate-100" placeholder="Ví dụ: đã thực hiện và báo gia đình…" /></label><button type="button" onClick={() => void recordAdditionalService(service.addServiceId)} disabled={saving || !isToday || !!day?.isClosed || !selectedId} className="mt-3 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{saving ? "Đang lưu…" : "Đánh dấu đã sử dụng"}</button></>}</article>)}</div>}
           </section>
 
           <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "journal" ? "" : "hidden"}`}>

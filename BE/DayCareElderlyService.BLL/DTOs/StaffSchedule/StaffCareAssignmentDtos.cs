@@ -186,6 +186,33 @@ public class ReassignElderlyDto
     public string? Notes { get; set; }
 }
 
+public class ReplaceGroupStaffDto
+{
+    [Required]
+    public int PlanId { get; set; }
+
+    [Required]
+    public int GroupId { get; set; }
+
+    [Required]
+    public int NewStaffId { get; set; }
+
+    [StringLength(500)]
+    public string? Notes { get; set; }
+}
+
+public class RemoveElderlyFromGroupDto
+{
+    [Required]
+    public int PlanId { get; set; }
+
+    [Required]
+    public int ElderlyId { get; set; }
+
+    [StringLength(500)]
+    public string? Notes { get; set; }
+}
+
 /// <summary>
 /// Yêu cầu xác nhận kế hoạch phân công
 /// </summary>

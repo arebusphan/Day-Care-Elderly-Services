@@ -70,6 +70,10 @@ public class StaffCareLogController : ControllerBase
     public Task<IActionResult> RecordAdditionalService(int elderlyId, [FromBody] RecordAdditionalServiceCareDto dto) =>
         RunAsync(userId => _careLogService.RecordAdditionalServiceAsync(userId, elderlyId, dto), "ghi dịch vụ bổ sung trong care log");
 
+    [HttpPost("care-logs/additional-services/{careLogId:int}/confirm-payment")]
+    public Task<IActionResult> ConfirmAdditionalServicePayment(int careLogId, [FromBody] ConfirmAdditionalServicePaymentDto dto) =>
+        RunAsync(userId => _careLogService.ConfirmAdditionalServicePaymentAsync(userId, careLogId, dto), "xác nhận thu tiền dịch vụ bổ sung");
+
     /// <summary>
     /// Ghi 1 mục care log: MEAL, HYGIENE, NAP, MOOD, ACTIVITY, NOTE
     /// </summary>

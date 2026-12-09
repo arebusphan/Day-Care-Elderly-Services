@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { billingApiService, formatCurrency } from "../../services/billingApiService";
+import { billingApiService, formatCurrency, type AdditionalServiceCharge } from "../../services/billingApiService";
 import type { InvoiceRecord } from "../../types/billing";
 import { PAYMENT_METHOD_LABEL, label } from "../../lib/labels";
 
@@ -18,6 +18,7 @@ interface BillingViewProps {
 
 export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }) => {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [addonCharges, setAddonCharges] = useState<AdditionalServiceCharge[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending" | "refund">("all");
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
@@ -29,10 +30,11 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
     const loadInvoices = async () => {
       setIsLoading(true);
       try {
-        const res = await billingApiService.getInvoices();
+        const [res, addonRes] = await Promise.all([billingApiService.getInvoices(), billingApiService.getAdditionalServiceCharges()]);
         if (res.success && res.data) {
           setInvoices(res.data);
         }
+        if (addonRes.success && addonRes.data) setAddonCharges(addonRes.data);
       } catch (err) {
         console.error("Lỗi khi tải danh sách hóa đơn:", err);
       } finally {
@@ -139,6 +141,17 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
 
 
       {actionMessage && <div role="status" className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">{actionMessage}</div>}
+
+      {addonCharges.length > 0 && <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 px-5 py-4">
+          <div><h3 className="font-bold text-amber-950">Chi phí dịch vụ bổ sung đã sử dụng</h3><p className="mt-1 text-xs text-amber-800">Các dịch vụ staff ghi nhận sẽ chờ thanh toán; sau khi trung tâm xác nhận đã thu, khoản phí được lưu trong lịch sử bên dưới.</p></div>
+          <div className="rounded-xl bg-white px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase text-amber-700">Còn chờ thanh toán</p><p className="font-black text-amber-950">{formatCurrency(addonCharges.filter(charge => charge.paymentStatus !== "Paid").reduce((sum, charge) => sum + charge.amount, 0))}</p></div>
+        </div>
+        <div className="divide-y divide-slate-100">{addonCharges.map(charge => <div key={charge.careLogId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div><p className="font-semibold text-slate-800">{charge.serviceName} <span className="font-normal text-slate-500">· {charge.elderlyName}</span></p><p className="mt-0.5 text-xs text-slate-500">Sử dụng {new Date(charge.usedAt).toLocaleString("vi-VN")}{charge.paymentStatus === "Paid" && charge.paidAt ? ` · Đã thu ${new Date(charge.paidAt).toLocaleString("vi-VN")}` : ""}{charge.paymentNote ? ` · ${charge.paymentNote}` : ""}</p></div>
+          <div className="flex items-center gap-3"><span className="font-bold text-slate-900">{formatCurrency(charge.amount)}</span><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${charge.paymentStatus === "Paid" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{charge.paymentStatus === "Paid" ? "Đã thanh toán" : "Chờ thanh toán"}</span></div>
+        </div>)}</div>
+      </section>}
 
       {/* Thanh tìm kiếm và bộ lọc */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
