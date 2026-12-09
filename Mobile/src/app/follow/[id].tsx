@@ -150,7 +150,7 @@ export default function Follow() {
   const shownIds = new Set((schedule?.items ?? []).flatMap((it) => entriesOf(it).map((e) => e.careLogId)));
   const otherNotes = allEntries.filter((e) => e.careType !== "VITALS" && !shownIds.has(e.careLogId));
   const vitals = useMemo(() => [...(health?.vitals ?? [])].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)), [health]);
-  const points = vitals.filter((e) => num(e.data?.[metric]) !== null);
+  const points = vitals.filter((e) => num(e.data?.[metric]) !== null && new Date(e.recordedAt).toDateString() === new Date().toDateString());
   const values = points.map((e) => num(e.data?.[metric])!);
   const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const outCount = points.filter((e) => levelOf(metric, e.data?.[metric]) !== "ok").length;
@@ -173,7 +173,7 @@ export default function Follow() {
           <Avatar name={name ?? "?"} size={40} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14.5 }} numberOfLines={1}>Cụ {name}</Text>
-            <Text style={s.muted}>{tab === "vitals" ? "30 ngày gần nhất" : todayLabel()}</Text>
+            <Text style={s.muted}>{todayLabel()}</Text>
           </View>
           {status && <Badge text={statusBadge[status][0]} tone={statusBadge[status][1]} />}
         </View>
@@ -220,25 +220,25 @@ export default function Follow() {
                   <View style={[s.row, { justifyContent: "space-between", alignItems: "flex-start" }]}>
                     <View>
                       <Text style={s.muted}>{meta.label}</Text>
-                      <Text style={{ fontSize: 24, fontWeight: "700", color: colors.text }}>{avg === null ? "—" : metric === "temperature" || metric === "bloodGlucose" ? avg.toFixed(1) : Math.round(avg)} <Text style={[s.muted, { fontSize: 12.5 }]}>TB 30 ngày</Text></Text>
+                      <Text style={{ fontSize: 24, fontWeight: "700", color: colors.text }}>{avg === null ? "—" : metric === "temperature" || metric === "bloodGlucose" ? avg.toFixed(1) : Math.round(avg)} <Text style={[s.muted, { fontSize: 12.5 }]}>TB hôm nay</Text></Text>
                     </View>
                     {values.length > 0 && <Badge text={outCount ? `${outCount} lần vượt ngưỡng` : "Ổn định"} tone={outCount ? "red" : "green"} />}
                   </View>
-                  {points.length === 0 ? <Text style={[s.muted, { marginTop: 12 }]}>Chưa có lần đo nào.</Text> : (
+                  {points.length === 0 ? <Text style={[s.muted, { marginTop: 12 }]}>Chưa đo hôm nay.</Text> : (
                     <>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-                        <StatBox label="Gần nhất" value={`${fmtVal(latest)} ${meta.unit}`} sub={dm(latest.recordedAt)}
+                        <StatBox label="Mới nhất" value={`${fmtVal(latest)} ${meta.unit}`} sub={timeLabel(latest.recordedAt)}
                           badge={latestLevel === "ok" ? ["Bình thường", "green"] : levelBadge(latestLevel)} />
                         <StatBox label="Cao nhất" value={`${fmtVal(highest)}`} sub={dm(highest.recordedAt)} />
                         <StatBox label="Thấp nhất" value={`${fmtVal(lowest)}`} sub={dm(lowest.recordedAt)} />
-                        <StatBox label="Số lần đo" value={String(points.length)} sub="30 ngày" />
+                        <StatBox label="Số lần đo" value={String(points.length)} sub="hôm nay" />
                       </View>
                       <Text style={[s.muted, { marginTop: 10 }]}>Bình thường: {lo}–{hi} {meta.unit}</Text>
                     </>
                   )}
                 </Card>
                 <Section title="Các lần đo" />
-                {points.length === 0 ? <Empty text="Chưa có lần đo." /> : (
+                {points.length === 0 ? <Empty text="Chưa đo hôm nay." /> : (
                   <Card style={{ paddingVertical: 4 }}>
                     {points.slice(0, 20).map((e, i, arr) => {
                       const lvl = levelOf(metric, e.data?.[metric]) ?? "ok";

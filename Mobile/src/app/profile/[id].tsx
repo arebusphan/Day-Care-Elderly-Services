@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -5,6 +6,8 @@ import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Avatar, Badge, Button, Card, Chips, colors, Field, KeyValue, Loading, Notice, s } from "@/components/ui";
 import { Sheet } from "@/components/Sheet";
+import { DateField } from "@/components/DatePicker";
+import { todayVN } from "@/lib/dates";
 import { familyMoreApi } from "@/lib/services2";
 import type { ElderlyProfile, SaveElderlyProfile } from "@/lib/types2";
 
@@ -41,11 +44,11 @@ export default function Profile() {
   const save = async () => {
     if (!form) return;
     if (!form.fullName.trim() || !form.emergencyContactName.trim() || !form.emergencyContactPhone.trim() || !form.relationship.trim()) { setError("Nhập đủ họ tên, quan hệ, người liên hệ khẩn cấp và số điện thoại."); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth)) { setError("Ngày sinh dạng YYYY-MM-DD."); return; }
+    if (!form.dateOfBirth) { setError("Chọn ngày sinh."); return; }
     if (!/^0\d{9}$/.test(form.emergencyContactPhone.trim())) { setError("Số điện thoại gồm 10 số, bắt đầu bằng 0."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
-      if (isNew) { await familyMoreApi.createProfile(form); router.back(); return; }
+      if (isNew) { await familyMoreApi.createProfile(form); goBack("/family/elderly"); return; }
       const p = await familyMoreApi.updateProfile(Number(id), form);
       setProfile(p); setForm(null); setNotice("Đã lưu hồ sơ.");
     } catch (err) { setError(err instanceof Error ? err.message : "Không lưu được hồ sơ."); }
@@ -67,7 +70,7 @@ export default function Profile() {
         {form ? (
           <Card>
             <Field label="Họ và tên" value={form.fullName} onChangeText={set("fullName")} />
-            <Field label="Ngày sinh" value={form.dateOfBirth} onChangeText={set("dateOfBirth")} placeholder="YYYY-MM-DD" />
+            <DateField label="Ngày sinh" value={form.dateOfBirth} onChange={set("dateOfBirth")} maxDate={todayVN()} yearPicker placeholder="Chọn ngày sinh" />
             <Text style={s.label}>Giới tính</Text>
             <Chips value={form.gender} onChange={set("gender")} options={[{ value: "Nam", label: "Nam" }, { value: "Nữ", label: "Nữ" }]} />
             <Text style={s.label}>Quan hệ với bạn</Text>
@@ -82,7 +85,7 @@ export default function Profile() {
             <Field label="Ghi chú y tế" value={form.medicalNotes} onChangeText={set("medicalNotes")} multiline />
             <Field label="Lưu ý chăm sóc" value={form.careNotes} onChangeText={set("careNotes")} multiline />
             <View style={s.row}>
-              <Button title="Hủy" variant="outline" onPress={() => (isNew ? router.back() : setForm(null))} style={{ flex: 1 }} />
+              <Button title="Hủy" variant="outline" onPress={() => (isNew ? goBack("/family/elderly") : setForm(null))} style={{ flex: 1 }} />
               <Button title={isNew ? "Thêm" : "Lưu"} onPress={() => void save()} loading={saving} style={{ flex: 2 }} />
             </View>
           </Card>
@@ -115,7 +118,7 @@ export default function Profile() {
         )}
       </ScrollView>
       <Sheet visible={confirmDelete} title={`Xóa hồ sơ ${profile?.fullName ?? ""}?`} message="Không xóa được nếu người thân đang có gói dịch vụ." confirmText="Xóa" danger
-        onCancel={() => setConfirmDelete(false)} onConfirm={async () => { await familyMoreApi.deleteProfile(Number(id)); setConfirmDelete(false); router.back(); }} />
+        onCancel={() => setConfirmDelete(false)} onConfirm={async () => { await familyMoreApi.deleteProfile(Number(id)); setConfirmDelete(false); goBack("/family/elderly"); }} />
     </>
   );
 }

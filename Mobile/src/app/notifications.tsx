@@ -18,6 +18,8 @@ const groupOf = (tone: Tone): Filter => tone === "red" || tone === "orange" ? "h
 /** Chọn icon + màu theo loại thông báo (đoán theo tên loại / tiêu đề) */
 const look = (n: NotificationItem): [IconName, Tone] => {
   const t = `${n.notificationType} ${n.title}`.toLowerCase();
+  if (/vitalsok/.test(t)) return ["heart-outline", "green"];
+  if (/carelog/.test(t)) return ["document-text-outline", "teal"];
   if (/incident|sự cố|té|ngã/.test(t)) return ["warning-outline", "red"];
   if (/vital|ngưỡng|huyết áp|đường huyết|alert/.test(t)) return ["heart-outline", "red"];
   if (/medication|thuốc|dose/.test(t)) return ["medkit-outline", "orange"];
@@ -33,6 +35,9 @@ type Target = "incidents" | "vitals" | "meds" | "attendance" | "shuttle" | "bill
 const targetOf = (n: NotificationItem): Target => {
   const t = `${n.notificationType} ${n.relatedEntityType ?? ""} ${n.title}`.toLowerCase();
   if (/handover|dropoff|pickup|đã đón|đã trả/.test(t)) return "shuttle";
+  // Cảnh báo chỉ số có relatedEntityType = IncidentReport nên phải xét theo loại trước, kẻo bị đưa nhầm sang tab Sự cố
+  if (/^vitals(ok)?$/i.test(n.notificationType)) return "vitals";
+  if (/^carelog$/i.test(n.notificationType)) return "home"; // mở tab "Hôm nay" có dòng nhật ký
   if (/incident|sự cố|té|ngã/.test(t)) return "incidents";
   if (/vital|ngưỡng|chỉ số|huyết áp|đường huyết|alert/.test(t) && !/medication/.test(t)) return "vitals";
   if (/medication|thuốc|dose/.test(t)) return "meds";

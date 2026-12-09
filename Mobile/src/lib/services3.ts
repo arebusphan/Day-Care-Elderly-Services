@@ -2,6 +2,7 @@
 import { api, today } from "./api";
 import type { Attendance } from "./types";
 import type {
+  AddService, FamilyAddServiceRegistration, FamilyPackageRegistration,
   CallInfo, CancellationQuote, CancellationResult, HandoverDirection, HomeHandover, MedicalSupply, PagedResult,
   PayOSResult, PayOSStatus, ScheduleWeek, ShuttleDirection, ShuttleRegistration, ShuttleToday,
 } from "./types3";
@@ -48,6 +49,13 @@ export const familyExtraApi = {
   createPayOS: (body: Record<string, unknown>) => api.post<PayOSResult>("/api/family/packages/payos/create", body),
   payOSStatus: (orderCode: number) => api.get<PayOSStatus>(`/api/family/packages/payos/status/${orderCode}`),
   cancelPayOS: (orderCode: number) => api.post<boolean>(`/api/family/packages/payos/cancel/${orderCode}`),
+
+  /** Dịch vụ bổ sung: danh mục, yêu cầu cho người thân, hủy yêu cầu (cùng endpoint với web) */
+  addServices: () => api.get<AddService[]>("/api/add-services"),
+  myPackages: () => api.get<FamilyPackageRegistration[]>("/api/family/services"),
+  addServiceRegistrations: () => api.get<FamilyAddServiceRegistration[]>("/api/family/add-service-registrations"),
+  requestAddService: (body: { serviceCode: string; elderlyId: number; requestNote?: string }) => api.post<FamilyAddServiceRegistration>("/api/family/add-service-registrations", body),
+  cancelAddService: (id: number) => api.post<FamilyAddServiceRegistration>(`/api/family/add-service-registrations/${id}/cancel`),
 
   cancellationQuote: (registrationId: number) => api.get<CancellationQuote>(`/api/family/billing/registrations/${registrationId}/cancellation-quote`),
   cancelRegistration: (registrationId: number, body: { reason?: string; refundBankName?: string; refundAccountName?: string; refundAccountNumber?: string }) =>

@@ -26,6 +26,10 @@ const VITAL_FIELDS = [
   ["bp", "Huyết áp (mmHg)", "120/80"], ["heartRate", "Nhịp tim (lần/phút)", "75"], ["bloodGlucose", "Đường huyết (mmol/L)", "6.0"],
   ["temperature", "Nhiệt độ (°C)", "36.5"], ["spO2", "SpO₂ (%)", "97"],
 ] as const;
+/** Khoảng bình thường (cùng ngưỡng BE CareLogService.Check; ngoài khoảng sẽ tạo cảnh báo) */
+const NORMAL_HINT: Record<string, string> = {
+  bp: "90–139 / 60–89", heartRate: "50–109", bloodGlucose: "3,9–11,0", temperature: "35,5–37,4", spO2: "từ 95",
+};
 
 /** Staff: care log 1 cụ hôm nay */
 export default function StaffElderly() {
@@ -358,7 +362,8 @@ export default function StaffElderly() {
                         const bad = l === "high" || l === "low";
                         return (
                           <View key={k} style={{ width: "48%", marginBottom: 12 }}>
-                            <Text style={[s.label, { fontSize: 12 }]}>{label}</Text>
+                            <Text style={[s.label, { fontSize: 12, marginBottom: 1 }]}>{label}</Text>
+                            <Text style={{ fontSize: 11.5, color: colors.ok, marginBottom: 5 }}>Bình thường: {NORMAL_HINT[k]}</Text>
                             <TextInput value={vitals[k] ?? ""} onChangeText={(v) => setVitals((cur) => ({ ...cur, [k]: v }))} keyboardType={k === "bp" ? "numbers-and-punctuation" : "decimal-pad"} placeholder={ph} placeholderTextColor={colors.faint}
                               style={[s.input, { marginBottom: 0 }, bad ? { borderColor: "#fb7185", backgroundColor: "#fff1f2", color: colors.danger, fontWeight: "700" } : null]} />
                           </View>

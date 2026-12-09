@@ -52,6 +52,22 @@ export interface PayOSResult {
 }
 export interface PayOSStatus { orderCode: number; status: "PENDING" | "PAID" | "CANCELLED" | "EXPIRED" | string; registrationCode: string; invoiceNo: string; totalAmount: number; paidAt?: string }
 
+/** Dịch vụ bổ sung (GET /api/add-services) */
+export interface AddService {
+  addServiceId: number; code: string; serviceName: string; category: string; description: string; details: string[];
+  targetAudience: string; priceNote: string; priceAmount: number; priceUnit: string;
+}
+/** Giống BE BillingService: dịch vụ tính theo ngày/lượt/suất thì nhân số buổi, còn lại tính 1 lần */
+export const addOnQuantity = (sv: Pick<AddService, "priceUnit">, days: number) => ["mỗi ngày", "mỗi lượt", "mỗi suất"].includes(sv.priceUnit) ? Math.max(days, 1) : 1;
+export interface FamilyPackageRegistration {
+  registrationId: number; registrationCode: string; elderlyId: number; elderlyName: string; packageName: string; registrationType: string;
+  startDate: string; endDate: string | null; totalAmount: number; status: string; createdAt: string;
+}
+export interface FamilyAddServiceRegistration {
+  addServiceRegistrationId: number; serviceCode: string; serviceName: string; category: string; elderlyId: number; elderlyName: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Completed" | string; requestNote: string | null; centerNote: string | null; createdAt: string; reviewedAt: string | null;
+}
+
 /** Hủy gói đã đăng ký */
 export interface CancellationQuote {
   registrationId: number; totalAmount: number; usedAmount: number; cancellationFeeAmount: number; refundAmount: number;

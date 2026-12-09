@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
@@ -11,21 +11,37 @@ const HEADER_TONES: Tone[] = ["teal", "blue", "violet", "orange", "red"];
 
 /** Gia đình › Danh sách gói dịch vụ: đầu thẻ màu, giá ngày + 2 giá tháng, dịch vụ bao gồm */
 export default function Packages() {
+  // Mở từ thẻ người thân: biết đang đăng ký cho cụ nào
+  const { elderlyId, name } = useLocalSearchParams<{ elderlyId?: string; name?: string }>();
   const [list, setList] = useState<ServicePackage[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
   const [using, setUsing] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const load = useCallback(async () => {
-    familyMoreApi.overview().then((o) => setUsing(new Set(o.members.flatMap((m) => m.packages.map((x) => x.packageName))))).catch(() => undefined);
+    familyMoreApi.overview().then((o) => setUsing(new Set(o.members.filter((m) => !elderlyId || String(m.elderlyId) === elderlyId).flatMap((m) => m.packages.map((x) => x.packageName))))).catch(() => undefined);
     try { setList((await familyMoreApi.packages()).filter((p) => p.isActive)); setError(""); }
     catch (err) { setError(err instanceof Error ? err.message : "Không tải được gói dịch vụ."); setList([]); }
-  }, []);
+  }, [elderlyId]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
       {!!error && <Notice text={error} tone="error" />}
+      {!!elderlyId && (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.primaryTint, borderColor: "#99f6e4" }}>
+          <Ionicons name="person-circle-outline" size={26} color={colors.primaryDark} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.muted}>Đang đăng ký dịch vụ cho</Text>
+            <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.primaryDark }} numberOfLines={1}>Cụ {name}</Text>
+          </View>
+          <Pressable onPress={() => router.setParams({ elderlyId: undefined, name: undefined })} hitSlop={8}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Đổi</Text></Pressable>
+        </Card>
+      )}
+      <View style={[s.row, { marginBottom: 12 }]}>
+        <Button small variant="outline" icon="albums-outline" title="Dịch vụ của tôi" onPress={() => router.push("/my-services")} style={{ flex: 1 }} />
+        <Button small variant="soft" icon="medkit-outline" title="Dịch vụ bổ sung" onPress={() => router.push("/addons")} style={{ flex: 1 }} />
+      </View>
       {!!list?.length && <Chips value={filter} onChange={setFilter} options={[{ value: "all", label: "Tất cả" }, ...list.map((p) => ({ value: String(p.packageId), label: p.packageName }))]} />}
       {list === null ? <Loading /> : list.length === 0 ? <Empty text="Chưa có gói dịch vụ." /> : list.map((p, idx) => {
         if (filter !== "all" && filter !== String(p.packageId)) return null;
@@ -64,7 +80,7 @@ export default function Packages() {
                   <Text style={{ color: colors.primaryDark, fontWeight: "600", fontSize: 13, marginTop: 8 }}>{expanded ? "Thu gọn" : "Xem chi tiết"}</Text>
                 </Pressable>
               )}
-              <Button title="Đăng ký" disabled={full} onPress={() => router.push({ pathname: "/register", params: { packageId: key } })} style={{ marginTop: 12 }} />
+              <Button title="Đăng ký" disabled={full} onPress={() => router.push({ pathname: "/register", params: { packageId: key, ...(elderlyId ? { elderlyId, name } : {}) } })} style={{ marginTop: 12 }} />
             </View>
           </Card>
         );

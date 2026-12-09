@@ -484,6 +484,14 @@ public class CareLogService : ICareLogService
         var log = NewLog(staff!, elderly!.ElderlyId, careType, dto.Description.Trim(), dto.Notes, ToJson(dto.Data), dto.IsInternal);
         log.PackageActivityId = dto.PackageActivityId;
         await _context.CareLogs.AddAsync(log);
+        // Báo gia đình khi staff ghi nhật ký (trừ ghi chú nội bộ)
+        if (!dto.IsInternal)
+        {
+            var title = isSkip ? $"Hoạt động của {elderly.FullName} được bỏ qua" : $"Nhật ký mới của {elderly.FullName}";
+            var body = dto.Description.Trim();
+            if (body.Length > 160) body = body[..160] + "…";
+            await CareLogShared.NotifyFamilyAsync(_context, elderly.ElderlyId, title, body, "CareLog", nameof(CareLog), null);
+        }
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, isSkip ? "SKIP_SCHEDULED_ACTIVITY" : "CREATE_CARE_LOG", nameof(CareLog), log.CareLogId.ToString(), new
         {
@@ -835,6 +843,14 @@ public class CareLogService : ICareLogService
                 $"Cảnh báo chỉ số của {elderly.FullName}",
                 string.Join("; ", warnings),
                 "Vitals", nameof(IncidentReport), incident.IncidentId);
+        }
+        else
+        {
+            // Chỉ số bình thường: vẫn báo gia đình biết staff đã đo
+            await CareLogShared.NotifyFamilyAsync(_context, elderly.ElderlyId,
+                $"Đã đo chỉ số cho {elderly.FullName}",
+                $"{DescribeVitals(dto)}. Các chỉ số đều bình thường.",
+                "VitalsOk", nameof(CareLog), log.CareLogId);
         }
 
         await _context.SaveChangesAsync();

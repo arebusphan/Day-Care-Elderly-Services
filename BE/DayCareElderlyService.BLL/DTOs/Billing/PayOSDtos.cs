@@ -10,6 +10,8 @@ public class PayOSSettings
     public string ApiKey { get; set; } = string.Empty;
     public string ChecksumKey { get; set; } = string.Empty;
     public string BaseUrl { get; set; } = "https://api-merchant.payos.vn";
+    /// <summary>Chỉ để test: nếu có giá trị, số tiền gửi sang PayOS luôn là số này (không đổi tổng tiền lưu trong hệ thống). Xóa/để trống khi chạy thật.</summary>
+    public long? TestAmount { get; set; }
 }
 
 public class PayOSItemDto

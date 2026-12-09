@@ -47,6 +47,7 @@ export default function FamilyElderlyList() {
               <Button small variant="outline" icon="person-outline" title="Hồ sơ" onPress={() => router.push({ pathname: "/profile/[id]", params: { id: params.id } })} style={{ flex: 1, paddingHorizontal: 6 }} />
               <Button small variant="outline" icon="calendar-outline" title="Đón & vắng" onPress={() => router.push({ pathname: "/manage/[id]", params })} style={{ flex: 1, paddingHorizontal: 6 }} />
             </View>
+            <Button small icon="pricetags-outline" title={pkg ? "Đăng ký thêm dịch vụ" : "Đăng ký dịch vụ"} onPress={() => router.push({ pathname: "/family/packages", params: { elderlyId: params.id, name: p.fullName } })} style={{ marginTop: 8 }} />
           </Card>
         );
       })}

@@ -46,6 +46,13 @@ public class PayOSService : IPayOSService
     {
         EnsureConfigured();
 
+        // Chế độ test: chỉ đổi số tiền gửi sang PayOS
+        if (_settings.TestAmount is > 0)
+        {
+            amount = _settings.TestAmount.Value;
+            items = items.Select((item, i) => new PayOSItemDto { Name = item.Name, Quantity = 1, Price = i == 0 ? amount : 0 }).ToList();
+        }
+
         var rawSignature =
             $"amount={amount}&cancelUrl={cancelUrl}&description={description}&orderCode={orderCode}&returnUrl={returnUrl}";
         var signature = ComputeHmacSha256(rawSignature, _settings.ChecksumKey);

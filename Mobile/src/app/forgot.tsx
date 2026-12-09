@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -62,7 +63,7 @@ export default function Forgot() {
         )}
       </Card>
       <View style={[s.row, { gap: 10 }]}>
-        <Button title="Quay lại" variant="outline" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Button title="Quay lại" variant="outline" onPress={() => goBack("/login")} style={{ flex: 1 }} />
         {!done && <Button title={sent ? "Đặt mật khẩu" : "Gửi mã"} onPress={() => void (sent ? reset() : send())} loading={saving} style={{ flex: 1 }} />}
       </View>
     </ScrollView>

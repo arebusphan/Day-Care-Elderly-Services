@@ -57,7 +57,9 @@ export default function RootLayout() {
         <Stack.Screen name="profile/[id]" options={{ title: "Hồ sơ người thân" }} />
         <Stack.Screen name="manage/[id]" options={{ title: "Đón, vắng & điểm danh" }} />
         <Stack.Screen name="register" options={{ title: "Đăng ký gói" }} />
-        <Stack.Screen name="invoices" options={{ title: "Hóa đơn & chi phí" }} />
+        <Stack.Screen name="addons" options={{ title: "Dịch vụ bổ sung" }} />
+        <Stack.Screen name="my-services" options={{ title: "Dịch vụ của tôi" }} />
+        <Stack.Screen name="invoices"options={{ title: "Hóa đơn & chi phí" }} />
         <Stack.Screen name="feedback" options={{ title: "Đánh giá dịch vụ" }} />
         <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
       </Stack>

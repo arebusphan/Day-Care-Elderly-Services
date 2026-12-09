@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import { router } from "expo-router";
 import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -60,7 +61,7 @@ export default function ChangePassword() {
         {done && <Notice text="Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới." />}
       </Card>
       <View style={[s.row, { gap: 10 }]}>
-        <Button title="Quay lại" variant="outline" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Button title="Quay lại" variant="outline" onPress={() => goBack("/")} style={{ flex: 1 }} />
         <Button title="Đổi mật khẩu" onPress={() => void submit()} loading={saving} style={{ flex: 1 }} />
       </View>
     </ScrollView>
