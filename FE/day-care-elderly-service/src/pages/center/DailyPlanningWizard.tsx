@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, AlertTriangle, RefreshCw,
   CheckCircle, XCircle, Clock, UserX, Loader2, Search,
   Plus, Trash2, ArrowRightLeft, ShieldCheck, HeartHandshake,
-  UserCheck2, HelpCircle
+  HelpCircle
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,8 @@ import { GROUP_TYPE_LABEL, PLAN_ATTENDANCE_LABEL, STAFF_AVAILABILITY_LABEL, labe
 
 const STEPS = [
   { id: 0, label: "1. Xác nhận\nngười đến", icon: ClipboardList, short: "1. Điểm danh" },
-  { id: 1, label: "2. Kiểm tra\nnhóm chăm sóc", icon: Users, short: "2. Xếp nhóm" },
-  { id: 2, label: "3. Xác nhận\nnhân viên", icon: UserCheck, short: "3. Nhân viên" },
+  { id: 1, label: "2. Xác nhận\nnhân viên", icon: UserCheck, short: "2. Nhân viên" },
+  { id: 2, label: "3. Kiểm tra\nnhóm chăm sóc", icon: Users, short: "3. Xếp nhóm" },
   { id: 3, label: "4. Phân công\ntự động", icon: Zap, short: "4. Phân công" },
   { id: 4, label: "5. Kiểm tra\n& công bố", icon: CheckCircle2, short: "5. Công bố" },
 ];
@@ -71,6 +71,12 @@ export const DailyPlanningWizard: React.FC = () => {
     if (!planId) return;
     const res = await dailyPlanningService.getPlanSummary(planId);
     if (res.success && res.data) setPlanSummary(res.data);
+  };
+
+  const refreshPlanning = async () => {
+    setGroupData(null);
+    setStaffData(null);
+    await refreshSummary();
   };
 
   return (
@@ -180,29 +186,30 @@ export const DailyPlanningWizard: React.FC = () => {
                 planId={planId}
                 data={attendanceData}
                 onDataLoaded={setAttendanceData}
-                onChanged={refreshSummary}
+                onChanged={refreshPlanning}
               />
             )}
             {currentStep === 1 && (
-              <Step2Groups
-                planId={planId}
-                data={groupData}
-                onDataLoaded={setGroupData}
-                onChanged={refreshSummary}
-              />
-            )}
-            {currentStep === 2 && (
               <Step3StaffAvailability
                 date={selectedDate}
                 data={staffData}
                 onDataLoaded={setStaffData}
-                onChanged={refreshSummary}
+                onChanged={refreshPlanning}
+              />
+            )}
+            {currentStep === 2 && (
+              <Step2Groups
+                planId={planId}
+                date={selectedDate}
+                data={groupData}
+                onDataLoaded={setGroupData}
+                onChanged={refreshPlanning}
               />
             )}
             {currentStep === 3 && (
               <Step4GenerateAssignment
                 planId={planId}
-                onAssigned={refreshSummary}
+                onAssigned={refreshPlanning}
               />
             )}
             {currentStep === 4 && (
@@ -210,6 +217,7 @@ export const DailyPlanningWizard: React.FC = () => {
                 planId={planId}
                 summary={planSummary}
                 onPublished={(s) => setPlanSummary(s)}
+                onGoToStep={setCurrentStep}
               />
             )}
           </div>
@@ -495,10 +503,11 @@ const Step1Attendance: React.FC<{
 
 const Step2Groups: React.FC<{
   planId: number;
+  date: string;
   data: GroupArrangementResult | null;
   onDataLoaded: (d: GroupArrangementResult) => void;
   onChanged: () => void;
-}> = ({ planId, data, onDataLoaded, onChanged }) => {
+}> = ({ planId, date, data, onDataLoaded, onChanged }) => {
   const [loading, setLoading] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -508,6 +517,8 @@ const Step2Groups: React.FC<{
   // Moving state
   const [movingElderly, setMovingElderly] = useState<GroupMemberItem | null>(null);
   const [targetGroupId, setTargetGroupId] = useState<number>(0);
+  const [availability, setAvailability] = useState<StaffAvailabilityResult | null>(null);
+  const [assigningGroupId, setAssigningGroupId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!data) {
@@ -517,6 +528,23 @@ const Step2Groups: React.FC<{
         .finally(() => setLoading(false));
     }
   }, [planId, data, onDataLoaded]);
+
+  useEffect(() => {
+    dailyPlanningService.getStaffAvailability(date).then(res => { if (res.success && res.data) setAvailability(res.data); });
+  }, [date]);
+
+  const handleAssignGroupStaff = async (groupId: number, value: string) => {
+    setAssigningGroupId(groupId);
+    const res = await dailyPlanningService.assignStaffToGroup(planId, groupId, value ? Number(value) : null);
+    if (res.success) {
+      const updated = await dailyPlanningService.getGroupArrangement(planId);
+      if (updated.success && updated.data) onDataLoaded(updated.data);
+      onChanged();
+    } else {
+      toast.error(res.message || "Không thể đổi nhân viên phụ trách nhóm.");
+    }
+    setAssigningGroupId(null);
+  };
 
   const handleCreateGroup = async () => {
     if (!newGroupName.trim()) return;
@@ -560,9 +588,9 @@ const Step2Groups: React.FC<{
     <div className="p-5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Bước 2: Kiểm tra nhóm chăm sóc</h3>
+          <h3 className="text-sm font-bold text-slate-900">Bước 3: Kiểm tra nhóm chăm sóc</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Đảm bảo danh sách người dự kiến đến được phân vào nhóm phù hợp (Bình thường: tối đa 10 người, Cần hỗ trợ: tối đa 4 người)
+            Rà soát thành viên, chuyển người giữa các nhóm và chọn trước nhân viên phụ trách. Bước 4 sẽ phân các nhóm còn lại theo nhân sự đã xác nhận ở bước 2.
           </p>
         </div>
         <button
@@ -651,11 +679,12 @@ const Step2Groups: React.FC<{
                     </div>
 
                     {/* Assigned Staff */}
-                    <div className="text-xs text-slate-500 mb-3 flex items-center gap-1.5">
-                      <UserCheck2 size={12} className={group.staffName ? "text-emerald-600" : "text-slate-400"} />
-                      <span>Nhân sự: </span>
-                      <strong className="text-slate-700">{group.staffName || "Chưa phân công"}</strong>
-                    </div>
+                    <label className="mb-3 block text-xs font-medium text-slate-600">Nhân viên phụ trách nhóm
+                      <select value={group.staffId ?? ""} disabled={assigningGroupId === group.groupId} onChange={event => void handleAssignGroupStaff(group.groupId, event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 disabled:opacity-60">
+                        <option value="">Để hệ thống phân công tự động</option>
+                        {(availability?.staff ?? []).filter(staff => staff.availability === "Working" && (group.staffId === staff.userId || !allGroups.some(other => other.groupId !== group.groupId && other.staffId === staff.userId))).map(staff => <option key={staff.userId} value={staff.userId}>{staff.fullName} · Đang đi làm</option>)}
+                      </select>
+                    </label>
 
                     {/* Member List */}
                     <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -893,7 +922,7 @@ const Step3StaffAvailability: React.FC<{
     <div className="p-5">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Bước 3: Xác nhận nhân viên đi làm</h3>
+          <h3 className="text-sm font-bold text-slate-900">Bước 2: Xác nhận nhân viên đi làm</h3>
           <p className="text-xs text-slate-500 mt-0.5">
             Xác định nhân viên nào có thể làm việc ngày mai: đi làm, nghỉ ca, nghỉ phép
           </p>
@@ -1190,7 +1219,8 @@ const Step5ReviewPublish: React.FC<{
   planId: number;
   summary: DailyPlanSummary;
   onPublished: (s: DailyPlanSummary) => void;
-}> = ({ planId, summary, onPublished }) => {
+  onGoToStep: (step: number) => void;
+}> = ({ planId, summary, onPublished, onGoToStep }) => {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1222,11 +1252,15 @@ const Step5ReviewPublish: React.FC<{
             Kiểm tra toàn bộ 4 khối thông tin kế hoạch trước khi duyệt & công bố
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => onGoToStep(1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Chỉnh tình trạng staff</button>
+          <button type="button" onClick={() => onGoToStep(2)} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Đổi staff / chỉnh nhóm / người cao tuổi</button>
         {isPublished && (
           <span className="px-3 py-1 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1.5">
             <CheckCircle2 size={14} /> ĐÃ CÔNG BỐ
           </span>
         )}
+        </div>
       </div>
 
       {error && (
@@ -1389,11 +1423,11 @@ const Step5ReviewPublish: React.FC<{
       {!isPublished ? (
         <button
           onClick={handlePublish}
-          disabled={publishing || summary.totalUnassigned > 0}
+          disabled={publishing || summary.totalUnassigned > 0 || summary.assignmentSummary.some(group => group.elderlyList.length > 0 && !group.staffId)}
           className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition shadow-sm disabled:opacity-50"
         >
           {publishing ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />}
-          {publishing ? "Đang công bố kế hoạch..." : "Duyệt & công bố kế hoạch"}
+          {publishing ? "Đang công bố kế hoạch..." : summary.assignmentSummary.some(group => group.elderlyList.length > 0 && !group.staffId) ? "Cần phân công staff cho tất cả nhóm" : "Duyệt & công bố kế hoạch"}
         </button>
       ) : (
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">

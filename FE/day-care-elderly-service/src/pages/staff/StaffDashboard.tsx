@@ -5,6 +5,7 @@ import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
 import AssignedElderlyView from "./AssignedElderlyView";
 import CareLogView from "./CareLogView";
+import AdditionalServicesView from "./AdditionalServicesView";
 import AttendanceView from "./AttendanceView";
 import MedicationPlanView from "./MedicationPlanView";
 import MedicationDoseHistoryView from "./MedicationDoseHistoryView";
@@ -23,6 +24,7 @@ export const StaffDashboard: React.FC = () => {
     { id: "assigned_elderly", label: "Danh sách người cao tuổi" },
     { id: "attendance", label: "Điểm danh" },
     { id: "carelog", label: "Carelog" },
+    { id: "additional_services", label: "Dịch vụ bổ sung & thanh toán" },
     { id: "incidents", label: "Báo cáo sự cố" },
     { id: "medical_supplies", label: "Vật tư y tế" },
     { id: "medication", label: "Kế hoạch thuốc" },
@@ -114,6 +116,8 @@ export const StaffDashboard: React.FC = () => {
                       <AssignedElderlyView />
                   ) : activeTab === "carelog" ? (
                       <CareLogView />
+                  ) : activeTab === "additional_services" ? (
+                      <AdditionalServicesView />
                   ) : activeTab === "incidents" ? (
                       <IncidentReportsView />
                   ) : activeTab === "medical_supplies" ? (

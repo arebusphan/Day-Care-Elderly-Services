@@ -171,10 +171,25 @@ public class CareLogService : ICareLogService
         var (staff, elderly, error) = await GetWritableAsync(userId, elderlyId);
         if (error != null) return ApiResponse<CareLogEntryDto>.Fail(error);
 
-        var service = (await GetRegisteredAdditionalServicesAsync(elderlyId, VietnamTime.Today))
+        var registeredService = (await GetRegisteredAdditionalServicesAsync(elderlyId, VietnamTime.Today))
             .FirstOrDefault(item => item.AddServiceId == dto.AddServiceId);
+        var registrationSource = registeredService?.RegistrationSource == "Gói dịch vụ chính"
+            ? "Gói dịch vụ chính"
+            : "Nhân viên chọn tại trung tâm";
+        var service = await _context.AddServices.AsNoTracking()
+            .Where(item => item.AddServiceId == dto.AddServiceId && item.IsActive && item.Code != "SHUTTLE")
+            .Select(item => new AdditionalServiceCareDto
+            {
+                AddServiceId = item.AddServiceId,
+                ServiceCode = item.Code,
+                ServiceName = item.ServiceName,
+                RegistrationSource = registrationSource,
+                PriceAmount = item.PriceAmount,
+                PriceUnit = item.PriceUnit
+            })
+            .FirstOrDefaultAsync();
         if (service == null)
-            return ApiResponse<CareLogEntryDto>.Fail("Dịch vụ bổ sung này chưa được đăng ký hoặc xác nhận cho người cao tuổi.");
+            return ApiResponse<CareLogEntryDto>.Fail("Dịch vụ không khả dụng trong danh mục của trung tâm.");
 
         var (from, to) = VietnamTime.DayRange(VietnamTime.Today);
         var existing = await _context.CareLogs.AsNoTracking()
@@ -233,6 +248,16 @@ public class CareLogService : ICareLogService
 
     private static decimal? ReadDecimal(JsonObject data, string key) => decimal.TryParse(data[key]?.ToString(), out var value) ? value : null;
     private static string? ReadString(JsonObject data, string key) => data[key]?.ToString();
+    private static decimal? ReadDecimal(string? data, string key)
+    {
+        try { return JsonNode.Parse(string.IsNullOrWhiteSpace(data) ? "{}" : data) is JsonObject obj ? ReadDecimal(obj, key) : null; }
+        catch (JsonException) { return null; }
+    }
+    private static string? ReadString(string? data, string key)
+    {
+        try { return JsonNode.Parse(string.IsNullOrWhiteSpace(data) ? "{}" : data) is JsonObject obj ? ReadString(obj, key) : null; }
+        catch (JsonException) { return null; }
+    }
 
     private sealed class RegisteredAdditionalServiceLine
     {
@@ -279,6 +304,7 @@ public class CareLogService : ICareLogService
             .Select(registration => new { registration.AdditionalServicesJson, registration.SelectedDatesJson })
             .ToListAsync();
         var serviceCatalog = await _context.AddServices.AsNoTracking()
+            .Where(service => service.IsActive)
             .Select(service => new { service.AddServiceId, service.Code, service.ServiceName, service.PriceAmount, service.PriceUnit })
             .ToListAsync();
         var byId = serviceCatalog.ToDictionary(service => service.AddServiceId);
@@ -334,6 +360,44 @@ public class CareLogService : ICareLogService
                 RegistrationSource = "Dịch vụ đã được trung tâm xác nhận",
                 PriceAmount = service.PriceAmount,
                 PriceUnit = service.PriceUnit
+            };
+        }
+        foreach (var service in serviceCatalog.Where(item => !string.Equals(item.Code, "SHUTTLE", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (result.ContainsKey(service.AddServiceId)) continue;
+            result[service.AddServiceId] = new AdditionalServiceCareDto
+            {
+                AddServiceId = service.AddServiceId,
+                ServiceCode = service.Code,
+                ServiceName = service.ServiceName,
+                RegistrationSource = "Danh mục dịch vụ trung tâm",
+                PriceAmount = service.PriceAmount,
+                PriceUnit = service.PriceUnit
+            };
+        }
+
+        var (dayStart, dayEnd) = VietnamTime.DayRange(date);
+        var serviceLogs = await _context.CareLogs.AsNoTracking()
+            .Where(item => item.ElderlyId == elderlyId && item.CareType == "ADDON" && item.RecordedAt >= dayStart && item.RecordedAt < dayEnd)
+            .Select(item => new { item.CareLogId, item.RecordedAt, item.Notes, item.Description, item.Data })
+            .ToListAsync();
+        foreach (var log in serviceLogs)
+        {
+            var id = ReadAddServiceId(log.Data);
+            if (!id.HasValue || result.ContainsKey(id.Value)) continue;
+            result[id.Value] = new AdditionalServiceCareDto
+            {
+                AddServiceId = id.Value,
+                ServiceName = log.Description,
+                RegistrationSource = "Lịch sử dịch vụ tại trung tâm",
+                IsRecorded = true,
+                CareLogId = log.CareLogId,
+                RecordedAt = log.RecordedAt,
+                Notes = log.Notes,
+                PriceAmount = ReadDecimal(log.Data, "PriceAmount") ?? 0,
+                PriceUnit = ReadString(log.Data, "PriceUnit") ?? string.Empty,
+                PaymentStatus = ReadPaymentStatus(log.Data),
+                PaymentConfirmedAt = ReadPaymentConfirmedAt(log.Data)
             };
         }
         return result.Values.OrderBy(service => service.ServiceName).ToList();
