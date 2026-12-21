@@ -7,12 +7,13 @@ import { Image, Linking, Pressable, RefreshControl, ScrollView, Switch, View } f
 import { Text, TextInput } from "@/components/AppText";
 import { ElderStrip } from "@/components/ElderStrip";
 import { EntryCard } from "@/components/EntryCard";
+import { IncidentsTab } from "@/components/IncidentsTab";
 import { ServicesTab } from "@/components/ServicesTab";
 import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section, shadow } from "@/components/ui";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { careTypeLabels, conditionLabels, EDITABLE_TYPES, incidentStatusLabels, incidentTypeLabels, MANUAL_TYPES, roleLabels, severityLabels, statusLabels } from "@/lib/labels";
+import { careTypeLabels, conditionLabels, EDITABLE_TYPES, MANUAL_TYPES, roleLabels, statusLabels } from "@/lib/labels";
 import { staffApi } from "@/lib/services";
 import { staffMoreApi } from "@/lib/services2";
 import { staffExtraApi } from "@/lib/services3";
@@ -21,7 +22,7 @@ import type { ScheduleWeek } from "@/lib/types3";
 import { bpLevel, entryLevel, levelBadge, levelOf } from "@/lib/vitals";
 import type { CareLogDay, Dose, Incident, ScheduleDay, ScheduleItem } from "@/lib/types";
 
-type Tab = "schedule" | "journal" | "health" | "close" | "services";
+type Tab = "schedule" | "journal" | "health" | "close" | "services" | "incidents";
 type Picked = ImagePicker.ImagePickerAsset;
 const MAX_PHOTOS = 5;
 const statusTone = { Done: "green", Skipped: "gray", Overdue: "red", Pending: "orange" } as const;
@@ -39,6 +40,7 @@ const TABS = [
   { value: "schedule", label: "Lịch", icon: "calendar-clock-outline", color: colors.primaryDark, soft: colors.primarySoft },
   { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline", color: colors.blue, soft: colors.blueSoft },
   { value: "health", label: "Chỉ số", icon: "heart-pulse", color: "#be185d", soft: "#fce7f3" },
+  { value: "incidents", label: "Sự cố", icon: "alert-outline", color: colors.danger, soft: colors.dangerSoft },
   { value: "close", label: "Chốt ngày", icon: "lock-outline", color: colors.warn, soft: colors.warnSoft },
   { value: "services", label: "Dịch vụ", icon: "receipt-text-outline", color: colors.violet, soft: colors.violetSoft },
 ] as const;
@@ -79,10 +81,6 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   // Form chỉ số
   const [vitals, setVitals] = useState<Record<string, string>>({});
   const [vitalNotes, setVitalNotes] = useState("");
-  // Form sự cố
-  const [incidentType, setIncidentType] = useState("OTHER");
-  const [incidentText, setIncidentText] = useState("");
-
   const load = useCallback(async () => {
     setError("");
     try {
@@ -192,13 +190,6 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
     return result.warnings.length ? `Đã lưu chỉ số. Cảnh báo: ${result.warnings.join("; ")}` : "Đã lưu chỉ số.";
   });
 
-  const submitIncident = () => run(async () => {
-    if (!incidentText.trim()) throw new Error("Nhập mô tả sự cố.");
-    await staffApi.createIncident(elderlyId, incidentType, incidentText.trim());
-    setIncidentText("");
-    return "Đã gửi báo cáo sự cố.";
-  });
-
   const openPhoto = (url: string) => { void Linking.openURL(url); };
 
   // ── Số liệu cho header + tab Chốt ngày ──
@@ -247,6 +238,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
             const on = tab === t.value;
             const count = t.value === "schedule" ? (schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "")
               : t.value === "journal" ? journal.length || "" : t.value === "health" ? vitalsToday.length || ""
+              : t.value === "incidents" ? openInc || ""
               : t.value === "close" ? doses.filter((d) => d.status === "Pending").length || "" : "";
             return (
               <Pressable key={t.value} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
@@ -265,7 +257,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} tone={notice.includes("Cảnh báo") || notice.includes("lỗi") ? "warn" : "ok"} />}
-        {closed && tab !== "close" && tab !== "services" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
+        {closed && tab !== "close" && tab !== "services" && tab !== "incidents" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
         {loading ? <Loading /> : (
           <>
             {tab === "schedule" && (!schedule?.packageId ? <Empty text="Cụ chưa có gói dịch vụ còn hiệu lực nên chưa có lịch." /> : schedule.items.length === 0 ? <Empty text="Hôm nay không có hoạt động theo lịch." /> : (
@@ -433,6 +425,13 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
               </>
             )}
 
+            {tab === "incidents" && (
+              <IncidentsTab incidents={incidents} name={elderName} closed={closed}
+                onReport={async (type, text) => { await staffApi.createIncident(elderlyId, type, text); setError(""); setNotice("Đã gửi báo cáo sự cố."); await load(); }}
+                onAccept={(inc) => void run(async () => { await staffApi.updateIncident(inc.incidentId, "InProgress"); return "Đã nhận xử lý sự cố."; })}
+                onResolve={(incident) => setSheet({ kind: "resolve", incident })} />
+            )}
+
             {tab === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
 
             {tab === "close" && (
@@ -481,39 +480,6 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     ))}
                   </>
                 )}
-
-                <Section title="Sự cố" />
-                {!closed && (
-                  <Card style={{ padding: 12, marginBottom: 8 }}>
-                    <Chips value={incidentType} onChange={setIncidentType} options={[
-                      { value: "OTHER", label: "Sự cố khác" }, { value: "FALL", label: "Ngã" }, { value: "STROKE", label: "Nghi đột quỵ (khẩn)" }, { value: "LOST", label: "Mất dấu (khẩn)" },
-                    ]} />
-                    <Field label="Mô tả" value={incidentText} onChangeText={setIncidentText} multiline />
-                    <Button title="Báo sự cố" icon="warning-outline" variant="dangerOutline" onPress={() => void submitIncident()} loading={saving} />
-                  </Card>
-                )}
-                {incidents.map((inc) => (
-                  <Card key={inc.incidentId} style={{ padding: 12, marginBottom: 8, ...stripe(inc.status === "Resolved" ? colors.faint : colors.danger) }}>
-                    <View style={[s.row, { gap: 12, alignItems: "flex-start" }]}>
-                      <IconTile icon="warning-outline" tone={inc.status === "Resolved" ? "gray" : "red"} size={36} iconSize={18} />
-                      <View style={{ flex: 1 }}>
-                        <View style={[s.row, { justifyContent: "space-between" }]}>
-                          <Text style={{ fontWeight: "700", color: colors.text, flex: 1 }}>{incidentTypeLabels[inc.incidentType] ?? inc.incidentType}</Text>
-                          <Badge text={incidentStatusLabels[inc.status] ?? inc.status} tone={inc.status === "Resolved" ? "green" : inc.status === "InProgress" ? "orange" : "red"} />
-                        </View>
-                        <Text style={s.muted}>Mức {(severityLabels[inc.severity] ?? inc.severity).toLowerCase()} · {timeLabel(inc.occurredAt)} {dmLabel(inc.occurredAt)}</Text>
-                        <Text style={{ marginTop: 4, color: colors.text, fontSize: 13.5 }}>{inc.description}</Text>
-                        {!!inc.resolutionNotes && <Text style={[s.muted, { marginTop: 4 }]}>Kết quả: {inc.resolutionNotes}</Text>}
-                        {inc.status !== "Resolved" && (
-                          <View style={[s.row, { marginTop: 8, gap: 8 }]}>
-                            {inc.status === "Open" && <Button small title="Nhận xử lý" variant="outline" onPress={() => void run(async () => { await staffApi.updateIncident(inc.incidentId, "InProgress"); return "Đã nhận xử lý sự cố."; })} />}
-                            <Button small title="Đã xử lý" onPress={() => setSheet({ kind: "resolve", incident: inc })} />
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  </Card>
-                ))}
 
                 {closed ? <Notice tone="info" icon="lock-closed-outline" text={`Care log hôm nay đã chốt${day?.closedBy ? ` bởi ${day.closedBy}` : ""}. Gia đình đã nhận nhật ký ngày.`} /> : (
                   <>
