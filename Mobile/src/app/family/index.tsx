@@ -3,7 +3,8 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
-import { Avatar, Badge, Card, colors, Empty, Hero, Loading, Notice, QuickActions, s, Section, TimelineItem, type Tone } from "@/components/ui";
+import { GreenHeader } from "@/components/GreenHeader";
+import { Avatar, Badge, Card, colors, Empty, Loading, Notice, Progress, QuickActions, s, Section, TimelineItem, type Tone } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { familyApi } from "@/lib/services";
@@ -23,11 +24,11 @@ const daysLeft = (end: string | null) => {
   return d >= 0 ? d : null;
 };
 const today = () => {
-  const d = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  const d = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit" });
   return d.charAt(0).toUpperCase() + d.slice(1);
 };
 
-/** Gia đình › Tổng quan (bản Figma): header gradient, thẻ cụ đè lên header, lối tắt, chỉ số hôm nay, dòng thời gian */
+/** Gia đình › Tổng quan: đầu trang xanh chọn cụ, thẻ cụ, sự cố, lối tắt, hoạt động và chỉ số hôm nay */
 export default function FamilyOverviewScreen() {
   const { user } = useAuth();
   const [data, setData] = useState<FamilyOverview | null>(null);
@@ -74,27 +75,35 @@ export default function FamilyOverviewScreen() {
     })),
   ];
   const doneIdx = timeline.findIndex((x) => x.state !== "done");
-  const shownTimeline = timeline.slice(Math.max(0, (doneIdx < 0 ? timeline.length : doneIdx) - 2)).slice(0, 4);
+  const shownTimeline = timeline.slice(Math.max(0, (doneIdx < 0 ? timeline.length : doneIdx) - 2)).slice(0, 3);
+
+  const chip = (on: boolean) => ({ borderRadius: 99, paddingHorizontal: 13, paddingVertical: 5, backgroundColor: on ? "#fff" : "rgba(255,255,255,0.2)" });
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-      <Hero name={`${lastName(user?.fullName) || "bạn"} 👋`} unread={data?.unreadNotifications} onBell={() => router.push("/notifications")} bottomSpace={30}>
-        <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 13, marginTop: 14 }}>{today()}</Text>
-        {members.length > 1 && (
-          <View style={[s.row, { marginTop: 10, flexWrap: "wrap" }]}>
-            {members.map((x) => {
-              const on = x.elderlyId === m?.elderlyId;
-              return (
-                <Pressable key={x.elderlyId} onPress={() => setSelected(String(x.elderlyId))} style={{ borderRadius: 99, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: on ? "#fff" : "rgba(255,255,255,0.22)" }}>
-                  <Text style={{ fontSize: 12.5, fontWeight: "600", color: on ? colors.primaryDark : "#fff" }}>Cụ {lastName(x.fullName)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-      </Hero>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <GreenHeader top={today()} title={`Chào ${lastName(user?.fullName) || "bạn"}`}
+        right={(
+          <Pressable accessibilityRole="button" accessibilityLabel="Thông báo" onPress={() => router.push("/notifications")} hitSlop={8} style={{ padding: 6 }}>
+            <Ionicons name="notifications-outline" size={23} color="#fff" />
+            {!!data?.unreadNotifications && <View style={{ position: "absolute", top: 5, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: "#fb7185" }} />}
+          </Pressable>
+        )}>
+        <View style={[s.row, { marginTop: 10, flexWrap: "wrap" }]}>
+          {members.map((x) => {
+            const on = x.elderlyId === m?.elderlyId;
+            return (
+              <Pressable key={x.elderlyId} onPress={() => setSelected(String(x.elderlyId))} style={chip(on)}>
+                <Text style={{ fontSize: 12.5, fontWeight: "600", color: on ? colors.primaryDark : "#fff" }}>Cụ {lastName(x.fullName)}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: "new" } })} style={chip(false)}>
+            <Text style={{ fontSize: 12.5, fontWeight: "600", color: "#fff" }}>+ Thêm</Text>
+          </Pressable>
+        </View>
+      </GreenHeader>
 
-      <View style={{ paddingHorizontal: 16, marginTop: -16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 90 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {pendingHandovers.map((h) => (
           <Pressable key={h.handoverId} onPress={() => router.push({ pathname: "/manage/[id]", params: { id: String(h.elderlyId), name: h.elderlyName, tab: "shuttle" } })}>
@@ -104,49 +113,57 @@ export default function FamilyOverviewScreen() {
         ))}
         {!data ? (error ? null : <Card><Loading /></Card>) : !m ? <Card><Empty text="Chưa có hồ sơ người thân." /></Card> : (
           <>
-            {/* Thẻ người thân đè lên header */}
-            <Pressable onPress={() => router.push({ pathname: "/follow/[id]", params: params! })}>
-              <Card style={{ borderRadius: 20 }}>
-                <View style={[s.row, { gap: 12 }]}>
-                  <Avatar name={m.fullName} size={54} />
-                  <View style={{ flex: 1 }}>
-                    <View style={[s.row, { justifyContent: "space-between" }]}>
-                      <Text style={{ fontSize: 16.5, fontWeight: "700", color: colors.text, flex: 1 }} numberOfLines={1}>Cụ {m.fullName}</Text>
-                      <Badge text={statusText} tone={statusTone[m.status]} />
-                    </View>
-                    <Text style={[s.muted, { marginTop: 4 }]} numberOfLines={1}>
-                      {[person?.age ? `${person.age} tuổi` : person?.relationship, pkg ? `Gói ${pkg.packageName}` : "Chưa có gói"].filter(Boolean).join(" · ")}
-                    </Text>
-                  </View>
+            <Card>
+              <Pressable onPress={() => router.push({ pathname: "/follow/[id]", params: params! })} style={[s.row, { gap: 12 }]}>
+                <Avatar name={m.fullName} size={50} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16.5, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {m.fullName}</Text>
+                  <Text style={[s.muted, { marginTop: 3 }]} numberOfLines={2}>
+                    {[person?.age ? `${person.age} tuổi` : person?.relationship, pkg ? `Gói ${pkg.packageName}` : "Chưa có gói", left !== null ? `còn ${left} ngày` : null].filter(Boolean).join(" · ")}
+                  </Text>
                 </View>
-                <View style={[s.row, { justifyContent: "space-between", marginTop: 12, backgroundColor: colors.primaryTint, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }]}>
-                  <Pressable onPress={() => router.push("/family/packages")} hitSlop={6}>
-                    <Text style={s.muted}>Gói còn hiệu lực</Text>
-                    <Text style={{ fontSize: 20, fontWeight: "700", color: colors.primaryDark }}>{left !== null ? `${left} ngày` : pkg ? "Dài hạn" : "—"}</Text>
-                  </Pressable>
-                  <Pressable onPress={() => openFollow("today")} hitSlop={6} style={{ alignItems: "flex-end" }}>
-                    <Text style={s.muted}>Hoạt động hôm nay</Text>
-                    <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{plan?.requiredCount ? `${plan.doneCount}/${plan.requiredCount} việc xong` : "Chưa có lịch"}</Text>
-                  </Pressable>
-                </View>
-                {m.openIncidents.length > 0 && (
-                  <Pressable onPress={() => openFollow("incidents")} hitSlop={6} style={[s.row, { gap: 6, marginTop: 10 }]}>
-                    <Ionicons name="warning-outline" size={15} color={colors.danger} />
-                    <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.danger, flex: 1 }}>{m.openIncidents.length} sự cố đang xử lý</Text>
-                    <Ionicons name="chevron-forward" size={15} color={colors.danger} />
-                  </Pressable>
-                )}
-              </Card>
-            </Pressable>
+              </Pressable>
+              <View style={[s.row, { justifyContent: "space-between", marginTop: 10 }]}>
+                <Badge text={statusText} tone={statusTone[m.status]} />
+                <Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: params!.id } })} hitSlop={8}>
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>Hồ sơ ›</Text>
+                </Pressable>
+              </View>
+            </Card>
 
-            <View style={{ marginTop: 4 }}>
+            {m.openIncidents.length > 0 && (
+              <Pressable onPress={() => openFollow("incidents")}>
+                <Card style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#fef2f2", borderColor: "#fecaca" }}>
+                  <Ionicons name="warning-outline" size={18} color={colors.danger} />
+                  <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "700", color: colors.danger }}>{m.openIncidents.length} sự cố đang xử lý</Text>
+                  <Ionicons name="chevron-forward" size={17} color={colors.danger} />
+                </Card>
+              </Pressable>
+            )}
+
+            <Card style={{ paddingBottom: 0 }}>
               <QuickActions items={[
                 { icon: "pulse-outline", label: "Theo dõi", tone: "teal", onPress: () => router.push({ pathname: "/follow/[id]", params: params! }) },
-                { icon: "calendar-outline", label: "Đón & vắng", tone: "orange", onPress: () => router.push({ pathname: "/manage/[id]", params: params! }) },
+                { icon: "bus-outline", label: "Đón & vắng", tone: "orange", onPress: () => router.push({ pathname: "/manage/[id]", params: params! }) },
                 { icon: "document-text-outline", label: "Hóa đơn", tone: "blue", onPress: () => router.push("/invoices") },
                 { icon: "star-outline", label: "Đánh giá", tone: "pink", onPress: () => router.push({ pathname: "/feedback", params: { id: String(m.elderlyId) } }) },
               ]} />
-            </View>
+            </Card>
+
+            <Section title="Hôm nay của cụ" action="Nhật ký" onAction={() => openFollow("today")} />
+            <Card>
+              {!!plan?.requiredCount && (
+                <View style={{ marginBottom: 12, gap: 6 }}>
+                  <Text style={s.muted}>{plan.doneCount}/{plan.requiredCount} việc xong</Text>
+                  <Progress value={plan.doneCount} total={plan.requiredCount} />
+                </View>
+              )}
+              {shownTimeline.length === 0 ? <Text style={s.muted}>Chưa có hoạt động hôm nay.</Text> : shownTimeline.map((it, i, arr) => (
+                <Pressable key={it.key} onPress={() => openFollow("today")}>
+                  <TimelineItem strong last={i === arr.length - 1} time={it.time} title={it.title} sub={it.sub} state={it.state} badge={<Badge text={it.badge[0]} tone={it.badge[1]} />} />
+                </Pressable>
+              ))}
+            </Card>
 
             <Section title="Chỉ số hôm nay" action="Xem tất cả" onAction={() => openFollow("vitals")} />
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
@@ -169,18 +186,9 @@ export default function FamilyOverviewScreen() {
               </Card>
               </Pressable>
             </View>
-
-            <Section title="Hôm nay của cụ" action="Nhật ký" onAction={() => openFollow("today")} />
-            <Card>
-              {shownTimeline.length === 0 ? <Text style={s.muted}>Chưa có hoạt động hôm nay.</Text> : shownTimeline.map((it, i, arr) => (
-                <Pressable key={it.key} onPress={() => openFollow("today")}>
-                  <TimelineItem strong last={i === arr.length - 1} time={it.time} title={it.title} sub={it.sub} state={it.state} badge={<Badge text={it.badge[0]} tone={it.badge[1]} />} />
-                </Pressable>
-              ))}
-            </Card>
           </>
         )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }

@@ -12,8 +12,8 @@ export const greenStackHeader = {
 } as const;
 
 /** Khối đầu trang xanh: dòng phụ trên, tiêu đề, dòng phụ dưới, phần bên phải */
-export function GreenHeader({ top, title, sub, right, safe = true, onPressTitle }: {
-  top?: string; title: string; sub?: string; right?: ReactNode; safe?: boolean; onPressTitle?: () => void;
+export function GreenHeader({ top, title, sub, right, safe = true, onPressTitle, children }: {
+  top?: string; title: string; sub?: string; right?: ReactNode; safe?: boolean; onPressTitle?: () => void; children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -26,6 +26,7 @@ export function GreenHeader({ top, title, sub, right, safe = true, onPressTitle 
         </Pressable>
         {right}
       </View>
+      {children}
     </View>
   );
 }

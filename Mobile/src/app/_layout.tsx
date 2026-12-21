@@ -21,11 +21,13 @@ function AuthGuard() {
   return null;
 }
 
-/** Staff có thanh đầu xanh nên chữ thanh trạng thái màu trắng ở các màn đó */
+/** Màn có thanh đầu xanh nên chữ thanh trạng thái màu trắng ở các màn đó */
 function AppStatusBar() {
   const { user } = useAuth();
   const first = useSegments()[0] as string | undefined;
-  const green = !!user?.roles.includes("Staff") && ["staff", "care", "elder", "staff-messages", "notifications"].includes(first ?? "");
+  const green = user?.roles.includes("Staff")
+    ? ["staff", "care", "elder", "staff-messages", "notifications"].includes(first ?? "")
+    : !!user && ["family", "family-elderly", "family-messages"].includes(first ?? "");
   return <StatusBar style={green ? "light" : "dark"} />;
 }
 
@@ -64,6 +66,8 @@ export default function RootLayout() {
         <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
         <Stack.Screen name="elder/[id]" options={{ title: "Hồ sơ cụ", ...greenStackHeader }} />
         <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
+        <Stack.Screen name="family-elderly" options={{ title: "Người thân của tôi", ...greenStackHeader }} />
+        <Stack.Screen name="family-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
         <Stack.Screen name="password" options={{ title: "Đổi mật khẩu" }} />
         <Stack.Screen name="profile/[id]" options={{ title: "Hồ sơ người thân" }} />
         <Stack.Screen name="manage/[id]" options={{ title: "Đón, vắng & điểm danh" }} />

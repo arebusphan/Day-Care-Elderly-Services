@@ -8,7 +8,7 @@ import { Text } from "./AppText";
 import { colors } from "./ui";
 
 /** Bong bóng chat nổi ở góc phải, thay cho tab Tin nhắn; số đỏ = tin chưa đọc */
-export function ChatBubble() {
+export function ChatBubble({ href = "/staff-messages" }: { href?: "/staff-messages" | "/family-messages" }) {
   const path = usePathname();
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -17,7 +17,7 @@ export function ChatBubble() {
     return onChatMessage(load);
   }, [path]);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Tin nhắn, ${unread} chưa đọc` : "Tin nhắn"} onPress={() => router.push("/staff-messages")}
+    <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Tin nhắn, ${unread} chưa đọc` : "Tin nhắn"} onPress={() => router.push(href)}
       style={{ position: "absolute", right: 16, bottom: 82 + (Platform.OS === "ios" ? 12 : 0), width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", shadowColor: "#0f172a", shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <Ionicons name="chatbubble-ellipses" size={26} color="#fff" />
       {unread > 0 && (

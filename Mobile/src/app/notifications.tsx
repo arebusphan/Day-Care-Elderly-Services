@@ -98,7 +98,7 @@ export default function Notifications() {
     }
     if (role !== "family") return;
     if (target === "billing") { router.push("/invoices"); return; }
-    if (target === "messages") { router.push("/family/messages"); return; }
+    if (target === "messages") { router.push("/family-messages"); return; }
     // Tìm cụ được nhắc tên trong thông báo; không thấy thì lấy cụ đầu tiên
     const text = fold(`${n.title} ${n.message}`);
     const who = elderly.find((e) => text.includes(fold(e.fullName))) ?? elderly[0];

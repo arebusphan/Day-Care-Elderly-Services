@@ -40,9 +40,9 @@ const NORMAL_HINT: Record<string, string> = {
 
 /** 3 tab; Chỉ số và Dịch vụ nằm trong Ghi nhận, Chốt ngày là nút ở đầu trang */
 const TABS = [
-  { value: "schedule", label: "Việc hôm nay", icon: "calendar-clock-outline" },
-  { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline" },
-  { value: "incidents", label: "Sự cố", icon: "alert-outline" },
+  { value: "schedule", label: "Việc hôm nay", icon: "calendar-clock-outline", fg: "#2563eb", bg: "#dbeafe" },
+  { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline", fg: "#d97706", bg: "#fef3c7" },
+  { value: "incidents", label: "Sự cố", icon: "alert-outline", fg: "#dc2626", bg: "#fee2e2" },
 ] as const;
 
 /** Staff: care log 1 cụ hôm nay. key = id để đổi cụ thì form được làm mới, tránh ghi nhầm cụ */
@@ -238,7 +238,9 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
             return (
               <Pressable key={t.value} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
                 style={{ flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 10, backgroundColor: on ? colors.primaryDark : "transparent" }}>
-                <MaterialCommunityIcons name={t.icon} size={20} color={on ? "#fff" : colors.muted} />
+                <View style={{ width: 30, height: 30, borderRadius: 9, marginBottom: 2, alignItems: "center", justifyContent: "center", backgroundColor: t.bg }}>
+                  <MaterialCommunityIcons name={t.icon} size={19} color={t.fg} />
+                </View>
                 <Text style={{ fontSize: 11.5, fontWeight: "600", color: on ? "#fff" : colors.muted }} numberOfLines={1}>{t.label}{count}</Text>
               </Pressable>
             );

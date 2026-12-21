@@ -48,7 +48,7 @@ export default function Profile() {
     if (!/^0\d{9}$/.test(form.emergencyContactPhone.trim())) { setError("Số điện thoại gồm 10 số, bắt đầu bằng 0."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
-      if (isNew) { await familyMoreApi.createProfile(form); goBack("/family/elderly"); return; }
+      if (isNew) { await familyMoreApi.createProfile(form); goBack("/family-elderly"); return; }
       const p = await familyMoreApi.updateProfile(Number(id), form);
       setProfile(p); setForm(null); setNotice("Đã lưu hồ sơ.");
     } catch (err) { setError(err instanceof Error ? err.message : "Không lưu được hồ sơ."); }
@@ -85,7 +85,7 @@ export default function Profile() {
             <Field label="Ghi chú y tế" value={form.medicalNotes} onChangeText={set("medicalNotes")} multiline />
             <Field label="Lưu ý chăm sóc" value={form.careNotes} onChangeText={set("careNotes")} multiline />
             <View style={s.row}>
-              <Button title="Hủy" variant="outline" onPress={() => (isNew ? goBack("/family/elderly") : setForm(null))} style={{ flex: 1 }} />
+              <Button title="Hủy" variant="outline" onPress={() => (isNew ? goBack("/family-elderly") : setForm(null))} style={{ flex: 1 }} />
               <Button title={isNew ? "Thêm" : "Lưu"} onPress={() => void save()} loading={saving} style={{ flex: 2 }} />
             </View>
           </Card>
@@ -118,7 +118,7 @@ export default function Profile() {
         )}
       </ScrollView>
       <Sheet visible={confirmDelete} title={`Xóa hồ sơ ${profile?.fullName ?? ""}?`} message="Không xóa được nếu người thân đang có gói dịch vụ." confirmText="Xóa" danger
-        onCancel={() => setConfirmDelete(false)} onConfirm={async () => { await familyMoreApi.deleteProfile(Number(id)); setConfirmDelete(false); goBack("/family/elderly"); }} />
+        onCancel={() => setConfirmDelete(false)} onConfirm={async () => { await familyMoreApi.deleteProfile(Number(id)); setConfirmDelete(false); goBack("/family-elderly"); }} />
     </>
   );
 }
