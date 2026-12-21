@@ -1,13 +1,15 @@
 import * as ImagePicker from "expo-image-picker";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image, Linking, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput } from "@/components/AppText";
 import { ElderStrip } from "@/components/ElderStrip";
 import { EntryCard } from "@/components/EntryCard";
+import { ServicesTab } from "@/components/ServicesTab";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section, shadow } from "@/components/ui";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, incidentStatusLabels, incidentTypeLabels, MANUAL_TYPES, roleLabels, severityLabels, statusLabels } from "@/lib/labels";
@@ -19,7 +21,7 @@ import type { ScheduleWeek } from "@/lib/types3";
 import { bpLevel, entryLevel, levelBadge, levelOf } from "@/lib/vitals";
 import type { CareLogDay, Dose, Incident, ScheduleDay, ScheduleItem } from "@/lib/types";
 
-type Tab = "schedule" | "journal" | "health" | "close";
+type Tab = "schedule" | "journal" | "health" | "close" | "services";
 type Picked = ImagePicker.ImagePickerAsset;
 const MAX_PHOTOS = 5;
 const statusTone = { Done: "green", Skipped: "gray", Overdue: "red", Pending: "orange" } as const;
@@ -34,10 +36,11 @@ const NORMAL_HINT: Record<string, string> = {
 
 /** Mỗi tab một màu (giống web) */
 const TABS = [
-  { value: "schedule", label: "Lịch", icon: "calendar-outline", color: colors.primaryDark, soft: colors.primarySoft },
-  { value: "journal", label: "Ghi nhận", icon: "create-outline", color: colors.blue, soft: colors.blueSoft },
-  { value: "health", label: "Chỉ số", icon: "heart-outline", color: "#be185d", soft: "#fce7f3" },
-  { value: "close", label: "Chốt ngày", icon: "lock-closed-outline", color: colors.warn, soft: colors.warnSoft },
+  { value: "schedule", label: "Lịch", icon: "calendar-clock-outline", color: colors.primaryDark, soft: colors.primarySoft },
+  { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline", color: colors.blue, soft: colors.blueSoft },
+  { value: "health", label: "Chỉ số", icon: "heart-pulse", color: "#be185d", soft: "#fce7f3" },
+  { value: "close", label: "Chốt ngày", icon: "lock-outline", color: colors.warn, soft: colors.warnSoft },
+  { value: "services", label: "Dịch vụ", icon: "receipt-text-outline", color: colors.violet, soft: colors.violetSoft },
 ] as const;
 /** Viền trái theo trạng thái */
 const stripe = (color: string) => ({ borderLeftWidth: 4, borderLeftColor: color });
@@ -103,7 +106,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
   const closed = !!day?.isClosed;
   const vitalsToday = (day?.entries ?? []).filter((e) => e.careType === "VITALS").reverse();
-  const journal = [...(day?.entries ?? [])].reverse();
+  const journal = (day?.entries ?? []).filter((e) => e.careType !== "ADDON").reverse();
 
   // ── Ghi từ lịch ──
   const startRecording = (item: ScheduleItem) => {
@@ -227,25 +230,33 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
       <Stack.Screen options={{ title: "Chăm sóc" }} />
       <View style={{ backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 }}>
         <ElderStrip currentId={elderlyId} />
-        <View style={[s.row, { gap: 10, marginBottom: 8 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Xem hồ sơ cụ" onPress={() => router.push({ pathname: "/elder/[id]", params: { id } })} style={[s.row, { gap: 10, marginBottom: 8 }]}>
           <Avatar name={elderName || "?"} size={40} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }} numberOfLines={1}>Cụ {elderName}</Text>
             <Text style={[s.muted, member?.allergies ? { color: colors.danger } : null]} numberOfLines={1}>
               {member?.allergies ? `Dị ứng: ${member.allergies}` : schedule?.packageName ? `Gói ${schedule.packageName}` : `${day?.entries.length ?? 0} ghi nhận hôm nay`}
             </Text>
+            {!!schedule?.chronicConditions.length && <View style={[s.row, { marginTop: 3 }]}><Badge text={schedule.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", ")} tone="orange" /></View>}
           </View>
-          {!!schedule?.chronicConditions.length && <Badge text={schedule.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", ")} tone="orange" />}
           {!!day && <Badge text={closed ? "Đã chốt" : "Có mặt"} tone={closed ? "gray" : "green"} />}
-        </View>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9, ...shadow }}>
           {TABS.map((t) => {
             const on = tab === t.value;
+            const count = t.value === "schedule" ? (schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "")
+              : t.value === "journal" ? journal.length || "" : t.value === "health" ? vitalsToday.length || ""
+              : t.value === "close" ? doses.filter((d) => d.status === "Pending").length || "" : "";
             return (
-              <Pressable key={t.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
-                style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 10, backgroundColor: on ? t.color : t.soft }}>
-                <Ionicons name={t.icon} size={17} color={on ? "#fff" : t.color} />
-                <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: "700", marginTop: 2, color: on ? "#fff" : t.color }}>{t.label}</Text>
+              <Pressable key={t.value} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
+                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: on ? t.color : t.soft }}>
+                <MaterialCommunityIcons name={t.icon} size={21} color={on ? "#fff" : t.color} />
+                {count !== "" && (
+                  <View style={{ position: "absolute", top: -5, right: -6, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, alignItems: "center" }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.muted }}>{count}</Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -254,7 +265,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} tone={notice.includes("Cảnh báo") || notice.includes("lỗi") ? "warn" : "ok"} />}
-        {closed && tab !== "close" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
+        {closed && tab !== "close" && tab !== "services" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
         {loading ? <Loading /> : (
           <>
             {tab === "schedule" && (!schedule?.packageId ? <Empty text="Cụ chưa có gói dịch vụ còn hiệu lực nên chưa có lịch." /> : schedule.items.length === 0 ? <Empty text="Hôm nay không có hoạt động theo lịch." /> : (
@@ -421,6 +432,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                 })}
               </>
             )}
+
+            {tab === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
 
             {tab === "close" && (
               <>

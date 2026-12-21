@@ -73,6 +73,8 @@ export interface ElderlyInGroup {
   gender: string | null;
   mobilityStatus: string;
   careNotes: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
 }
 export interface MyGroup { groupName?: string; groupType?: string; elderlyList: ElderlyInGroup[] }
 
