@@ -110,6 +110,12 @@ export interface Incident {
   reportedByName: string;
   status: string;
   resolutionNotes: string | null;
+  resolvedAt?: string | null;
+  medicalDecision?: string | null;
+  medicalDecisionLabel?: string | null;
+  decisionNotes?: string | null;
+  hospitalName?: string | null;
+  photoUrls?: string[];
 }
 export interface VitalsResult { entry: CareLogEntry; warnings: string[] }
 

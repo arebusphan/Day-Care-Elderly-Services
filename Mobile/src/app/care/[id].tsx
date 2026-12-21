@@ -429,7 +429,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
               <IncidentsTab incidents={incidents} name={elderName} closed={closed}
                 onReport={async (type, text) => { await staffApi.createIncident(elderlyId, type, text); setError(""); setNotice("Đã gửi báo cáo sự cố."); await load(); }}
                 onAccept={(inc) => void run(async () => { await staffApi.updateIncident(inc.incidentId, "InProgress"); return "Đã nhận xử lý sự cố."; })}
-                onResolve={(incident) => setSheet({ kind: "resolve", incident })} />
+                onResolve={(incident) => setSheet({ kind: "resolve", incident })}
+                onSaved={async (message) => { setError(""); setNotice(message); await load(); }} />
             )}
 
             {tab === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
