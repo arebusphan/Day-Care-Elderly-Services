@@ -12,7 +12,7 @@ import IncidentsTab from "./carelog/IncidentsTab";
 import CareLogDialogs from "./carelog/CareLogDialogs";
 
 /** Trang Nhật ký chăm sóc của staff: ghép danh sách cụ, hồ sơ cụ và các tab. Logic nằm ở carelog/useCareLog.ts */
-const CareLogView: React.FC = () => {
+const CareLogView: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const c = useCareLog();
   const { date, setDate, error, notice } = c;
 
@@ -36,7 +36,7 @@ const CareLogView: React.FC = () => {
         <JournalTab c={c} />
         <VitalsTab c={c} />
         <MedicationTab c={c} />
-        <IncidentsTab c={c} />
+        <IncidentsTab c={c} onOpenReports={onNavigate ? () => onNavigate("incidents") : undefined} />
       </div>
 
       <CareLogDialogs c={c} />

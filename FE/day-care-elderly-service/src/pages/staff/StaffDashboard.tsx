@@ -115,7 +115,7 @@ export const StaffDashboard: React.FC = () => {
                   ) : activeTab === "assigned_elderly" ? (
                       <AssignedElderlyView />
                   ) : activeTab === "carelog" ? (
-                      <CareLogView />
+                      <CareLogView onNavigate={setActiveTab} />
                   ) : activeTab === "additional_services" ? (
                       <AdditionalServicesView />
                   ) : activeTab === "incidents" ? (

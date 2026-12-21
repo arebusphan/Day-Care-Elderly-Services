@@ -43,6 +43,8 @@ interface Props {
   onChanged: (updated: IncidentReport) => void;
   onEdit?: (incident: IncidentReport) => void;
   defaultTab?: "handling" | "supplies" | "photos";
+  /** Chỉ xem: khóa mọi ô nhập và ẩn các nút ghi dữ liệu */
+  readOnly?: boolean;
 }
 
 const errMsg = (err: unknown, fallback: string) =>
@@ -60,7 +62,7 @@ const severityItems = Object.entries(INCIDENT_SEVERITY_LABEL).map(([value, label
 const decisionOptions = Object.entries(MEDICAL_DECISION_LABEL) as [MedicalDecision, string][];
 
 /** Chi tiết sự cố: xử lý & chọn Bác sĩ duyệt chuyển viện, vật tư đã dùng + phí riêng, ảnh */
-export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, defaultTab = "handling" }: Props) {
+export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, defaultTab = "handling", readOnly = false }: Props) {
   const { user } = useAuth();
 
   const [status, setStatus] = useState<IncidentStatus>("Open");
@@ -393,6 +395,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
           </TabsList>
 
           <TabsContent value="handling" className="grid gap-3 pt-2">
+            <fieldset disabled={readOnly} className="contents">
             {/* KHỐI QUYẾT ĐỊNH CHUYỂN VIỆN (BÁC SĨ DUYỆT) */}
             <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -488,7 +491,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
                 />
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className={`flex justify-end gap-2 ${readOnly ? "hidden" : ""}`}>
                 <Button
                   type="button"
                   size="sm"
@@ -555,6 +558,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
               <Label htmlFor="inc-resolution">Kết quả xử lý</Label>
               <Textarea id="inc-resolution" rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} />
             </div>
+            </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button
                 type="button"
@@ -565,7 +569,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
               >
                 <Printer className="size-4" /> In phiếu chuyển viện
               </Button>
-              <div className="flex gap-2">
+              <div className={`flex gap-2 ${readOnly ? "hidden" : ""}`}>
                 {onEdit && (
                   <Button variant="outline" onClick={() => onEdit(incident)}>
                     Sửa thông tin chung
@@ -597,6 +601,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
             ) : (
               <p className="text-xs text-muted-foreground">Chưa ghi vật tư nào cho sự cố này.</p>
             )}
+            {!readOnly && <>
             <Separator />
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-60 flex-1 space-y-1.5">
@@ -648,6 +653,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
                 </div>
               </div>
             )}
+            </>}
           </TabsContent>
 
           <TabsContent value="photos" className="space-y-3 pt-2">
@@ -662,11 +668,11 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
                 ))}
               </div>
             )}
-            <Label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-normal">
+            {!readOnly && <Label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-normal">
               {uploading ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
               Tải ảnh lên (jpg, png, webp ≤ 5MB)
               <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadPhotos(e.target.files)} />
-            </Label>
+            </Label>}
           </TabsContent>
         </Tabs>
 
