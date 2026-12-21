@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import React, { useCallback, useEffect, useState } from "react";
 import shuttleService, { DIRECTION_LABEL, SHUTTLE_STATUS } from "../../services/shuttleService";
 import type { ShuttleRegistration, ShuttleToday } from "../../services/shuttleService";
@@ -30,8 +31,8 @@ const CenterShuttleView: React.FC = () => {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const [all, t] = await Promise.all([shuttleService.list(), shuttleService.today()]);
@@ -44,6 +45,7 @@ const CenterShuttleView: React.FC = () => {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["attendance"], () => load(true));
 
   const review = async (r: ShuttleRegistration, approve: boolean) => {
     const note = (notes[r.registrationId] ?? "").trim();

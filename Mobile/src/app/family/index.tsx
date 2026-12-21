@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -48,6 +49,7 @@ export default function FamilyOverviewScreen() {
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được."); }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useLiveRefresh(["attendance", "incidents", "health", "notification"], load);
 
   const members = data?.members ?? [];
   const m = members.find((x) => String(x.elderlyId) === selected) ?? members[0];

@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -34,6 +35,7 @@ export default function StaffMedication() {
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được danh sách cụ."); setPeople([]); }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useLiveRefresh(["health"], load);
 
   const give = async (d: Dose) => {
     setBusy(d.medicationRecordId); setError(""); setNotice("");

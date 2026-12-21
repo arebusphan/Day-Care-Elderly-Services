@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -35,6 +36,7 @@ export default function Invoices() {
     catch (err) { setError(err instanceof Error ? err.message : "Không tải được hóa đơn."); setList([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["health"], load);
 
   const all = list ?? [];
   const year = new Date().getFullYear();

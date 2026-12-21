@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import attendanceService from "../../services/attendanceService";
 import { DROPOFF_STATUS } from "../../services/attendanceService";
@@ -46,8 +47,8 @@ const AttendanceView: React.FC = () => {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const [all, group] = await Promise.all([
@@ -68,6 +69,7 @@ const AttendanceView: React.FC = () => {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useLiveRefresh(["attendance"], () => reload(true));
 
   const byElderly = useMemo(() => new Map(attendance.map((item) => [item.elderlyId, item])), [attendance]);
 

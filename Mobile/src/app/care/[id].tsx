@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -92,6 +93,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
     finally { setLoading(false); }
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["health", "incidents", "attendance"], load);
   useEffect(() => { staffMoreApi.overview().then(setOverview).catch(() => undefined); }, []);
   useEffect(() => { staffExtraApi.week(elderlyId).then(setWeek).catch(() => setWeek(null)); }, [elderlyId, day?.entries.length]);
 

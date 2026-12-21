@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,7 @@ export function CenterOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
   useEffect(() => {
     load();
   }, []);
+  useLiveRefresh(["attendance", "incidents", "health"], load);
 
   if (!data) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{loading ? "Đang tải..." : "Chưa có dữ liệu."}</p>;

@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import React, { useCallback, useEffect, useState } from "react";
 import shuttleService, { DIRECTION_LABEL, SHUTTLE_STATUS } from "../../services/shuttleService";
 import type { ShuttleDirection, ShuttleRegistration } from "../../services/shuttleService";
@@ -25,6 +26,7 @@ const FamilyShuttlePanel: React.FC<Props> = ({ elderly }) => {
     catch (err) { setError(apiErrorMessage(err, "Không tải được đăng ký đưa đón.")); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["attendance"], load);
 
   // Đăng ký hiện hành của từng cụ (đang chờ / đã duyệt), không có thì đăng ký gần nhất
   const currentOf = (id: number) =>

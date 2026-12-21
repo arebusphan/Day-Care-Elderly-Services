@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../../services/useLiveRefresh";
 import React, { useEffect, useMemo, useState } from "react";
 import careLogService from "../../../services/careLogService";
 import type { CareLogDay, CareLogEntry, DoseRecord, StaffElderlyToday, StaffIncident } from "../../../services/careLogService";
@@ -139,6 +140,8 @@ export function useCareLog() {
     } catch (err: any) { setError(errorMessage(err, "Không xác nhận được thanh toán.")); }
     finally { setConfirmingAddonPayment(null); }
   };
+
+  useLiveRefresh(["health", "incidents", "attendance"], () => refreshDay().catch(() => undefined));
 
   /** Bấm "Ghi" trên 1 hoạt động: mở đúng form (Chỉ số hoặc Nhật ký) đã điền sẵn loại và tên hoạt động. */
   const startRecording = (item: ScheduleItem) => {

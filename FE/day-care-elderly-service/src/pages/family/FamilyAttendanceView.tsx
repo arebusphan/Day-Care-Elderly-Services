@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import elderlyService from "../../services/elderlyService";
 import type { ElderlyProfileDto } from "../../types/elderly";
@@ -42,6 +43,7 @@ const FamilyAttendanceView: React.FC = () => {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useLiveRefresh(["attendance"], () => reload(true));
 
   useEffect(() => {
     const timer = window.setInterval(() => void reload(true), 60_000);

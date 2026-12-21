@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardCheck, History, Loader2, RefreshCw, Search } from "lucide-react";
@@ -35,8 +36,8 @@ export function CenterAttendanceView() {
   const [history, setHistory] = useState<AttendanceItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  const load = async (d = date) => {
-    setLoading(true);
+  const load = async (d = date, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       setItems(await attendanceService.getByDate(d));
     } catch (err) {
@@ -51,6 +52,7 @@ export function CenterAttendanceView() {
     load(date);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
+  useLiveRefresh(["attendance"], () => load(date, true));
 
   const openHistory = async (a: AttendanceItem) => {
     setHistoryOf(a);

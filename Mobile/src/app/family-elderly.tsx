@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
@@ -20,6 +21,7 @@ export default function FamilyElderlyList() {
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được hồ sơ người thân."); setPeople([]); }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useLiveRefresh(["attendance"], load);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>

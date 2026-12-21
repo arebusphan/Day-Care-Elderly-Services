@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useLiveRefresh } from "../../services/useLiveRefresh";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import elderlyService from "../../services/elderlyService";
 import familyCareLogService from "../../services/familyCareLogService";
 import type { CareLogDay } from "../../services/careLogService";
@@ -53,6 +54,8 @@ const FamilyHealthHistoryView: React.FC = () => {
   const [profiles, setProfiles] = useState<ElderlyProfileDto[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [days, setDays] = useState(30);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const loadedKey = useRef("");
   const [timeline, setTimeline] = useState<CareLogDay[]>([]);
   const [health, setHealth] = useState<HealthHistory | null>(null);
   const [incidents, setIncidents] = useState<FamilyIncident[]>([]);
@@ -84,7 +87,10 @@ const FamilyHealthHistoryView: React.FC = () => {
   useEffect(() => {
     if (selectedId === null) return;
     let cancelled = false;
-    setLoading(true);
+    // Tải lại do có dữ liệu mới thì giữ nội dung đang xem, không hiện "đang tải"
+    const key = `${selectedId}-${days}`;
+    if (loadedKey.current !== key) setLoading(true);
+    loadedKey.current = key;
     setError("");
     Promise.all([
       familyCareLogService.getTimeline(selectedId, days),
@@ -106,7 +112,8 @@ const FamilyHealthHistoryView: React.FC = () => {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [selectedId, days]);
+  }, [selectedId, days, refreshTick]);
+  useLiveRefresh(["health", "incidents"], () => setRefreshTick((value) => value + 1));
 
   // Gom mọi nguồn theo ngày: ngày có nhật ký, có liều thuốc hoặc có sự cố đều hiện trong danh sách.
   const dayRows = useMemo<DayRow[]>(() => {

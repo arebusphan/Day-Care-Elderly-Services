@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
@@ -16,10 +17,14 @@ export function MeScreen({ extra }: { extra: Item[] }) {
   const [unread, setUnread] = useState(0);
   const [group, setGroup] = useState("");
   const isStaff = !!user?.roles.includes("Staff");
-  useFocusEffect(useCallback(() => {
+  const loadUnread = useCallback(() => {
     accountApi.notifications(true, 1).then((r) => setUnread(r.unreadCount)).catch(() => setUnread(0));
+  }, []);
+  useLiveRefresh(["notification"], loadUnread);
+  useFocusEffect(useCallback(() => {
+    loadUnread();
     if (isStaff) staffMoreApi.overview().then((o) => setGroup(o.group?.groupName ?? "")).catch(() => setGroup(""));
-  }, [isStaff]));
+  }, [isStaff, loadUnread]));
 
   const notice: Item = { label: "Thông báo", icon: "notifications-outline", href: "/notifications", value: unread ? `${unread} mới` : undefined, tone: "orange" };
   const password: Item = { label: "Đổi mật khẩu", icon: "lock-closed-outline", href: "/password", tone: "violet" };

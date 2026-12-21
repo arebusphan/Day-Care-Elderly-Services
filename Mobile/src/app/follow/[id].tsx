@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -123,6 +124,7 @@ export default function Follow() {
     finally { setLoading(false); }
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["health", "incidents", "attendance"], load);
 
   const allEntries: CareLogEntry[] = useMemo(() => timeline.flatMap((d) => d.entries)
     .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)), [timeline]);

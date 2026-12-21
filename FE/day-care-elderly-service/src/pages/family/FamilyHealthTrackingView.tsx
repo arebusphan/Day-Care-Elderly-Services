@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import React, { useEffect, useMemo, useState } from "react";
 import elderlyService from "../../services/elderlyService";
 import familyCareLogService from "../../services/familyCareLogService";
@@ -112,6 +113,7 @@ const FamilyHealthTrackingView: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [selectedId]);
 
+  useLiveRefresh(["health", "incidents"], () => setRefreshTick((value) => value + 1));
 
   const selected = useMemo(
     () => profiles.find((person) => person.elderlyId === selectedId) ?? null,

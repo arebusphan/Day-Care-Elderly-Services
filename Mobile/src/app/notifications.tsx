@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -74,6 +75,7 @@ export default function Notifications() {
     catch (err) { setError(err instanceof Error ? err.message : "Không tải được thông báo."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["notification"], load);
   useEffect(() => {
     if (role === "family") familyApi.elderly().then(setElderly).catch(() => setElderly([]));
   }, [role]);

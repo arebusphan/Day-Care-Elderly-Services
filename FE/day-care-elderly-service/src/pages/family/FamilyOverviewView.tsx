@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Activity, AlertTriangle, HeartPulse, Loader2, Package, Pill, RefreshCw } from "lucide-react";
@@ -38,6 +39,7 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
     const id = window.setInterval(load, 60_000);
     return () => window.clearInterval(id);
   }, []);
+  useLiveRefresh(["attendance", "incidents", "health"], load);
 
   if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">{loading ? "Đang tải..." : "Chưa có dữ liệu."}</p>;
 

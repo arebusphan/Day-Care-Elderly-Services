@@ -4,11 +4,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { onNotification } from "../services/chatHub";
 import notificationService from "../services/notificationService";
 import type { NotificationItem } from "../services/notificationService";
 import { formatDateTimeVN } from "../lib/date";
 
-/** Job nhắc thuốc ở BE chạy mỗi phút → poll cùng nhịp */
+/** Thông báo mới được đẩy qua SignalR; poll chỉ để dự phòng khi mất kết nối */
 const POLL_MS = 60_000;
 
 export function NotificationBell() {
@@ -35,7 +36,8 @@ export function NotificationBell() {
     setLoading(true);
     load();
     const id = window.setInterval(load, POLL_MS);
-    return () => window.clearInterval(id);
+    const off = onNotification(load);
+    return () => { window.clearInterval(id); off(); };
   }, [load]);
 
   const markRead = async (n: NotificationItem) => {

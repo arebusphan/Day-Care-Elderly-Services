@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
@@ -36,6 +37,7 @@ export function ShuttleTab({ elderlyId, onMessage }: { elderlyId: number; onMess
     } catch (err) { onMessage(err instanceof Error ? err.message : "Không tải được thông tin đưa đón.", "error"); setHandovers([]); }
   }, [elderlyId, onMessage]);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["attendance"], load);
 
   const confirm = async (h: HomeHandover) => {
     setSaving(true);

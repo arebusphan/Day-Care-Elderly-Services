@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -45,6 +46,7 @@ export default function Manage() {
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được dữ liệu."); setPickups([]); }
   }, [elderlyId]);
   useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["attendance"], load);
   useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
 
   const savePickup = async () => {

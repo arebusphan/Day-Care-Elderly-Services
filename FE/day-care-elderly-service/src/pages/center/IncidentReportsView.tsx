@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../../services/useLiveRefresh";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -193,6 +194,7 @@ export function IncidentReportsView() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveRefresh(["incidents"], load);
 
   useEffect(() => {
     loadDefinitions();

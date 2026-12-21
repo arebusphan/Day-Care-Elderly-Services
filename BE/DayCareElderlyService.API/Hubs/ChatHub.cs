@@ -16,6 +16,7 @@ public class ChatHub : Hub
     public const string Path = "/hubs/chat";
     public const string MessageReceived = "messageReceived";
     public const string ManagersGroup = "managers";
+    public const string StaffGroup = "staff";
 
     public static string UserGroup(int userId) => $"user-{userId}";
 
@@ -28,6 +29,9 @@ public class ChatHub : Hub
         if (Context.User?.IsInRole("Center") == true || Context.User?.IsInRole("CenterManager") == true
             || Context.User?.IsInRole("Admin") == true)
             await Groups.AddToGroupAsync(Context.ConnectionId, ManagersGroup);
+
+        if (Context.User?.IsInRole("Staff") == true)
+            await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
 
         await base.OnConnectedAsync();
     }

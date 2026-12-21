@@ -16,6 +16,9 @@ type Listener = (e: MessageEvent) => void;
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5075";
 const listeners = new Set<Listener>();
+const notificationListeners = new Set<() => void>();
+export type DataTopic = "incidents" | "attendance" | "health";
+const dataListeners = new Set<(topics: DataTopic[]) => void>();
 let connection: HubConnection | null = null;
 let starting: { conn: HubConnection; promise: Promise<void> } | null = null;
 let stopTimer: number | null = null;
@@ -32,6 +35,8 @@ function build(): HubConnection {
     .configureLogging(LogLevel.Warning)
     .build();
   conn.on("messageReceived", (e: MessageEvent) => listeners.forEach((l) => l(e)));
+  conn.on("notificationCreated", () => notificationListeners.forEach((l) => l()));
+  conn.on("dataChanged", (topics: DataTopic[]) => dataListeners.forEach((l) => l(topics)));
   return conn;
 }
 
@@ -57,19 +62,34 @@ async function ensureStarted(): Promise<void> {
 
 /** Nghe tin nhắn mới. Trả về hàm hủy; hủy hết người nghe thì (sau 1 giây) đóng kết nối. */
 export function onChatMessage(listener: Listener): () => void {
-  listeners.add(listener);
+  return subscribe(listeners, listener);
+}
+
+/** Có thông báo mới cho mình (BE chỉ gửi tín hiệu, nội dung lấy lại qua API). Trả về hàm hủy. */
+export function onNotification(listener: () => void): () => void {
+  return subscribe(notificationListeners, listener);
+}
+
+/** Dữ liệu vừa đổi (chỉ có tên chủ đề, nội dung lấy lại qua API). Trả về hàm hủy. */
+export function onDataChanged(listener: (topics: DataTopic[]) => void): () => void {
+  return subscribe(dataListeners, listener);
+}
+
+function subscribe<T>(set: Set<T>, listener: T): () => void {
+  set.add(listener);
   if (stopTimer !== null) {
     window.clearTimeout(stopTimer);
     stopTimer = null;
   }
   void ensureStarted();
   return () => {
-    listeners.delete(listener);
-    if (listeners.size > 0) return;
+    set.delete(listener);
+    const idle = () => listeners.size === 0 && notificationListeners.size === 0 && dataListeners.size === 0;
+    if (!idle()) return;
     // Chờ một chút: React (StrictMode) / đổi tab hay gỡ rồi gắn lại ngay, tránh đóng–mở liên tục
     stopTimer = window.setTimeout(() => {
       stopTimer = null;
-      if (listeners.size === 0 && connection) {
+      if (idle() && connection) {
         const c = connection;
         connection = null;
         void c.stop();

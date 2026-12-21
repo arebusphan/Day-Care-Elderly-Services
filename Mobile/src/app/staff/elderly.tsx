@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -63,6 +64,7 @@ export default function StaffHome() {
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useLiveRefresh(["attendance", "incidents", "notification"], load);
 
   const checkIn = async (person: ElderlyInGroup) => {
     setBusy(person.elderlyId); setError(""); setNotice("");
