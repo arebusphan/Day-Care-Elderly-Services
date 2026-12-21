@@ -7,6 +7,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
+import { staffMoreApi } from "@/lib/services2";
 import { staffApi } from "@/lib/services";
 import { staffExtraApi } from "@/lib/services3";
 import type { Attendance, ElderlyInGroup, MyGroup, PickupPerson } from "@/lib/types";
@@ -25,10 +26,12 @@ export default function StaffHome() {
   const [shuttle, setShuttle] = useState<Map<number, ShuttleToday>>(new Map());
   const [handovers, setHandovers] = useState<HomeHandover[]>([]);
   const [presentCount, setPresentCount] = useState<number | null>(null);
+  const [unread, setUnread] = useState(0);
   const [handover, setHandover] = useState<{ person: ElderlyInGroup; direction: HandoverDirection } | null>(null);
 
   const load = useCallback(async () => {
     setError("");
+    staffMoreApi.overview().then((o) => setUnread(o.unreadNotifications)).catch(() => undefined);
     try {
       const [g, a, sh, ho, pr] = await Promise.all([
         staffApi.myGroup(), staffApi.attendance(),
@@ -78,13 +81,21 @@ export default function StaffHome() {
     await load();
   };
   useLayoutEffect(() => {
-    navigation.setOptions({ headerRight: () => people.length ? <Text style={{ marginRight: 16, fontSize: 13, fontWeight: "600", color: colors.muted }}>{hereCount}/{people.length} có mặt</Text> : null });
-  }, [navigation, hereCount, people.length]);
+    navigation.setOptions({ headerRight: () => (
+      <View style={[s.row, { gap: 12, marginRight: 16 }]}>
+        {people.length > 0 && <Text style={{ fontSize: 13, fontWeight: "600", color: colors.muted }}>{hereCount}/{people.length} có mặt</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Thông báo, ${unread} mới` : "Thông báo"} hitSlop={8} onPress={() => router.push("/notifications")}>
+          <Ionicons name="notifications-outline" size={23} color={colors.text} />
+          {unread > 0 && <View style={{ position: "absolute", top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger }} />}
+        </Pressable>
+      </View>
+    ) });
+  }, [navigation, hereCount, people.length, unread]);
   const open = (p: ElderlyInGroup) => router.push({ pathname: "/care/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         <ColorFilter value={filter} onChange={setFilter} items={[
           { value: "all", label: `Tất cả ${people.length}`, color: colors.primaryDark, soft: colors.primarySoft },
           { value: "waiting", label: `Chưa đến ${waiting}`, color: colors.warn, soft: colors.warnSoft },

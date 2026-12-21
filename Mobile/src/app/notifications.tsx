@@ -89,7 +89,7 @@ export default function Notifications() {
     const target = targetOf(n);
     if (role === "staff") {
       if (target === "meds") router.push("/staff/medication");
-      else if (target === "messages") router.push("/staff/messages");
+      else if (target === "messages") router.push("/staff-messages");
       else if (target === "supplies") router.push("/supplies");
       else if (target === "requests") router.push("/schedule");
       else if (target === "incidents" || target === "vitals" || target === "attendance" || target === "shuttle") router.push("/staff/elderly");

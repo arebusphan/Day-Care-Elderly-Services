@@ -51,7 +51,7 @@ export default function StaffMedication() {
   }, [navigation, given, mine.length]);
   const plan = (p: ElderlyInGroup) => router.push({ pathname: "/medication/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
       <ColorFilter value={filter} onChange={setFilter} items={[
         { value: "all", label: "Tất cả", color: colors.primaryDark, soft: colors.primarySoft },
         { value: "late", label: `Quá giờ ${count("late")}`, color: colors.danger, soft: colors.dangerSoft },

@@ -53,6 +53,7 @@ export default function RootLayout() {
         <Stack.Screen name="medication/[id]" options={{ title: "Kế hoạch thuốc" }} />
         <Stack.Screen name="schedule" options={{ title: "Lịch & đơn nghỉ" }} />
         <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
+        <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn" }} />
         <Stack.Screen name="password" options={{ title: "Đổi mật khẩu" }} />
         <Stack.Screen name="profile/[id]" options={{ title: "Hồ sơ người thân" }} />
         <Stack.Screen name="manage/[id]" options={{ title: "Đón, vắng & điểm danh" }} />

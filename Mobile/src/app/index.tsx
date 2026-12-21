@@ -10,7 +10,7 @@ export default function Index() {
   if (!ready) return <Loading />;
   if (!user) return <Redirect href="/login" />;
   const role = roleOf(user);
-  if (role === "staff") return <Redirect href="/staff" />;
+  if (role === "staff") return <Redirect href="/staff/elderly" />;
   if (role === "family") return <Redirect href="/family" />;
   return (
     <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}>

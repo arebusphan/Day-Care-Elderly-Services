@@ -10,12 +10,13 @@ type IconName = React.ComponentProps<typeof Ionicons>["name"];
 export type TabDef = { name: string; title: string; icon: IconName; headerTitle?: string; headerShown?: boolean };
 
 /** Thanh tab dưới dùng chung cho Staff và Gia đình; sai vai trò thì về màn điều hướng. */
-export function RoleTabs({ role, tabs }: { role: MobileRole; tabs: TabDef[] }) {
+export function RoleTabs({ role, tabs, overlay }: { role: MobileRole; tabs: TabDef[]; overlay?: React.ReactNode }) {
   const { user, ready } = useAuth();
   if (!ready) return <Loading />;
   if (!user) return <Redirect href="/login" />;
   if (roleOf(user) !== role) return <Redirect href="/" />;
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
@@ -48,5 +49,7 @@ export function RoleTabs({ role, tabs }: { role: MobileRole; tabs: TabDef[] }) {
         />
       ))}
     </Tabs>
+    {overlay}
+    </View>
   );
 }
