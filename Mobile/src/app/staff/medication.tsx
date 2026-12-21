@@ -1,24 +1,26 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { Avatar, Badge, Button, Card, colors, Empty, Loading, Notice, s, Segments } from "@/components/ui";
+import { ColorFilter } from "@/components/ColorFilter";
+import { Avatar, Badge, Button, Card, colors, Empty, Loading, Notice, s, Section } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
 import { staffMoreApi } from "@/lib/services2";
 import type { Dose, ElderlyInGroup } from "@/lib/types";
 
-type Part = "morning" | "noon" | "afternoon";
-const partOf = (iso: string): Part => { const h = new Date(iso).getHours(); return h < 11 ? "morning" : h < 14 ? "noon" : "afternoon"; };
-const doseTone = (d: Dose) => d.status === "Given" ? "green" : d.status === "Pending" ? (new Date(d.scheduledAt).getTime() < Date.now() ? "red" : "orange") : "gray";
-const doseText = (d: Dose) => d.status === "Pending" && new Date(d.scheduledAt).getTime() < Date.now() ? "Quá giờ" : d.statusLabel || d.status;
+type Filter = "all" | "late" | "waiting" | "done";
+const isLate = (d: Dose) => d.status === "Pending" && new Date(d.scheduledAt).getTime() < Date.now();
+const kindOf = (d: Dose): Exclude<Filter, "all"> => d.status !== "Pending" ? "done" : isLate(d) ? "late" : "waiting";
+const ORDER = { late: 0, waiting: 1, done: 2 } as const;
+const doseTone = (d: Dose) => d.status === "Given" ? "green" : d.status === "Pending" ? (isLate(d) ? "red" : "orange") : "gray";
+const doseText = (d: Dose) => isLate(d) ? "Quá giờ" : d.statusLabel || d.status;
 
-/** Staff › Thuốc (bản Figma): liều hôm nay theo buổi, nút Cho uống (đỏ khi quá giờ), lối vào kế hoạch thuốc */
+/** Staff › Thuốc (bản Figma): liều hôm nay lọc theo trạng thái (quá giờ lên đầu), nút Cho uống, lối vào kế hoạch thuốc */
 export default function StaffMedication() {
   const [people, setPeople] = useState<ElderlyInGroup[] | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
-  const [part, setPart] = useState<Part>(partOf(new Date().toISOString()));
+  const [filter, setFilter] = useState<Filter>("all");
   const [closed, setClosed] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -38,41 +40,55 @@ export default function StaffMedication() {
     catch (err) { setError(err instanceof Error ? err.message : "Không ghi được liều thuốc."); }
     finally { setBusy(null); }
   };
-  const inPart = (p: ElderlyInGroup) => doses.filter((d) => d.elderlyId === p.elderlyId && partOf(d.scheduledAt) === part);
-  const sorted = [...(people ?? [])].sort((a, b) => Number(inPart(b).length > 0) - Number(inPart(a).length > 0));
+  const nameOf = new Map((people ?? []).map((p) => [p.elderlyId, p.fullName]));
+  const mine = doses.filter((d) => nameOf.has(d.elderlyId)).sort((a, b) => ORDER[kindOf(a)] - ORDER[kindOf(b)] || a.scheduledAt.localeCompare(b.scheduledAt));
+  const count = (k: Exclude<Filter, "all">) => mine.filter((d) => kindOf(d) === k).length;
+  const shown = filter === "all" ? mine : mine.filter((d) => kindOf(d) === filter);
+  const given = mine.filter((d) => d.status === "Given").length;
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerRight: () => mine.length ? <Text style={{ marginRight: 16, fontSize: 13, fontWeight: "600", color: colors.muted }}>{given}/{mine.length} đã uống</Text> : null });
+  }, [navigation, given, mine.length]);
   const plan = (p: ElderlyInGroup) => router.push({ pathname: "/medication/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-      <Segments value={part} onChange={setPart} items={[{ value: "morning", label: "Sáng" }, { value: "noon", label: "Trưa" }, { value: "afternoon", label: "Chiều" }]} />
-      <View style={{ height: 12 }} />
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+      <ColorFilter value={filter} onChange={setFilter} items={[
+        { value: "all", label: "Tất cả", color: colors.primaryDark, soft: colors.primarySoft },
+        { value: "late", label: `Quá giờ ${count("late")}`, color: colors.danger, soft: colors.dangerSoft },
+        { value: "waiting", label: `Chờ ${count("waiting")}`, color: colors.warn, soft: colors.warnSoft },
+        { value: "done", label: `Xong ${count("done")}`, color: colors.ok, soft: colors.okSoft },
+      ]} />
       {!!error && <Notice text={error} tone="error" />}
       {!!notice && <Notice text={notice} />}
-      {people === null ? <Loading /> : people.length === 0 ? <Empty text="Hôm nay chưa có phân công." /> : sorted.map((p) => {
-        const mine = inPart(p).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-        return (
-          <Card key={p.elderlyId}>
-            <Pressable onPress={() => plan(p)} style={[s.row, { gap: 10 }]}>
-              <Avatar name={p.fullName} size={34} />
-              <Text style={{ flex: 1, fontWeight: "700", fontSize: 15, color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
-              <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Kế hoạch ›</Text>
-            </Pressable>
-            {mine.length === 0 ? <Text style={[s.muted, { marginTop: 8 }]}>Không có liều trong buổi này.</Text> : mine.map((d) => (
-              <View key={d.medicationRecordId} style={[s.row, { gap: 10, backgroundColor: "#f8fafc", borderRadius: 12, padding: 10, marginTop: 8 }]}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="medkit-outline" size={17} color={colors.primaryDark} />
-                </View>
+      {people === null ? <Loading /> : people.length === 0 ? <Empty text="Hôm nay chưa có phân công." /> : (
+        <>
+          {shown.length === 0 ? <Empty text="Không có liều nào." /> : shown.map((d) => (
+            <Card key={d.medicationRecordId} style={{ padding: 10, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: d.status === "Given" ? colors.ok : d.status !== "Pending" ? colors.faint : isLate(d) ? colors.danger : "#d97706" }}>
+              <View style={[s.row, { gap: 10 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: "700", fontSize: 13.5, color: colors.text }}>{timeLabel(d.scheduledAt)} · {d.medicationName}</Text>
-                  <Text style={[s.muted, { fontSize: 12.5 }]}>{d.dosage}{d.instructions ? ` · ${d.instructions}` : ""}</Text>
+                  <Text style={[s.muted, { fontSize: 12.5 }]}>Cụ {nameOf.get(d.elderlyId)} · {d.dosage}{d.instructions ? ` · ${d.instructions}` : ""}</Text>
                 </View>
-                {d.status === "Pending" && !closed.has(p.elderlyId)
-                  ? <Button small title="Cho uống" variant={new Date(d.scheduledAt).getTime() < Date.now() ? "danger" : "primary"} loading={busy === d.medicationRecordId} onPress={() => void give(d)} style={{ paddingHorizontal: 11 }} />
+                {d.status === "Pending" && !closed.has(d.elderlyId)
+                  ? <Button small title="Cho uống" variant={isLate(d) ? "danger" : "primary"} loading={busy === d.medicationRecordId} onPress={() => void give(d)} style={{ paddingHorizontal: 11 }} />
                   : <Badge text={doseText(d)} tone={doseTone(d)} />}
               </View>
-            ))}
-          </Card>
-        );
-      })}
+            </Card>
+          ))}
+          <Section title="Kế hoạch thuốc" />
+          {people.map((p) => (
+            <Pressable key={p.elderlyId} onPress={() => plan(p)}>
+              <Card style={{ padding: 10, marginBottom: 8 }}>
+                <View style={[s.row, { gap: 10 }]}>
+                  <Avatar name={p.fullName} size={30} />
+                  <Text style={{ flex: 1, fontWeight: "600", fontSize: 14, color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
+                  <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Xem ›</Text>
+                </View>
+              </Card>
+            </Pressable>
+          ))}
+        </>
+      )}
     </ScrollView>
   );
 }

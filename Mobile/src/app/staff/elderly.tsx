@@ -2,9 +2,10 @@ import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useLayoutEffect, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
+import { ColorFilter } from "@/components/ColorFilter";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
+import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
 import { staffExtraApi } from "@/lib/services3";
@@ -83,13 +84,16 @@ export default function StaffHome() {
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        <Chips value={filter} onChange={setFilter} options={[
-          { value: "all", label: `Tất cả ${people.length}` }, { value: "waiting", label: `Chưa đến ${waiting}` }, { value: "present", label: `Có mặt ${presentIds.size}` }, { value: "left", label: `Đã về ${leftCount}` },
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+        <ColorFilter value={filter} onChange={setFilter} items={[
+          { value: "all", label: `Tất cả ${people.length}`, color: colors.primaryDark, soft: colors.primarySoft },
+          { value: "waiting", label: `Chưa đến ${waiting}`, color: colors.warn, soft: colors.warnSoft },
+          { value: "present", label: `Có mặt ${presentIds.size}`, color: colors.ok, soft: colors.okSoft },
+          { value: "left", label: `Đã về ${leftCount}`, color: colors.blue, soft: colors.blueSoft },
         ]} />
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} />}
-        {presentIds.size > 0 && <Text style={[s.muted, { marginBottom: 8 }]}>Chạm vào cụ đang có mặt để ghi care log</Text>}
+        {presentIds.size > 0 && <Text style={[s.muted, { marginBottom: 6, marginTop: -4 }]}>Chạm vào cụ đang có mặt để ghi care log</Text>}
         {loading ? <Loading /> : shown.length === 0 ? <Empty text={people.length === 0 ? "Hôm nay chưa có phân công." : "Không có cụ nào."} /> : shown.map((p) => {
           const a = byId.get(p.elderlyId);
           const checkedIn = !!a?.checkInAt;
@@ -101,13 +105,13 @@ export default function StaffHome() {
           const needDropoff = out && usesShuttle(p.elderlyId, "Dropoff") && !handoverOf(p.elderlyId, "Dropoff");
           return (
             <Pressable key={p.elderlyId} onPress={here ? () => open(p) : undefined} disabled={!here}>
-              <Card style={{ padding: 12 }}>
+              <Card style={{ padding: 10, marginBottom: 8, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: out ? colors.blue : checkedIn ? colors.ok : "#d97706" }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <Avatar name={p.fullName} size={44} active={!out} />
+                  <Avatar name={p.fullName} size={40} active={!out} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
                     <View style={[s.row, { gap: 6, marginTop: 4, flexWrap: "wrap" }]}>
-                      <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "teal" : checkedIn ? "green" : "gray"} />
+                      <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "blue" : checkedIn ? "green" : "orange"} />
                       {(out || checkedIn) && <Text style={[s.muted, { fontSize: 12 }]}>{timeLabel(out ? a!.checkOutAt! : a!.checkInAt!)}</Text>}
                       {p.mobilityStatus === "Support" && <Badge text="Cần hỗ trợ" tone="orange" />}
                       {!!bus && <Badge text={`Xe đưa đón${bus.hasWheelchair ? " · xe lăn" : ""}`} tone="blue" />}
@@ -128,7 +132,7 @@ export default function StaffHome() {
                   </View>
                 ))}
                 {(needPickup || needDropoff) && (
-                  <Button small variant="soft" icon={needPickup ? "bus-outline" : "home-outline"} title={needPickup ? "Đã đón tại nhà" : "Đã trả về nhà"} style={{ marginTop: 10 }}
+                  <Button small variant="soft" icon={needPickup ? "bus-outline" : "home-outline"} title={needPickup ? "Đã đón tại nhà" : "Đã trả về nhà"} style={{ marginTop: 8 }}
                     onPress={() => setHandover({ person: p, direction: needPickup ? "Pickup" : "Dropoff" })} />
                 )}
               </Card>

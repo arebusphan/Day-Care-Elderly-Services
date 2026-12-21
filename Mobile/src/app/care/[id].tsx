@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Linking, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput } from "@/components/AppText";
+import { ElderStrip } from "@/components/ElderStrip";
 import { EntryCard } from "@/components/EntryCard";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section, Segments } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section } from "@/components/ui";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, incidentStatusLabels, incidentTypeLabels, MANUAL_TYPES, roleLabels, severityLabels, statusLabels } from "@/lib/labels";
@@ -31,9 +32,23 @@ const NORMAL_HINT: Record<string, string> = {
   bp: "90–139 / 60–89", heartRate: "50–109", bloodGlucose: "3,9–11,0", temperature: "35,5–37,4", spO2: "từ 95",
 };
 
-/** Staff: care log 1 cụ hôm nay */
-export default function StaffElderly() {
+/** Mỗi tab một màu (giống web) */
+const TABS = [
+  { value: "schedule", label: "Lịch", icon: "calendar-outline", color: colors.primaryDark, soft: colors.primarySoft },
+  { value: "journal", label: "Ghi nhận", icon: "create-outline", color: colors.blue, soft: colors.blueSoft },
+  { value: "health", label: "Chỉ số", icon: "heart-outline", color: "#be185d", soft: "#fce7f3" },
+  { value: "close", label: "Chốt ngày", icon: "lock-closed-outline", color: colors.warn, soft: colors.warnSoft },
+] as const;
+/** Viền trái theo trạng thái */
+const stripe = (color: string) => ({ borderLeftWidth: 4, borderLeftColor: color });
+
+/** Staff: care log 1 cụ hôm nay. key = id để đổi cụ thì form được làm mới, tránh ghi nhầm cụ */
+export default function StaffElderlyScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  return <StaffElderly key={id} id={id} name={name} />;
+}
+
+function StaffElderly({ id, name }: { id: string; name?: string }) {
   const elderlyId = Number(id);
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("schedule");
@@ -210,8 +225,9 @@ export default function StaffElderly() {
   return (
     <>
       <Stack.Screen options={{ title: "Chăm sóc" }} />
-      <View style={{ backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingBottom: 12 }}>
-        <View style={[s.row, { gap: 10, marginBottom: 12 }]}>
+      <View style={{ backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 }}>
+        <ElderStrip currentId={elderlyId} />
+        <View style={[s.row, { gap: 10, marginBottom: 8 }]}>
           <Avatar name={elderName || "?"} size={40} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }} numberOfLines={1}>Cụ {elderName}</Text>
@@ -219,13 +235,23 @@ export default function StaffElderly() {
               {member?.allergies ? `Dị ứng: ${member.allergies}` : schedule?.packageName ? `Gói ${schedule.packageName}` : `${day?.entries.length ?? 0} ghi nhận hôm nay`}
             </Text>
           </View>
+          {!!schedule?.chronicConditions.length && <Badge text={schedule.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", ")} tone="orange" />}
           {!!day && <Badge text={closed ? "Đã chốt" : "Có mặt"} tone={closed ? "gray" : "green"} />}
         </View>
-        <Segments value={tab} onChange={setTab} items={[
-          { value: "schedule", label: "Lịch hôm nay" }, { value: "journal", label: "Ghi nhận" }, { value: "health", label: "Chỉ số" }, { value: "close", label: "Chốt ngày" },
-        ]} />
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {TABS.map((t) => {
+            const on = tab === t.value;
+            return (
+              <Pressable key={t.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
+                style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 10, backgroundColor: on ? t.color : t.soft }}>
+                <Ionicons name={t.icon} size={17} color={on ? "#fff" : t.color} />
+                <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: "700", marginTop: 2, color: on ? "#fff" : t.color }}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} tone={notice.includes("Cảnh báo") || notice.includes("lỗi") ? "warn" : "ok"} />}
         {closed && tab !== "close" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
@@ -233,7 +259,7 @@ export default function StaffElderly() {
           <>
             {tab === "schedule" && (!schedule?.packageId ? <Empty text="Cụ chưa có gói dịch vụ còn hiệu lực nên chưa có lịch." /> : schedule.items.length === 0 ? <Empty text="Hôm nay không có hoạt động theo lịch." /> : (
               <>
-                <Text style={[s.muted, { marginBottom: 10 }]}>Gói {schedule.packageName} · đã làm {schedule.doneCount}/{schedule.requiredCount}{schedule.skippedCount ? ` · bỏ qua ${schedule.skippedCount}` : ""}{schedule.chronicConditions.length ? ` · bệnh nền: ${schedule.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", ")}` : ""}</Text>
+                <Text style={[s.muted, { marginBottom: 10 }]}>Gói {schedule.packageName} · đã làm {schedule.doneCount}/{schedule.requiredCount}{schedule.skippedCount ? ` · bỏ qua ${schedule.skippedCount}` : ""}</Text>
                 {schedule.items.map((item) => {
                   const due = !closed && (item.status === "Pending" || item.status === "Overdue");
                   const now = due && item === nextItem;
@@ -242,7 +268,8 @@ export default function StaffElderly() {
                     : item.status === "Skipped" ? `Bỏ qua${item.note ? `: ${item.note}` : ""}`
                     : late ? "Quá giờ" : toMin(item.startTime) <= nowMin ? "Đến giờ" : "Chưa đến giờ";
                   return (
-                    <Card key={item.packageActivityId} style={{ padding: 12, ...(now ? { borderColor: "#5eead4", shadowColor: colors.primary, shadowOpacity: 0.25, shadowRadius: 4 } : late && due ? { borderColor: "#fecdd3" } : {}) }}>
+                    <Card key={item.packageActivityId} style={{ padding: 12, ...(now ? { borderColor: "#5eead4", shadowColor: colors.primary, shadowOpacity: 0.25, shadowRadius: 4 } : late && due ? { borderColor: "#fecdd3" } : {}),
+                      ...stripe(item.status === "Done" ? colors.ok : item.status === "Skipped" ? colors.faint : late ? colors.danger : "#d97706") }}>
                       <View style={[s.row, { gap: 12 }]}>
                         <Text style={{ width: 44, fontWeight: "700", color: colors.primaryDark }}>{item.startTime}</Text>
                         <View style={{ flex: 1 }}>
@@ -277,7 +304,7 @@ export default function StaffElderly() {
             {tab === "journal" && (
               <>
                 {!closed && (
-                  <Card>
+                  <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Thêm ghi nhận</Text>
                     {link && link.careType !== "VITALS" && (
                       <View style={[s.notice, { backgroundColor: colors.primarySoft, marginTop: 10, marginBottom: 0 }]}>
@@ -289,7 +316,7 @@ export default function StaffElderly() {
                     <Chips value={careType} onChange={setCareType} options={MANUAL_TYPES.map((t) => ({ value: t, label: careTypeLabels[t] }))} />
                     <Field label="Nội dung" value={description} onChangeText={setDescription} multiline placeholder="VD: ăn hết 80% khẩu phần, tinh thần vui vẻ" />
                     <Field label="Ghi chú thêm (không bắt buộc)" value={notes} onChangeText={setNotes} multiline />
-                    <View style={[s.row, { marginBottom: 12, gap: 8 }]}>
+                    <View style={[s.row, { marginBottom: 8, gap: 8 }]}>
                       <Button title="Chụp ảnh" icon="camera-outline" variant="soft" onPress={() => void addPhotos(true)} disabled={photos.length >= MAX_PHOTOS} style={{ flex: 1 }} />
                       <Button title="Chọn ảnh" icon="image-outline" variant="outline" onPress={() => void addPhotos(false)} disabled={photos.length >= MAX_PHOTOS} style={{ flex: 1 }} />
                     </View>
@@ -312,7 +339,7 @@ export default function StaffElderly() {
                         <Pressable onPress={() => setVideo(null)} hitSlop={8}><Ionicons name="close-circle" size={22} color={colors.danger} /></Pressable>
                       </View>
                     ) : (
-                      <View style={[s.row, { marginBottom: 12, gap: 8 }]}>
+                      <View style={[s.row, { marginBottom: 8, gap: 8 }]}>
                         <Button small title="Quay video" icon="videocam-outline" variant="soft" onPress={() => void addVideo(true)} style={{ flex: 1 }} />
                         <Button small title="Chọn video" icon="film-outline" variant="outline" onPress={() => void addVideo(false)} style={{ flex: 1 }} />
                       </View>
@@ -321,13 +348,13 @@ export default function StaffElderly() {
                       <Text style={{ color: colors.text, fontWeight: "600", fontSize: 13, flex: 1 }}>Ghi chú nội bộ (gia đình không xem)</Text>
                       <Switch value={internal} onValueChange={setInternal} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
                     </View>
-                    <Button title="Lưu ghi nhận" onPress={() => void submitEntry()} loading={saving} disabled={!description.trim()} style={{ marginTop: 12 }} />
+                    <Button title="Lưu ghi nhận" onPress={() => void submitEntry()} loading={saving} disabled={!description.trim()} style={{ marginTop: 8 }} />
                   </Card>
                 )}
                 <Section title="Lịch sử trong ngày" />
                 {journal.length === 0 ? <Empty text="Chưa có ghi nhận." /> : journal.map((entry) =>
                   editing?.id === entry.careLogId ? (
-                    <Card key={entry.careLogId}>
+                    <Card key={entry.careLogId} style={{ padding: 12, marginBottom: 8 }}>
                       <Field label="Nội dung" value={editing.description} onChangeText={(v) => setEditing({ ...editing, description: v })} multiline />
                       <Field label="Ghi chú thêm" value={editing.notes} onChangeText={(v) => setEditing({ ...editing, notes: v })} multiline />
                       <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
@@ -352,16 +379,16 @@ export default function StaffElderly() {
             {tab === "health" && (
               <>
                 {!closed && (
-                  <Card>
+                  <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Đo chỉ số</Text>
-                    <Text style={[s.muted, { marginTop: 4, marginBottom: 12 }]}>Vượt ngưỡng sẽ tự tạo cảnh báo và báo cho gia đình.</Text>
+                    <Text style={[s.muted, { marginTop: 2, marginBottom: 8 }]}>Vượt ngưỡng sẽ tự tạo cảnh báo và báo cho gia đình.</Text>
                     {link?.careType === "VITALS" && <Notice text={`Đang ghi cho hoạt động: ${link.startTime} ${link.activityName}`} />}
                     <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
                       {VITAL_FIELDS.map(([k, label, ph]) => {
                         const l = fieldLevel(k);
                         const bad = l === "high" || l === "low";
                         return (
-                          <View key={k} style={{ width: "48%", marginBottom: 12 }}>
+                          <View key={k} style={{ width: "48%", marginBottom: 6 }}>
                             <Text style={[s.label, { fontSize: 12, marginBottom: 1 }]}>{label}</Text>
                             <Text style={{ fontSize: 11.5, color: colors.ok, marginBottom: 5 }}>Bình thường: {NORMAL_HINT[k]}</Text>
                             <TextInput value={vitals[k] ?? ""} onChangeText={(v) => setVitals((cur) => ({ ...cur, [k]: v }))} keyboardType={k === "bp" ? "numbers-and-punctuation" : "decimal-pad"} placeholder={ph} placeholderTextColor={colors.faint}
@@ -380,7 +407,7 @@ export default function StaffElderly() {
                   const l = entryLevel(e.data);
                   const [txt, tone] = l ? levelBadge(l) : ["Đã đo", "gray" as const];
                   return (
-                    <Card key={e.careLogId} style={{ padding: 12 }}>
+                    <Card key={e.careLogId} style={{ padding: 12, marginBottom: 8 }}>
                       <View style={[s.row, { gap: 12 }]}>
                         <IconTile icon="heart-outline" tone={l === "high" ? "red" : l === "low" ? "orange" : "teal"} size={36} iconSize={18} />
                         <View style={{ flex: 1 }}>
@@ -397,7 +424,7 @@ export default function StaffElderly() {
 
             {tab === "close" && (
               <>
-                <Card>
+                <Card style={{ padding: 12, marginBottom: 8 }}>
                   <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 4 }}>Tóm tắt ngày {String(new Date().getDate()).padStart(2, "0")}/{String(new Date().getMonth() + 1).padStart(2, "0")}</Text>
                   <KeyValue label="Hoạt động theo lịch" value={schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "—"} />
                   <KeyValue label="Ghi nhận" value={String(day?.entries.length ?? 0)} />
@@ -405,7 +432,7 @@ export default function StaffElderly() {
                   <KeyValue label="Liều thuốc" value={doses.length ? `${given}/${doses.length} đã uống` : "Không có"} />
                   <KeyValue label="Sự cố" value={incidents.length ? `${incidents.length}${openInc ? ` (${openInc} đang mở)` : ""}` : "Không"} last />
                 </Card>
-                <Card>
+                <Card style={{ padding: 12, marginBottom: 8 }}>
                   <View style={[s.row, { gap: 12 }]}>
                     <Ionicons name={day?.isMedicalDone ? "shield-checkmark" : "shield-outline"} size={26} color={day?.isMedicalDone ? colors.ok : colors.faint} />
                     <View style={{ flex: 1 }}>
@@ -420,7 +447,7 @@ export default function StaffElderly() {
                   <>
                     <Section title="Thuốc hôm nay" />
                     {doses.map((d) => (
-                      <Card key={d.medicationRecordId} style={{ padding: 12 }}>
+                      <Card key={d.medicationRecordId} style={{ padding: 12, marginBottom: 8, ...stripe(d.status === "Given" ? colors.ok : d.status === "Pending" ? "#d97706" : colors.danger) }}>
                         <View style={[s.row, { gap: 10 }]}>
                           <IconTile icon="medkit-outline" size={34} iconSize={17} />
                           <View style={{ flex: 1 }}>
@@ -444,7 +471,7 @@ export default function StaffElderly() {
 
                 <Section title="Sự cố" />
                 {!closed && (
-                  <Card>
+                  <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Chips value={incidentType} onChange={setIncidentType} options={[
                       { value: "OTHER", label: "Sự cố khác" }, { value: "FALL", label: "Ngã" }, { value: "STROKE", label: "Nghi đột quỵ (khẩn)" }, { value: "LOST", label: "Mất dấu (khẩn)" },
                     ]} />
@@ -453,7 +480,7 @@ export default function StaffElderly() {
                   </Card>
                 )}
                 {incidents.map((inc) => (
-                  <Card key={inc.incidentId} style={{ padding: 12 }}>
+                  <Card key={inc.incidentId} style={{ padding: 12, marginBottom: 8, ...stripe(inc.status === "Resolved" ? colors.faint : colors.danger) }}>
                     <View style={[s.row, { gap: 12, alignItems: "flex-start" }]}>
                       <IconTile icon="warning-outline" tone={inc.status === "Resolved" ? "gray" : "red"} size={36} iconSize={18} />
                       <View style={{ flex: 1 }}>

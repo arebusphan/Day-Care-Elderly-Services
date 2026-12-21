@@ -140,8 +140,8 @@ export const s = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: "600" },
   label: { fontSize: 13, fontWeight: "600", color: "#334155", marginBottom: 6 },
   input: { borderWidth: 1.5, borderColor: "#cbd5e1", borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, minHeight: 44, fontSize: 14.5, color: colors.text, backgroundColor: "#fff" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
-  chip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, backgroundColor: "#fff" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
+  chip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "#fff" },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 13, color: "#334155", fontWeight: "600" },
   segTrack: { flexDirection: "row", backgroundColor: "#eef2f4", borderRadius: 12, padding: 4, gap: 4 },
@@ -257,7 +257,7 @@ export function Progress({ value, total, color = colors.primary }: { value: numb
 
 /** Tiêu đề nhóm nội dung (+ liên kết bên phải) */
 export const Section = ({ title, right, action, onAction }: { title: string; right?: React.ReactNode; action?: string; onAction?: () => void }) => (
-  <View style={[s.row, { justifyContent: "space-between", marginTop: 6, marginBottom: 10, marginHorizontal: 2 }]}>
+  <View style={[s.row, { justifyContent: "space-between", marginTop: 12, marginBottom: 8, marginHorizontal: 2 }]}>
     <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }}>{title}</Text>
     {right ?? (action ? <Pressable onPress={onAction} hitSlop={8}><Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>{action}</Text></Pressable> : null)}
   </View>
