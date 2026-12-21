@@ -9,7 +9,7 @@ import { dmLabel, timeLabel } from "@/lib/api";
 import { careTypeLabels, incidentStatusLabels, incidentTypeLabels, severityLabels } from "@/lib/labels";
 import { familyApi } from "@/lib/services";
 import { familyMoreApi } from "@/lib/services2";
-import type { CareLogDay, CareLogEntry, Dose, HealthHistory, Incident, ScheduleDay, ScheduleStatus } from "@/lib/types";
+import type { CareLogDay, CareLogEntry, Dose, HealthHistory, Incident, IncidentSupply, ScheduleDay, ScheduleStatus } from "@/lib/types";
 import type { MemberStatus } from "@/lib/types2";
 import { levelBadge, levelOf, VITAL_RANGES } from "@/lib/vitals";
 
@@ -129,6 +129,14 @@ export default function Follow() {
   const [openAct, setOpenAct] = useState<number | null>(null);
   const [openMed, setOpenMed] = useState<string | null>(null);
   const [openInc, setOpenInc] = useState<number | null>(null);
+  const [supplies, setSupplies] = useState<IncidentSupply[]>([]);
+  useEffect(() => {
+    setSupplies([]);
+    if (openInc === null) return;
+    let live = true; // đổi sự cố giữa chừng thì bỏ kết quả cũ
+    familyApi.incidentSupplies(openInc).then((r) => { if (live) setSupplies(r ?? []); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [openInc]);
   /** Gom liều thuốc theo từng loại thuốc, mới nhất trước */
   const medGroups = useMemo(() => {
     const map = new Map<string, { key: string; name: string; dosage: string; instructions: string | null; doses: Dose[] }>();
@@ -347,6 +355,37 @@ export default function Follow() {
             <DetailRow label="Mức độ" value={severityLabels[incItem.severity] ?? incItem.severity} />
             <DetailRow label="Người báo cáo" value={incItem.reportedByName || "Nhân viên trung tâm"} />
             <DetailRow label="Mô tả sự việc" value={incItem.description} />
+            {!!incItem.medicalDecisionLabel && <DetailRow label="Hướng xử lý" value={[incItem.medicalDecisionLabel, incItem.decisionNotes].filter(Boolean).join(" · ")} />}
+            {!!incItem.hospitalName && (
+              <View style={{ marginTop: 10, backgroundColor: "#eef2ff", borderColor: "#c7d2fe", borderWidth: 1, borderRadius: 12, padding: 12 }}>
+                <View style={[s.row, { gap: 6 }]}><Ionicons name="medical-outline" size={16} color="#3730a3" /><Text style={{ fontWeight: "700", color: "#3730a3" }}>Chuyển viện</Text></View>
+                <Text style={{ color: colors.text, marginTop: 4 }}>{incItem.hospitalName}{incItem.hospitalTransferAt ? ` · ${timeLabel(incItem.hospitalTransferAt)} ngày ${dmLabel(incItem.hospitalTransferAt)}` : ""}</Text>
+                {!!incItem.hospitalEscort && <Text style={s.muted}>Người đi cùng: {incItem.hospitalEscort}</Text>}
+              </View>
+            )}
+            {!!incItem.photoUrls?.length && (
+              <View style={{ marginTop: 10 }}>
+                <Text style={[s.muted, { fontWeight: "700" }]}>Ảnh hiện trường</Text>
+                <View style={[s.row, { flexWrap: "wrap", gap: 8, marginTop: 6 }]}>
+                  {incItem.photoUrls.map((url) => (
+                    <Pressable key={url} accessibilityLabel="Xem ảnh" onPress={() => openPhoto(url)}>
+                      <Image source={{ uri: url }} style={{ width: 76, height: 76, borderRadius: 10, backgroundColor: "#e2e8f0" }} />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+            {supplies.length > 0 && (
+              <View style={{ marginTop: 10, marginBottom: 4 }}>
+                <Text style={[s.muted, { fontWeight: "700" }]}>Vật tư đã dùng</Text>
+                {supplies.map((x) => (
+                  <View key={x.supplyTransactionId} style={[s.row, { justifyContent: "space-between", marginTop: 4 }]}>
+                    <Text style={{ color: colors.text, flex: 1 }}>{x.supplyName}</Text>
+                    <Text style={s.muted}>{x.quantity} {x.unit}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             <DetailRow label="Kết quả xử lý" value={incItem.resolutionNotes ? incItem.resolutionNotes.replace(/^\[[^\]]*\]:\s*/, "") : incItem.status === "Resolved" ? "Đã xử lý xong." : "Trung tâm đang xử lý, sẽ cập nhật cho gia đình."} />
           </>
         )}

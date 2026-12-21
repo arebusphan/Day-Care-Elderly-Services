@@ -115,8 +115,12 @@ export interface Incident {
   medicalDecisionLabel?: string | null;
   decisionNotes?: string | null;
   hospitalName?: string | null;
+  hospitalTransferAt?: string | null;
+  hospitalEscort?: string | null;
   photoUrls?: string[];
 }
+export interface IncidentSupply { supplyTransactionId: number; supplyName: string; unit: string; quantity: number }
+export interface AddonCharge { careLogId: number; elderlyName: string; serviceName: string; usedAt: string; amount: number; paymentStatus: string; paidAt: string | null; paymentNote: string | null }
 export interface VitalsResult { entry: CareLogEntry; warnings: string[] }
 
 export interface FamilyElderly { elderlyId: number; fullName: string; dateOfBirth?: string; age?: number; relationship: string }

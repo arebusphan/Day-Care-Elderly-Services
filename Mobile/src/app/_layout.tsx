@@ -4,10 +4,12 @@ import {
 import { router, Stack, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { View } from "react-native";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { FONTS } from "@/components/AppText";
 import { colors, Loading } from "@/components/ui";
 import { greenStackHeader } from "@/components/GreenHeader";
+import { FamilyBottomBar } from "@/components/FamilyBottomBar";
 
 /** Mất phiên (đăng xuất / hết hạn mà không làm mới được) khi đang ở màn con → về màn đăng nhập */
 function AuthGuard() {
@@ -42,6 +44,7 @@ export default function RootLayout() {
     <AuthProvider>
       <AppStatusBar />
       <AuthGuard />
+      <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
           headerTintColor: colors.text,
@@ -78,6 +81,8 @@ export default function RootLayout() {
         <Stack.Screen name="feedback" options={{ title: "Đánh giá dịch vụ" }} />
         <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
       </Stack>
+      <FamilyBottomBar />
+      </View>
     </AuthProvider>
   );
 }

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Badge, Button, Card, Chips, colors, Empty, Field, KeyValue, Loading, Notice, s } from "@/components/ui";
+import { Badge, Button, Card, Chips, colors, Empty, Field, KeyValue, Loading, Notice, s, Segments } from "@/components/ui";
+import { familyApi } from "@/lib/services";
+import type { AddonCharge } from "@/lib/types";
 import { familyMoreApi } from "@/lib/services2";
 import { familyExtraApi } from "@/lib/services3";
 import { money, type Invoice } from "@/lib/types2";
@@ -23,7 +25,12 @@ export default function Invoices() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cancelling, setCancelling] = useState<Invoice | null>(null);
+  const [view, setView] = useState<"package" | "addon">("package");
+  const [charges, setCharges] = useState<AddonCharge[] | null>(null);
+  const [chargeError, setChargeError] = useState("");
   const load = useCallback(async () => {
+    familyApi.addonCharges().then((r) => { setCharges(r ?? []); setChargeError(""); })
+      .catch((err) => { setCharges([]); setChargeError(err instanceof Error ? err.message : "Không tải được phí dịch vụ."); });
     try { setList(await familyMoreApi.invoices()); setError(""); }
     catch (err) { setError(err instanceof Error ? err.message : "Không tải được hóa đơn."); setList([]); }
   }, []);
@@ -40,6 +47,8 @@ export default function Invoices() {
       {!!error && <Notice text={error} tone="error" />}
       {!!notice && <Notice text={notice} />}
       <CancelModal invoice={cancelling} onClose={() => setCancelling(null)} onDone={(msg) => { setCancelling(null); setNotice(msg); void load(); }} />
+      <Segments value={view} onChange={setView} items={[{ value: "package", label: "Hóa đơn gói" }, { value: "addon", label: "Phí dịch vụ thêm" }]} />
+      {view === "addon" ? <Charges list={charges} error={chargeError} /> : <>
       <LinearGradient colors={["#0f766e", "#14b8a6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 18, marginBottom: 12, overflow: "hidden" }}>
         <View style={{ position: "absolute", right: -30, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(255,255,255,0.1)" }} />
         <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>Tổng đã thanh toán năm {year}</Text>
@@ -83,7 +92,40 @@ export default function Invoices() {
           </Card>
         </Pressable>
       ))}
+      </>}
     </ScrollView>
+  );
+}
+
+/** Dịch vụ lẻ nhân viên đã ghi cho cụ: tổng còn chờ + từng khoản (gia đình chỉ xem) */
+function Charges({ list, error }: { list: AddonCharge[] | null; error: string }) {
+  if (list === null) return <Loading />;
+  if (error) return <Notice text={error} tone="error" />;
+  const waiting = list.filter((c) => c.paymentStatus !== "Paid").reduce((sum, c) => sum + c.amount, 0);
+  return (
+    <>
+      <Card style={{ backgroundColor: "#fffbeb", borderColor: "#fde68a" }}>
+        <Text style={{ fontSize: 12.5, color: "#92400e" }}>Còn chờ thanh toán</Text>
+        <Text style={{ fontSize: 26, fontWeight: "800", color: "#78350f" }}>{money(waiting)}</Text>
+        {waiting > 0 && <Text style={s.muted}>Thanh toán trực tiếp tại trung tâm</Text>}
+      </Card>
+      {list.length === 0 ? <Empty text="Chưa có dịch vụ bổ sung nào." /> : list.map((c) => {
+        const paid = c.paymentStatus === "Paid";
+        return (
+          <Card key={c.careLogId}>
+            <View style={[s.row, { justifyContent: "space-between" }]}>
+              <Text style={{ fontWeight: "700", fontSize: 14.5, color: colors.text, flex: 1 }}>{c.serviceName}</Text>
+              <Text style={{ fontWeight: "800", fontSize: 15, color: colors.text }}>{money(c.amount)}</Text>
+            </View>
+            <View style={[s.row, { justifyContent: "space-between", marginTop: 6 }]}>
+              <Text style={[s.muted, { flex: 1 }]}>Cụ {c.elderlyName} · {when(c.usedAt)}</Text>
+              <Badge text={paid ? "Đã thanh toán" : "Chờ thanh toán"} tone={paid ? "green" : "orange"} />
+            </View>
+            {!!c.paymentNote && <Text style={[s.muted, { marginTop: 4 }]}>{c.paymentNote}</Text>}
+          </Card>
+        );
+      })}
+    </>
   );
 }
 

@@ -2,8 +2,7 @@
 import { api, today } from "./api";
 import type {
   Attendance, AuthResult, CareLogDay, CareLogEntry, Dose, FamilyElderly, HealthHistory, Incident,
-  MyGroup, Photo, PickupPerson, ScheduleDay, VitalsResult,
-} from "./types";
+  MyGroup, Photo, PickupPerson, ScheduleDay, VitalsResult, AddonCharge, IncidentSupply } from "./types";
 
 type PickedPhoto = { uri: string; fileName?: string | null; mimeType?: string | null; file?: File };
 
@@ -50,4 +49,6 @@ export const familyApi = {
   timeline: (elderlyId: number, days = 7) => api.get<CareLogDay[]>(`/api/family/care-logs/${elderlyId}/timeline`, { days }),
   health: (elderlyId: number, days = 30) => api.get<HealthHistory>(`/api/family/care-logs/${elderlyId}/health`, { days }),
   incidents: (days = 30) => api.get<Incident[]>("/api/family/incidents", { days }),
+  incidentSupplies: (id: number) => api.get<IncidentSupply[]>(`/api/family/incidents/${id}/supplies`),
+  addonCharges: () => api.get<AddonCharge[]>("/api/family/billing/additional-service-charges"),
 };
