@@ -6,21 +6,21 @@ export default function ScheduleTab({ c }: { c: CareLogContext }) {
   const { activeSection, selected, schedule, week, isToday, saving, startRecording, setResolveNote, setDialog } = c;
   return (
     <>
-      <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "schedule" ? "" : "hidden"}`}>
+      <section className={`rounded-xl border border-t-4 border-slate-200 !border-t-teal-500 bg-white p-4 ${activeSection === "schedule" ? "" : "hidden"}`}>
       {!selected ? <p className="text-sm text-slate-500">Chọn người cao tuổi để xem lịch.</p>
       : !schedule ? <p className="text-sm text-slate-500">Đang tải lịch...</p>
       : !schedule.packageId ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Cụ chưa có gói dịch vụ còn hiệu lực trong ngày này nên chưa có lịch hoạt động.</p>
       : <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="-mx-4 -mt-4 mb-1 rounded-t-lg bg-teal-50 px-4 py-3 flex flex-wrap items-start justify-between gap-3">
       <div>
-      <h3 className="font-semibold text-slate-800">Lịch hoạt động · gói {schedule.packageName}</h3>
+      <h3 className="font-semibold text-teal-900">Lịch hoạt động · gói {schedule.packageName}</h3>
       <p className="mt-1 text-xs text-slate-500">Đã làm {schedule.doneCount}/{schedule.requiredCount} việc bắt buộc{schedule.skippedCount ? ` · bỏ qua ${schedule.skippedCount}` : ""}{schedule.chronicConditions.length ? ` · bệnh nền: ${schedule.chronicConditions.map((c) => CONDITION_LABELS[c] ?? c).join(", ")}` : ""}</p>
       </div>
-      {week && week.activityMinutesPlanned > 0 && <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">Tuần này: {week.activityMinutesDone}/{week.activityMinutesPlanned} phút hoạt động</p>}
+      {week && week.activityMinutesPlanned > 0 && <p className="rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs text-teal-800">Tuần này: {week.activityMinutesDone}/{week.activityMinutesPlanned} phút hoạt động</p>}
       </div>
       {schedule.items.length === 0 ? <p className="py-5 text-center text-sm text-slate-500">Không có hoạt động trong ngày này (Chủ nhật hoặc lịch gói trống).</p> :
       <ol className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-100">{schedule.items.map((item) => (
-      <li key={item.packageActivityId} className="flex flex-wrap items-start gap-3 px-3 py-3">
+      <li key={item.packageActivityId} className={`flex flex-wrap items-start gap-3 border-l-4 px-3 py-3 ${item.status === "Done" ? "!border-l-emerald-500 bg-emerald-50/40" : item.status === "Skipped" ? "!border-l-slate-400 bg-slate-50" : item.status === "Overdue" ? "!border-l-rose-500 bg-rose-50/40" : "!border-l-amber-400"}`}>
       <span className="w-24 shrink-0 text-xs font-semibold text-slate-600">{item.startTime}–{item.endTime}</span>
       <div className="min-w-[12rem] flex-1">
       <p className="text-sm font-medium text-slate-800">{item.activityName}{!item.isRequired && <span className="ml-1 text-xs font-normal text-slate-400">(tùy chọn)</span>}</p>

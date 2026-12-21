@@ -6,10 +6,10 @@ export default function IncidentsTab({ c }: { c: CareLogContext }) {
   const { activeSection, incidents, selectedId, openIncidentDetail, saving, refreshExtras, activeIncidentDetail, setActiveIncidentDetail } = c;
   return (
     <>
-      <section className={`rounded-xl border border-slate-200 bg-white p-4 ${activeSection === "incidents" ? "" : "hidden"}`}>
-      <h3 className="font-semibold text-slate-800">Sự cố / cảnh báo trong 30 ngày gần nhất</h3>
-      <p className="mt-1 text-xs text-slate-500">Tab này chỉ để xem. Muốn báo sự cố mới hoặc xử lý sự cố, vào mục <b>Báo cáo sự cố</b> ở menu bên trái.</p>
-      <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-rose-100 bg-rose-50/50 p-3">
+      <section className={`rounded-xl border border-t-4 border-slate-200 !border-t-red-500 bg-white p-4 ${activeSection === "incidents" ? "" : "hidden"}`}>
+      <div className="-mx-4 -mt-4 mb-1 rounded-t-lg bg-red-50 px-4 py-3"><h3 className="font-semibold text-red-900">Sự cố / cảnh báo trong 30 ngày gần nhất</h3>
+      <p className="mt-1 text-xs text-slate-500">Tab này chỉ để xem. Muốn báo sự cố mới hoặc xử lý sự cố, vào mục <b>Báo cáo sự cố</b> ở menu bên trái.</p></div>
+      <div className="mt-4 space-y-3">{incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Không có sự cố trong 30 ngày gần nhất.</p> : incidents.filter((incident) => selectedId === null || incident.elderlyId === selectedId).map((incident) => <article key={incident.incidentId} className="rounded-lg border border-l-4 border-rose-100 !border-l-red-500 bg-rose-50/50 p-3">
       <div className="flex flex-wrap justify-between gap-2"><p className="font-medium text-slate-800">{incidentTypeLabels[incident.incidentType] ?? incident.incidentType} · {incident.elderlyName}</p><span className="text-xs font-semibold text-rose-700">Mức {(severityLabels[incident.severity] ?? incident.severity).toLowerCase()} · {incidentStatusLabels[incident.status] ?? incident.status}</span></div>
       <p className="mt-1 text-sm text-slate-700">{incident.description}</p>
       <p className="mt-1 text-xs text-slate-500">Xảy ra {new Date(incident.occurredAt).toLocaleString("vi-VN")} · Báo bởi {incident.reportedByName}{(incident.supplyChargeAmount ?? 0) > 0 ? ` · Phí vật tư: ${incident.supplyChargeAmount!.toLocaleString("vi-VN")} đ` : ""}</p>
