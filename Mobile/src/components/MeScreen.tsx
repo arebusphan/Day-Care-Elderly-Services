@@ -6,6 +6,7 @@ import { Text } from "./AppText";
 import { useAuth } from "@/lib/auth";
 import { accountApi, staffMoreApi } from "@/lib/services2";
 import { Avatar, Badge, Card, colors, s } from "./ui";
+import { GreenHeader } from "./GreenHeader";
 
 type Item = { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; href: string; value?: string };
 
@@ -27,15 +28,17 @@ export function MeScreen({ extra }: { extra: Item[] }) {
   ];
 
   return (
+    <>
+    {isStaff && <GreenHeader title={user?.fullName ?? ""} sub={[group, user?.email].filter(Boolean).join(" · ")} right={<Avatar name={user?.fullName ?? "?"} size={46} />} />}
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Card style={{ padding: 18, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      {!isStaff && <Card style={{ padding: 18, flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Avatar name={user?.fullName ?? "?"} size={60} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{user?.fullName}</Text>
           <Text style={[s.muted, { marginTop: 4 }]}>{user?.email}</Text>
           <View style={{ marginTop: 8 }}><Badge text={isStaff ? `Nhân viên chăm sóc${group ? ` · ${group}` : ""}` : "Gia đình"} tone={isStaff ? "blue" : "teal"} /></View>
         </View>
-      </Card>
+      </Card>}
       <Card style={{ paddingVertical: 4 }}>
         {items.map((it, i) => (
           <Pressable key={it.href} onPress={() => router.push(it.href as never)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: i === items.length - 1 ? 0 : 1, borderColor: "#f1f5f9", opacity: pressed ? 0.7 : 1 }]}>
@@ -56,5 +59,6 @@ export function MeScreen({ extra }: { extra: Item[] }) {
       </Pressable>
       <Text style={[s.muted, { textAlign: "center" }]}>An Tâm Care · phiên bản 1.0.0</Text>
     </ScrollView>
+    </>
   );
 }

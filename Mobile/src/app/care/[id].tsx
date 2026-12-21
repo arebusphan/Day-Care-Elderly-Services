@@ -10,7 +10,9 @@ import { EntryCard } from "@/components/EntryCard";
 import { IncidentsTab } from "@/components/IncidentsTab";
 import { ServicesTab } from "@/components/ServicesTab";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section, shadow } from "@/components/ui";
+import { Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section } from "@/components/ui";
+import { GreenHeader, greenStackHeader } from "@/components/GreenHeader";
+import { StaffBottomBar } from "@/components/StaffBottomBar";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, MANUAL_TYPES, roleLabels, statusLabels } from "@/lib/labels";
@@ -22,7 +24,8 @@ import type { ScheduleWeek } from "@/lib/types3";
 import { bpLevel, entryLevel, levelBadge, levelOf } from "@/lib/vitals";
 import type { CareLogDay, Dose, Incident, ScheduleDay, ScheduleItem } from "@/lib/types";
 
-type Tab = "schedule" | "journal" | "health" | "close" | "services" | "incidents";
+type Tab = "schedule" | "journal" | "incidents";
+type Section3 = "note" | "health" | "services" | null;
 type Picked = ImagePicker.ImagePickerAsset;
 const MAX_PHOTOS = 5;
 const statusTone = { Done: "green", Skipped: "gray", Overdue: "red", Pending: "orange" } as const;
@@ -35,17 +38,12 @@ const NORMAL_HINT: Record<string, string> = {
   bp: "90–139 / 60–89", heartRate: "50–109", bloodGlucose: "3,9–11,0", temperature: "35,5–37,4", spO2: "từ 95",
 };
 
-/** Mỗi tab một màu (giống web) */
+/** 3 tab; Chỉ số và Dịch vụ nằm trong Ghi nhận, Chốt ngày là nút ở đầu trang */
 const TABS = [
-  { value: "schedule", label: "Lịch", icon: "calendar-clock-outline", color: colors.primaryDark, soft: colors.primarySoft },
-  { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline", color: colors.blue, soft: colors.blueSoft },
-  { value: "health", label: "Chỉ số", icon: "heart-pulse", color: "#be185d", soft: "#fce7f3" },
-  { value: "incidents", label: "Sự cố", icon: "alert-outline", color: colors.danger, soft: colors.dangerSoft },
-  { value: "close", label: "Chốt ngày", icon: "lock-outline", color: colors.warn, soft: colors.warnSoft },
-  { value: "services", label: "Dịch vụ", icon: "receipt-text-outline", color: colors.violet, soft: colors.violetSoft },
+  { value: "schedule", label: "Việc hôm nay", icon: "calendar-clock-outline" },
+  { value: "journal", label: "Ghi nhận", icon: "notebook-edit-outline" },
+  { value: "incidents", label: "Sự cố", icon: "alert-outline" },
 ] as const;
-/** Viền trái theo trạng thái */
-const stripe = (color: string) => ({ borderLeftWidth: 4, borderLeftColor: color });
 
 /** Staff: care log 1 cụ hôm nay. key = id để đổi cụ thì form được làm mới, tránh ghi nhầm cụ */
 export default function StaffElderlyScreen() {
@@ -57,6 +55,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   const elderlyId = Number(id);
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("schedule");
+  const [section, setSection] = useState<Section3>(null);
+  const [showClose, setShowClose] = useState(false);
   const [day, setDay] = useState<CareLogDay | null>(null);
   const [schedule, setSchedule] = useState<ScheduleDay | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
@@ -109,10 +109,10 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   // ── Ghi từ lịch ──
   const startRecording = (item: ScheduleItem) => {
     setLink(item); setNotice(""); setError("");
-    if (item.careType === "VITALS") { setTab("health"); return; }
+    if (item.careType === "VITALS") { setSection("health"); setTab("journal"); return; }
     setCareType(MANUAL_TYPES.includes(item.careType) ? item.careType : "NOTE");
     setDescription(`${item.activityName}: `);
-    setTab("journal");
+    setSection("note"); setTab("journal");
   };
 
   // ── Ảnh ──
@@ -218,37 +218,28 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Chăm sóc" }} />
+      <View style={{ flex: 1 }}>
+      <Stack.Screen options={{ title: "Chăm sóc", ...greenStackHeader }} />
+        <GreenHeader safe={false} title={`Cụ ${elderName} ›`} onPressTitle={() => router.push({ pathname: "/elder/[id]", params: { id } })}
+          sub={[member?.allergies ? `Dị ứng: ${member.allergies}` : null, schedule?.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", "), schedule?.packageId ? `Đã làm ${schedule.doneCount}/${schedule.requiredCount}` : null, closed ? "Đã chốt" : null].filter(Boolean).join(" · ") || "Xem hồ sơ"}
+          right={(
+            <Pressable accessibilityRole="button" accessibilityLabel="Chốt ngày" onPress={() => { setError(""); setNotice(""); setShowClose(true); }}
+              style={[s.row, { gap: 5, borderWidth: 1, borderColor: "#fff", borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 }]}>
+              <Ionicons name={closed ? "lock-closed" : "lock-open-outline"} size={14} color="#fff" />
+              <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>{closed ? "Đã chốt" : "Chốt ngày"}</Text>
+            </Pressable>
+          )} />
       <View style={{ backgroundColor: "#fff", borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 }}>
         <ElderStrip currentId={elderlyId} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Xem hồ sơ cụ" onPress={() => router.push({ pathname: "/elder/[id]", params: { id } })} style={[s.row, { gap: 10, marginBottom: 8 }]}>
-          <Avatar name={elderName || "?"} size={40} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }} numberOfLines={1}>Cụ {elderName}</Text>
-            <Text style={[s.muted, member?.allergies ? { color: colors.danger } : null]} numberOfLines={1}>
-              {member?.allergies ? `Dị ứng: ${member.allergies}` : schedule?.packageName ? `Gói ${schedule.packageName}` : `${day?.entries.length ?? 0} ghi nhận hôm nay`}
-            </Text>
-            {!!schedule?.chronicConditions.length && <View style={[s.row, { marginTop: 3 }]}><Badge text={schedule.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", ")} tone="orange" /></View>}
-          </View>
-          {!!day && <Badge text={closed ? "Đã chốt" : "Có mặt"} tone={closed ? "gray" : "green"} />}
-          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-        </Pressable>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9, ...shadow }}>
+        <View style={{ flexDirection: "row", gap: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 4 }}>
           {TABS.map((t) => {
             const on = tab === t.value;
-            const count = t.value === "schedule" ? (schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "")
-              : t.value === "journal" ? journal.length || "" : t.value === "health" ? vitalsToday.length || ""
-              : t.value === "incidents" ? openInc || ""
-              : t.value === "close" ? doses.filter((d) => d.status === "Pending").length || "" : "";
+            const count = t.value === "incidents" && openInc ? ` (${openInc})` : "";
             return (
               <Pressable key={t.value} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setTab(t.value)}
-                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: on ? t.color : t.soft }}>
-                <MaterialCommunityIcons name={t.icon} size={21} color={on ? "#fff" : t.color} />
-                {count !== "" && (
-                  <View style={{ position: "absolute", top: -5, right: -6, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, alignItems: "center" }}>
-                    <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.muted }}>{count}</Text>
-                  </View>
-                )}
+                style={{ flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 10, backgroundColor: on ? colors.primaryDark : "transparent" }}>
+                <MaterialCommunityIcons name={t.icon} size={20} color={on ? "#fff" : colors.muted} />
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: on ? "#fff" : colors.muted }} numberOfLines={1}>{t.label}{count}</Text>
               </Pressable>
             );
           })}
@@ -257,7 +248,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} tone={notice.includes("Cảnh báo") || notice.includes("lỗi") ? "warn" : "ok"} />}
-        {closed && tab !== "close" && tab !== "services" && tab !== "incidents" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
+        {closed && tab !== "incidents" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
         {loading ? <Loading /> : (
           <>
             {tab === "schedule" && (!schedule?.packageId ? <Empty text="Cụ chưa có gói dịch vụ còn hiệu lực nên chưa có lịch." /> : schedule.items.length === 0 ? <Empty text="Hôm nay không có hoạt động theo lịch." /> : (
@@ -272,7 +263,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     : late ? "Quá giờ" : toMin(item.startTime) <= nowMin ? "Đến giờ" : "Chưa đến giờ";
                   return (
                     <Card key={item.packageActivityId} style={{ padding: 12, ...(now ? { borderColor: "#5eead4", shadowColor: colors.primary, shadowOpacity: 0.25, shadowRadius: 4 } : late && due ? { borderColor: "#fecdd3" } : {}),
-                      ...stripe(item.status === "Done" ? colors.ok : item.status === "Skipped" ? colors.faint : late ? colors.danger : "#d97706") }}>
+                      ...(due ? {} : { opacity: 0.65 }) }}>
                       <View style={[s.row, { gap: 12 }]}>
                         <Text style={{ width: 44, fontWeight: "700", color: colors.primaryDark }}>{item.startTime}</Text>
                         <View style={{ flex: 1 }}>
@@ -306,6 +297,9 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
             {tab === "journal" && (
               <>
+                {!closed && <Accordion icon="create-outline" title="Ghi chú & ảnh" sub={`${journal.length} ghi nhận hôm nay`} open={section === "note"} onPress={() => setSection(section === "note" ? null : "note")} />}
+                {section === "note" && (
+                  <>
                 {!closed && (
                   <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Thêm ghi nhận</Text>
@@ -354,33 +348,11 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     <Button title="Lưu ghi nhận" onPress={() => void submitEntry()} loading={saving} disabled={!description.trim()} style={{ marginTop: 8 }} />
                   </Card>
                 )}
-                <Section title="Lịch sử trong ngày" />
-                {journal.length === 0 ? <Empty text="Chưa có ghi nhận." /> : journal.map((entry) =>
-                  editing?.id === entry.careLogId ? (
-                    <Card key={entry.careLogId} style={{ padding: 12, marginBottom: 8 }}>
-                      <Field label="Nội dung" value={editing.description} onChangeText={(v) => setEditing({ ...editing, description: v })} multiline />
-                      <Field label="Ghi chú thêm" value={editing.notes} onChangeText={(v) => setEditing({ ...editing, notes: v })} multiline />
-                      <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
-                        <Text style={{ color: colors.text }}>Ghi chú nội bộ</Text>
-                        <Switch value={editing.internal} onValueChange={(v) => setEditing({ ...editing, internal: v })} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
-                      </View>
-                      <View style={[s.row, { gap: 8 }]}>
-                        <Button title="Hủy" variant="outline" onPress={() => setEditing(null)} style={{ flex: 1 }} />
-                        <Button title="Lưu sửa" onPress={() => void saveEdit()} loading={saving} style={{ flex: 2 }} />
-                      </View>
-                    </Card>
-                  ) : (
-                    <EntryCard key={entry.careLogId} entry={entry} onOpenPhoto={openPhoto}
-                      onDeleteMedia={!closed && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
-                      action={!closed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
-                        ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
-                        : undefined} />
-                  ))}
-              </>
-            )}
-
-            {tab === "health" && (
-              <>
+                  </>
+                )}
+                <Accordion icon="heart-outline" title="Chỉ số sức khỏe" sub={vitalsToday.length ? `Đã đo ${vitalsToday.length} lần${outOfRange ? ` · ${outOfRange} vượt ngưỡng` : ""}` : "Chưa đo hôm nay"} open={section === "health"} onPress={() => setSection(section === "health" ? null : "health")} />
+                {section === "health" && (
+                  <>
                 {!closed && (
                   <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Đo chỉ số</Text>
@@ -422,6 +394,32 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     </Card>
                   );
                 })}
+                  </>
+                )}
+                <Accordion icon="receipt-outline" title="Dịch vụ thêm" sub="Đánh dấu đã dùng, thu tiền" open={section === "services"} onPress={() => setSection(section === "services" ? null : "services")} />
+                {section === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
+                <Section title="Lịch sử trong ngày" />
+                {journal.length === 0 ? <Empty text="Chưa có ghi nhận." /> : journal.map((entry) =>
+                  editing?.id === entry.careLogId ? (
+                    <Card key={entry.careLogId} style={{ padding: 12, marginBottom: 8 }}>
+                      <Field label="Nội dung" value={editing.description} onChangeText={(v) => setEditing({ ...editing, description: v })} multiline />
+                      <Field label="Ghi chú thêm" value={editing.notes} onChangeText={(v) => setEditing({ ...editing, notes: v })} multiline />
+                      <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
+                        <Text style={{ color: colors.text }}>Ghi chú nội bộ</Text>
+                        <Switch value={editing.internal} onValueChange={(v) => setEditing({ ...editing, internal: v })} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
+                      </View>
+                      <View style={[s.row, { gap: 8 }]}>
+                        <Button title="Hủy" variant="outline" onPress={() => setEditing(null)} style={{ flex: 1 }} />
+                        <Button title="Lưu sửa" onPress={() => void saveEdit()} loading={saving} style={{ flex: 2 }} />
+                      </View>
+                    </Card>
+                  ) : (
+                    <EntryCard key={entry.careLogId} entry={entry} onOpenPhoto={openPhoto}
+                      onDeleteMedia={!closed && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
+                      action={!closed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
+                        ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
+                        : undefined} />
+                  ))}
               </>
             )}
 
@@ -433,10 +431,19 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                 onSaved={async (message) => { setError(""); setNotice(message); await load(); }} />
             )}
 
-            {tab === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
-
-            {tab === "close" && (
-              <>
+          </>
+        )}
+      </ScrollView>
+      {showClose && (
+        <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.4)" }}>
+          <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: "94%", paddingTop: 14 }}>
+            <View style={[s.row, { justifyContent: "space-between", paddingHorizontal: 14, marginBottom: 8 }]}>
+              <Text style={{ fontSize: 17, fontWeight: "800", color: colors.text }}>Chốt ngày</Text>
+              <Pressable accessibilityRole="button" onPress={() => setShowClose(false)} hitSlop={8}><Text style={{ color: colors.muted, fontWeight: "700" }}>Đóng</Text></Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 16 }}>
+              {!!error && <Notice text={error} tone="error" />}
+              {!!notice && <Notice text={notice} />}
                 <Card style={{ padding: 12, marginBottom: 8 }}>
                   <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 4 }}>Tóm tắt ngày {String(new Date().getDate()).padStart(2, "0")}/{String(new Date().getMonth() + 1).padStart(2, "0")}</Text>
                   <KeyValue label="Hoạt động theo lịch" value={schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "—"} />
@@ -460,7 +467,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                   <>
                     <Section title="Thuốc hôm nay" />
                     {doses.map((d) => (
-                      <Card key={d.medicationRecordId} style={{ padding: 12, marginBottom: 8, ...stripe(d.status === "Given" ? colors.ok : d.status === "Pending" ? "#d97706" : colors.danger) }}>
+                      <Card key={d.medicationRecordId} style={{ padding: 12, marginBottom: 8 }}>
                         <View style={[s.row, { gap: 10 }]}>
                           <IconTile icon="medkit-outline" size={34} iconSize={17} />
                           <View style={{ flex: 1 }}>
@@ -490,11 +497,12 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     <Button title="Chốt care log" icon="lock-closed-outline" disabled={!day?.isMedicalDone} onPress={() => setSheet({ kind: "close" })} style={{ paddingVertical: 14 }} />
                   </>
                 )}
-              </>
-            )}
-          </>
-        )}
-      </ScrollView>
+            </ScrollView>
+          </View>
+        </View>
+      )}
+      </View>
+      <StaffBottomBar />
 
       <Sheet
         visible={!!sheet}
@@ -519,5 +527,23 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
         }}
       />
     </>
+  );
+}
+
+/** Mục bấm mở trong tab Ghi nhận */
+function Accordion({ icon, title, sub, open, onPress }: { icon: React.ComponentProps<typeof IconTile>["icon"]; title: string; sub: string; open: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: open }} onPress={onPress}>
+      <Card style={{ padding: 12, marginBottom: 8 }}>
+        <View style={[s.row, { gap: 12 }]}>
+          <IconTile icon={icon} size={36} iconSize={18} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{title}</Text>
+            <Text style={s.muted}>{sub}</Text>
+          </View>
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.faint} />
+        </View>
+      </Card>
+    </Pressable>
   );
 }

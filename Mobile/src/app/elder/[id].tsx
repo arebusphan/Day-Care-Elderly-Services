@@ -9,7 +9,7 @@ import { staffMoreApi } from "@/lib/services2";
 import type { ElderlyInGroup } from "@/lib/types";
 
 const genderLabel: Record<string, string> = { Male: "Nam", Female: "Nữ" };
-const stripe = (color: string) => ({ padding: 12, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: color });
+const stripe = () => ({ padding: 14, marginBottom: 8, borderRadius: 16 });
 const title = (text: string, color: string = colors.text) => <Text style={{ fontWeight: "700", fontSize: 14, color, marginBottom: 4 }}>{text}</Text>;
 const ageOf = (dob: string) => {
   const d = new Date(dob), now = new Date();
@@ -53,16 +53,16 @@ export default function StaffElderProfile() {
           </View>
         </View>
       </Card>
-      <Card style={stripe(colors.danger)}>
+      <Card style={stripe()}>
         {title("Cần lưu ý", colors.danger)}
         <KeyValue label="Dị ứng" value={allergies || "Chưa ghi nhận"} />
         <KeyValue label="Bệnh nền" value={conditions.map((c) => conditionLabels[c] ?? c).join(", ") || "Chưa ghi nhận"} last />
       </Card>
-      <Card style={stripe(colors.blue)}>
+      <Card style={stripe()}>
         {title("Ghi chú chăm sóc")}
         <Text style={{ color: colors.text, fontSize: 13.5 }}>{person.careNotes || "Chưa có ghi chú."}</Text>
       </Card>
-      <Card style={stripe(colors.ok)}>
+      <Card style={stripe()}>
         {title("Liên hệ khẩn cấp")}
         <KeyValue label="Người thân" value={person.emergencyContactName || "—"} />
         <KeyValue label="Số điện thoại" value={phone || "—"} last />

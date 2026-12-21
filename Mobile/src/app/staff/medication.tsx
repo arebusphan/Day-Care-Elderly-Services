@@ -1,9 +1,10 @@
-import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { ColorFilter } from "@/components/ColorFilter";
 import { Avatar, Badge, Button, Card, colors, Empty, Loading, Notice, s, Section } from "@/components/ui";
+import { GreenHeader } from "@/components/GreenHeader";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
 import { staffMoreApi } from "@/lib/services2";
@@ -45,12 +46,10 @@ export default function StaffMedication() {
   const count = (k: Exclude<Filter, "all">) => mine.filter((d) => kindOf(d) === k).length;
   const shown = filter === "all" ? mine : mine.filter((d) => kindOf(d) === filter);
   const given = mine.filter((d) => d.status === "Given").length;
-  const navigation = useNavigation();
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerRight: () => mine.length ? <Text style={{ marginRight: 16, fontSize: 13, fontWeight: "600", color: colors.muted }}>{given}/{mine.length} đã uống</Text> : null });
-  }, [navigation, given, mine.length]);
   const plan = (p: ElderlyInGroup) => router.push({ pathname: "/medication/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
   return (
+    <>
+    <GreenHeader title="Thuốc hôm nay" sub={mine.length ? `${given}/${mine.length} liều đã uống` : undefined} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
       <ColorFilter value={filter} onChange={setFilter} items={[
         { value: "all", label: "Tất cả", color: colors.primaryDark, soft: colors.primarySoft },
@@ -63,10 +62,13 @@ export default function StaffMedication() {
       {people === null ? <Loading /> : people.length === 0 ? <Empty text="Hôm nay chưa có phân công." /> : (
         <>
           {shown.length === 0 ? <Empty text="Không có liều nào." /> : shown.map((d) => (
-            <Card key={d.medicationRecordId} style={{ padding: 10, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: d.status === "Given" ? colors.ok : d.status !== "Pending" ? colors.faint : isLate(d) ? colors.danger : "#d97706" }}>
+            <Card key={d.medicationRecordId} style={{ padding: 10, marginBottom: 8, borderRadius: 16, ...(d.status !== "Pending" ? { opacity: 0.7 } : {}) }}>
               <View style={[s.row, { gap: 10 }]}>
+                <View style={{ width: 50, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: isLate(d) ? colors.dangerSoft : colors.primarySoft }}>
+                  <Text style={{ fontWeight: "700", fontSize: 12.5, color: isLate(d) ? colors.danger : colors.primaryDark }}>{timeLabel(d.scheduledAt)}</Text>
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: "700", fontSize: 13.5, color: colors.text }}>{timeLabel(d.scheduledAt)} · {d.medicationName}</Text>
+                  <Text style={{ fontWeight: "700", fontSize: 13.5, color: colors.text }}>{d.medicationName}</Text>
                   <Text style={[s.muted, { fontSize: 12.5 }]}>Cụ {nameOf.get(d.elderlyId)} · {d.dosage}{d.instructions ? ` · ${d.instructions}` : ""}</Text>
                 </View>
                 {d.status === "Pending" && !closed.has(d.elderlyId)
@@ -90,5 +92,6 @@ export default function StaffMedication() {
         </>
       )}
     </ScrollView>
+    </>
   );
 }

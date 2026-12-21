@@ -11,7 +11,7 @@ export function ColorFilter<T extends string>({ items, value, onChange }: {
         const on = value === it.value;
         return (
           <Pressable key={it.value} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(it.value)}
-            style={{ flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 10, backgroundColor: on ? it.color : it.soft }}>
+            style={{ flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 999, backgroundColor: on ? it.color : it.soft }}>
             <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "700", color: on ? "#fff" : it.color }}>{it.label}</Text>
           </Pressable>
         );

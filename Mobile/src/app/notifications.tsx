@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { dmLabel } from "@/lib/api";
 import { Text } from "@/components/AppText";
 import { Card, Chips, colors, Empty, IconTile, Loading, Notice, s, type Tone } from "@/components/ui";
+import { greenStackHeader } from "@/components/GreenHeader";
 import { roleOf, useAuth } from "@/lib/auth";
 import { familyApi } from "@/lib/services";
 import { accountApi } from "@/lib/services2";
@@ -114,6 +115,7 @@ export default function Notifications() {
   return (
     <>
       <Stack.Screen options={{
+        ...(user?.roles.includes("Staff") ? greenStackHeader : {}),
         headerRight: () => unread > 0 ? (
           <Pressable onPress={() => void accountApi.markAllRead().then(load)} hitSlop={8} style={{ paddingHorizontal: 8 }}>
             <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Đọc hết</Text>

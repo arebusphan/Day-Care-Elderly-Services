@@ -43,7 +43,7 @@ export function IncidentsTab({ incidents, name, closed, onReport, onAccept, onRe
     <>
       {!closed && <Button title="Báo sự cố mới" icon="add" variant="dangerOutline" onPress={() => { setError(""); setOpen(true); }} style={{ marginBottom: 10 }} />}
       {shown.length === 0 ? <Empty text="Không có sự cố cần xử lý." /> : shown.map((inc) => (
-        <Card key={inc.incidentId} style={{ padding: 12, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: done(inc) ? colors.faint : colors.danger, opacity: done(inc) ? 0.65 : 1 }}>
+        <Card key={inc.incidentId} style={{ padding: 12, marginBottom: 8, borderRadius: 16, opacity: done(inc) ? 0.65 : 1 }}>
           <View style={[s.row, { justifyContent: "space-between", gap: 8 }]}>
             <Text style={{ fontWeight: "700", color: colors.text, flex: 1 }}>{incidentTypeLabels[inc.incidentType] ?? inc.incidentType}</Text>
             <Badge text={incidentStatusLabels[inc.status] ?? inc.status} tone={done(inc) ? "green" : inc.status === "InProgress" ? "orange" : "red"} />

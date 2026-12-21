@@ -1,12 +1,14 @@
-import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { ColorFilter } from "@/components/ColorFilter";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
-import { timeLabel } from "@/lib/api";
+import { GreenHeader } from "@/components/GreenHeader";
+import { dmLabel, timeLabel } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { staffMoreApi } from "@/lib/services2";
 import { staffApi } from "@/lib/services";
 import { staffExtraApi } from "@/lib/services3";
@@ -27,11 +29,18 @@ export default function StaffHome() {
   const [handovers, setHandovers] = useState<HomeHandover[]>([]);
   const [presentCount, setPresentCount] = useState<number | null>(null);
   const [unread, setUnread] = useState(0);
+  const [openIncidents, setOpenIncidents] = useState<Map<number, number>>(new Map());
+  const { user } = useAuth();
   const [handover, setHandover] = useState<{ person: ElderlyInGroup; direction: HandoverDirection } | null>(null);
 
   const load = useCallback(async () => {
     setError("");
     staffMoreApi.overview().then((o) => setUnread(o.unreadNotifications)).catch(() => undefined);
+    staffApi.incidents().then((list) => {
+      const counts = new Map<number, number>();
+      for (const i of list) if (i.status !== "Resolved") counts.set(i.elderlyId, (counts.get(i.elderlyId) ?? 0) + 1);
+      setOpenIncidents(counts);
+    }).catch(() => undefined);
     try {
       const [g, a, sh, ho, pr] = await Promise.all([
         staffApi.myGroup(), staffApi.attendance(),
@@ -68,7 +77,6 @@ export default function StaffHome() {
   const leftCount = people.filter((p) => !!byId.get(p.elderlyId)?.checkOutAt).length;
   const shown = filter === "present" ? people.filter((p) => presentIds.has(p.elderlyId)) : filter === "waiting" ? people.filter((p) => !byId.get(p.elderlyId)?.checkInAt) : filter === "left" ? people.filter((p) => !!byId.get(p.elderlyId)?.checkOutAt) : people;
   const waiting = people.filter((p) => !byId.get(p.elderlyId)?.checkInAt).length;
-  const navigation = useNavigation();
   const hereCount = presentCount ?? people.filter((p) => !!byId.get(p.elderlyId)?.checkInAt && !byId.get(p.elderlyId)?.checkOutAt).length;
   const usesShuttle = (id: number, d: HandoverDirection) => { const x = shuttle.get(id); return !!x && coversDirection(x.direction, d); };
   const handoverOf = (id: number, d: HandoverDirection) => handovers.find((h) => h.elderlyId === id && h.direction === d);
@@ -80,21 +88,21 @@ export default function StaffHome() {
     setNotice(`Đã ghi nhận ${direction === "Pickup" ? `đã đón ${person.fullName} tại nhà` : `đã trả ${person.fullName} về nhà`}. Đang chờ gia đình xác nhận.`);
     await load();
   };
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerRight: () => (
-      <View style={[s.row, { gap: 12, marginRight: 16 }]}>
-        {people.length > 0 && <Text style={{ fontSize: 13, fontWeight: "600", color: colors.muted }}>{hereCount}/{people.length} có mặt</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Thông báo, ${unread} mới` : "Thông báo"} hitSlop={8} onPress={() => router.push("/notifications")}>
-          <Ionicons name="notifications-outline" size={23} color={colors.text} />
-          {unread > 0 && <View style={{ position: "absolute", top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger }} />}
-        </Pressable>
-      </View>
-    ) });
-  }, [navigation, hereCount, people.length, unread]);
   const open = (p: ElderlyInGroup) => router.push({ pathname: "/care/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
+
+  const firstName = user?.fullName.replace(/\s*\(.*\)\s*$/, "").split(" ").pop() ?? "";
+  const weekday = new Date().toLocaleDateString("vi-VN", { weekday: "long" });
 
   return (
     <>
+      <GreenHeader top={`${weekday}, ${dmLabel(new Date())}`} title={`Chào ${firstName}`}
+        sub={people.length ? `${hereCount}/${people.length} cụ có mặt` : undefined}
+        right={(
+          <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Thông báo, ${unread} mới` : "Thông báo"} hitSlop={8} onPress={() => router.push("/notifications")}>
+            <Ionicons name="notifications-outline" size={24} color="#fff" />
+            {unread > 0 && <View style={{ position: "absolute", top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: "#fb7185" }} />}
+          </Pressable>
+        )} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         <ColorFilter value={filter} onChange={setFilter} items={[
           { value: "all", label: `Tất cả ${people.length}`, color: colors.primaryDark, soft: colors.primarySoft },
@@ -116,11 +124,12 @@ export default function StaffHome() {
           const needDropoff = out && usesShuttle(p.elderlyId, "Dropoff") && !handoverOf(p.elderlyId, "Dropoff");
           return (
             <Pressable key={p.elderlyId} onPress={here ? () => open(p) : undefined} disabled={!here}>
-              <Card style={{ padding: 10, marginBottom: 8, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: out ? colors.blue : checkedIn ? colors.ok : "#d97706" }}>
+              <Card style={{ padding: 10, marginBottom: 8, borderRadius: 16 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Avatar name={p.fullName} size={40} active={!out} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {p.fullName}</Text>
+                    {!!openIncidents.get(p.elderlyId) && <Text style={{ fontSize: 12, fontWeight: "600", color: colors.danger }}>{openIncidents.get(p.elderlyId)} sự cố chưa xử lý</Text>}
                     <View style={[s.row, { gap: 6, marginTop: 4, flexWrap: "wrap" }]}>
                       <Badge text={out ? "Đã về" : checkedIn ? "Có mặt" : "Chưa đến"} tone={out ? "blue" : checkedIn ? "green" : "orange"} />
                       {(out || checkedIn) && <Text style={[s.muted, { fontSize: 12 }]}>{timeLabel(out ? a!.checkOutAt! : a!.checkInAt!)}</Text>}

@@ -7,9 +7,9 @@ export default function StaffTabs() {
       role="staff"
       overlay={<ChatBubble />}
       tabs={[
-        { name: "elderly", title: "Cụ hôm nay", icon: "people-outline" },
-        { name: "medication", title: "Thuốc", icon: "medkit-outline", headerTitle: "Kế hoạch thuốc" },
-        { name: "me", title: "Tôi", icon: "person-circle-outline", headerTitle: "Tài khoản" },
+        { name: "elderly", title: "Cụ hôm nay", icon: "people-outline", headerShown: false },
+        { name: "medication", title: "Thuốc", icon: "medkit-outline", headerShown: false },
+        { name: "me", title: "Tôi", icon: "person-circle-outline", headerShown: false },
       ]}
     />
   );

@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { FONTS } from "@/components/AppText";
 import { colors, Loading } from "@/components/ui";
+import { greenStackHeader } from "@/components/GreenHeader";
 
 /** Mất phiên (đăng xuất / hết hạn mà không làm mới được) khi đang ở màn con → về màn đăng nhập */
 function AuthGuard() {
@@ -20,6 +21,14 @@ function AuthGuard() {
   return null;
 }
 
+/** Staff có thanh đầu xanh nên chữ thanh trạng thái màu trắng ở các màn đó */
+function AppStatusBar() {
+  const { user } = useAuth();
+  const first = useSegments()[0] as string | undefined;
+  const green = !!user?.roles.includes("Staff") && ["staff", "care", "elder", "staff-messages", "notifications"].includes(first ?? "");
+  return <StatusBar style={green ? "light" : "dark"} />;
+}
+
 /**
  * Stack gốc: 2 nhóm tab (staff, family) + các màn chi tiết mở đè lên tab (ẩn thanh tab khi vào chi tiết).
  * Nạp font Be Vietnam Pro trước khi vẽ (giống bản Figma).
@@ -29,7 +38,7 @@ export default function RootLayout() {
   if (!loaded && !failed) return <Loading />;
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
+      <AppStatusBar />
       <AuthGuard />
       <Stack
         screenOptions={{
@@ -53,8 +62,8 @@ export default function RootLayout() {
         <Stack.Screen name="medication/[id]" options={{ title: "Kế hoạch thuốc" }} />
         <Stack.Screen name="schedule" options={{ title: "Lịch & đơn nghỉ" }} />
         <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
-        <Stack.Screen name="elder/[id]" options={{ title: "Hồ sơ cụ" }} />
-        <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn" }} />
+        <Stack.Screen name="elder/[id]" options={{ title: "Hồ sơ cụ", ...greenStackHeader }} />
+        <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
         <Stack.Screen name="password" options={{ title: "Đổi mật khẩu" }} />
         <Stack.Screen name="profile/[id]" options={{ title: "Hồ sơ người thân" }} />
         <Stack.Screen name="manage/[id]" options={{ title: "Đón, vắng & điểm danh" }} />
