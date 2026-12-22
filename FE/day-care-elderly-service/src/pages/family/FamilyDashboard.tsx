@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   CalendarCheck, ChevronDown, HeartPulse, House, LayoutDashboard, Maximize, MessageCircle,
   Package, Receipt, Star, Sun, UserRound,
+  Menu,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import NotificationBell from "../../components/NotificationBell";
@@ -63,6 +64,7 @@ const FamilyDashboardInner: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<string>("home");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ health: true });
 
   const activeItem = ALL_LEAVES.find((item) => item.id === activeTab) || ALL_LEAVES[0];
@@ -73,7 +75,8 @@ const FamilyDashboardInner: React.FC = () => {
 
   return (
     <div className="fh-shell font-sans">
-      <aside className="fh-aside">
+      {menuOpen && <div className="fh-scrim" onClick={() => setMenuOpen(false)} />}
+      <aside className={`fh-aside${menuOpen ? " open" : ""}`}>
         <Link to="/" className="fh-logo">
           <i><Sun size={20} /></i>
           <span><strong>DayCare</strong><small>{t("brand.tagline")}</small></span>
@@ -86,7 +89,7 @@ const FamilyDashboardInner: React.FC = () => {
                 const Icon = n.icon;
                 if (!hasChildren(n)) {
                   return (
-                    <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => setActiveTab(n.id)}>
+                    <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => { setActiveTab(n.id); setMenuOpen(false); }}>
                       <span className="fh-t">{Icon && <Icon size={16} />}</span><b>{t(navKey(n.id))}</b>
                     </button>
                   );
@@ -99,7 +102,7 @@ const FamilyDashboardInner: React.FC = () => {
                     </button>
                     <div className="fh-subs">
                       {n.children.map((c) => (
-                        <button key={c.id} className={`fh-sub${activeTab === c.id ? " on" : ""}`} onClick={() => setActiveTab(c.id)}>{t(navKey(c.id))}</button>
+                        <button key={c.id} className={`fh-sub${activeTab === c.id ? " on" : ""}`} onClick={() => { setActiveTab(c.id); setMenuOpen(false); }}>{t(navKey(c.id))}</button>
                       ))}
                     </div>
                   </div>
@@ -115,6 +118,7 @@ const FamilyDashboardInner: React.FC = () => {
 
       <main className="fh-main">
         <header className="fh-header">
+          <button className="fh-ib fh-burger" aria-label="Menu" onClick={() => setMenuOpen(true)}><Menu size={20} /></button>
           <div className="fh-sp" />
           <LanguageSwitcher />
           <NotificationBell />
@@ -172,6 +176,9 @@ const FamilyDashboardInner: React.FC = () => {
           )}
           </div>
         </div>
+        {activeTab !== "messages" && (
+          <button className="fh-fab" aria-label={t(navKey("messages"))} onClick={() => { setActiveTab("messages"); setMenuOpen(false); }}><MessageCircle size={24} /></button>
+        )}
         <footer className="fh-foot"><span>{t("footer.copyright")}</span><span>{t("footer.version", { v: "1.0.0" })}</span></footer>
       </main>
     </div>

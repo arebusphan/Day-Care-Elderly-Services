@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ChartColumn, DoorOpen, History, HeartHandshake, House, LayoutDashboard, ListChecks, Maximize, Package, Receipt,
   Settings, Sun, UserCheck, Users,
+  Menu,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import NotificationBell from "../../components/NotificationBell";
@@ -50,6 +51,7 @@ const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
 const AdminDashboardInner: React.FC = () => {
   const { tr, lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<string>("users");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const activeItem = ALL_ITEMS.find((item) => item.id === activeTab) || ALL_ITEMS[0];
   const activeLabel = lang === "en" ? activeItem.en : activeItem.vi;
@@ -60,7 +62,8 @@ const AdminDashboardInner: React.FC = () => {
 
   return (
     <div className="fh-shell font-sans">
-      <aside className="fh-aside">
+      {menuOpen && <div className="fh-scrim" onClick={() => setMenuOpen(false)} />}
+      <aside className={`fh-aside${menuOpen ? " open" : ""}`}>
         <Link to="/" className="fh-logo">
           <i><Sun size={20} /></i>
           <span><strong>DayCare</strong><small>{tr("QUẢN TRỊ HỆ THỐNG", "SYSTEM ADMIN")}</small></span>
@@ -72,7 +75,7 @@ const AdminDashboardInner: React.FC = () => {
               {g.items.map((n) => {
                 const Icon = n.icon;
                 return (
-                  <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => setActiveTab(n.id)}>
+                  <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => { setActiveTab(n.id); setMenuOpen(false); }}>
                     <span className="fh-t"><Icon size={16} /></span><b>{lang === "en" ? n.en : n.vi}</b>
                     {n.soon && <em className="fs-soon">{tr("Sắp có", "Soon")}</em>}
                   </button>
@@ -88,6 +91,7 @@ const AdminDashboardInner: React.FC = () => {
 
       <main className="fh-main">
         <header className="fh-header">
+          <button className="fh-ib fh-burger" aria-label="Menu" onClick={() => setMenuOpen(true)}><Menu size={20} /></button>
           <div className="fh-sp" />
           <LanguageSwitcher />
           <NotificationBell />

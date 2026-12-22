@@ -187,7 +187,7 @@ export function FamilyHomeView({ onNavigate }: Props) {
               <div key={g.group}>
                 <div className="fh-qg">{t(g.group)}</div>
                 {g.rows.map((r) => (
-                  <button key={r.tab} className="fh-qa" onClick={() => onNavigate(r.tab)}>
+                  <button key={r.tab} className={`fh-qa${r.tab === "messages" ? " fh-qa-msg" : ""}`} onClick={() => onNavigate(r.tab)}>
                     <span><r.icon size={18} /></span>{t(r.label)}
                   </button>
                 ))}

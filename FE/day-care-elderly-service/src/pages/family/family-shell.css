@@ -140,3 +140,28 @@
 .fh-lang-menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15px; color: var(--fh-mut); cursor: pointer; text-align: left; }
 .fh-lang-menu button:hover { background: #f4f7f9; }
 .fh-lang-menu button.on { background: #f4f7f9; color: var(--fh-tx); }
+
+/* ===== điện thoại: menu ☰ trượt từ trái, thẻ 1 cột, bảng cuộn ngang, bong bóng chat ===== */
+.fh-burger, .fh-fab, .fh-scrim { display: none; }
+@media (max-width: 1000px) {
+  .fh-burger { display: grid; }
+  .fh-aside { display: flex; position: fixed; inset: 0 auto 0 0; width: 280px; max-width: 85vw; z-index: 60; transform: translateX(-100%); transition: transform 0.25s ease; }
+  .fh-aside.open { transform: none; box-shadow: 8px 0 30px rgba(15, 23, 42, 0.25); }
+  .fh-scrim { display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 55; }
+  .fh-header { padding: 0 12px; gap: 8px; }
+  .fh-wrap { padding: 0 12px 16px; }
+  .fh-foot { padding: 12px; flex-direction: column; gap: 4px; font-size: 12px; }
+  .fh-fab { display: grid; place-items: center; position: fixed; right: 16px; bottom: 20px; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--fh-accent); color: #fff; box-shadow: 0 8px 20px rgba(63, 118, 93, 0.45); z-index: 40; cursor: pointer; }
+  .fh-main table { display: block; overflow-x: auto; max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .fh-stats, .fh-stats.s4 { grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 12px; }
+  .fh-profile { padding: 20px; }
+  .fh-ch { padding: 14px 16px; flex-wrap: wrap; }
+  .fh-chips { padding: 12px 16px; overflow-x: auto; flex-wrap: nowrap; }
+  .fh-chip { white-space: nowrap; }
+  .fh-item { padding: 14px 16px; }
+  .fh-ov { padding: 12px; }
+}
+@media (max-width: 1000px) { .fh-qa-msg { display: none; } }
+@media (max-width: 1000px) { .fh-stats > .fh-stat:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; } }
