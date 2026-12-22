@@ -34,3 +34,17 @@
 .fs-dose .fs-tg { margin-left: auto; }
 .fs-side { display: grid; gap: 20px; align-content: start; }
 .fs-side .fh-qm { position: static; }
+
+/* Bổ sung cho cổng Quản lý trung tâm */
+.fs-rb { margin-bottom: 14px; }
+.fs-rl { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
+.fs-rt { height: 10px; background: #eef2f6; border-radius: 99px; overflow: hidden; }
+.fs-rt i { display: block; height: 100%; border-radius: 99px; background: #3f765d; }
+.fs-pad { padding: 0 22px 20px; }
+.fs-mut { color: #64748b; font-size: 12px; margin-top: 8px; }
+.fs-rd { background: #fef2f2; color: #b91c1c; padding: 8px 12px; border-radius: 10px; font-size: 13px; margin: 6px 0 14px; }
+.fs-sv { font-weight: 600; margin-bottom: 8px; }
+.fs-sup { display: flex; justify-content: space-between; padding: 11px 22px; border-top: 1px solid #e2e8f0; }
+.fs-sup b { color: #dc2626; }
+.fs-pl { background: rgba(255, 255, 255, 0.22); padding: 1px 8px; border-radius: 99px; font-size: 12px; }
+.fs-main-col { display: grid; gap: 20px; align-content: start; }

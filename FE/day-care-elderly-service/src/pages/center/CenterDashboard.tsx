@@ -1,9 +1,12 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { Link } from "react-router-dom";
+import {
+  Banknote, BarChart3, Bus, CalendarCheck, CalendarDays, ClipboardCheck, FileText, History, House,
+  LayoutDashboard, ListChecks, Maximize, MessageSquare, Package, RefreshCw, Siren, Star, Sun, UserCheck, Users2,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
-import { CalendarCheck, CalendarDays, Users2, UserCheck, LogOut, Home, History, AlertTriangle, Package, ClipboardCheck, LayoutDashboard, BarChart3, MessageSquare, FileText, ListChecks, Star, Bus, RefreshCw, Banknote } from "lucide-react";
 import CenterFeedbackView from "./CenterFeedbackView";
 import CenterShuttleView from "./CenterShuttleView";
 import PackageScheduleView from "./PackageScheduleView";
@@ -21,258 +24,155 @@ import MessagesView from "../../components/MessagesView";
 import StaffRequestsView from "./StaffRequestsView";
 import CenterRefundsView from "./CenterRefundsView";
 import CenterFinanceReportView from "./CenterFinanceReportView";
+import { LanguageProvider, useLanguage } from "../../i18n/LanguageContext";
+import LanguageSwitcher from "../../i18n/LanguageSwitcher";
+import "../family/family-shell.css";
+import "../staff/staff-shell.css";
 
-export const CenterDashboard: React.FC = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+type NavItem = { id: string; icon: LucideIcon; vi: string; en: string };
+type NavGroup = { vi: string; en: string; items: NavItem[] };
 
-  const menuItems = [
-    {
-      id: "overview",
-      label: "Tổng quan",
-      subLabel: "Tình hình trong ngày",
-      icon: LayoutDashboard,
-    },
-    {
-      id: "daily-planning",
-      label: "Lập kế hoạch ngày mai",
-      subLabel: "5 bước tự động phân công",
-      icon: CalendarCheck,
-    },
-    {
-      id: "shift-assignment",
-      label: "Lịch phân ca & nhóm chăm sóc",
-      subLabel: "Xem và điều chỉnh nhóm",
-      icon: CalendarDays,
-    },
-    {
-      id: "plan-history",
-      label: "Lịch sử kế hoạch & phân công",
-      subLabel: "Kiểm tra nhật ký các ngày",
-      icon: History,
-    },
-    {
-      id: "staff-list",
-      label: "Quản lý nhân viên",
-      subLabel: "Danh sách, tạo mới & lịch làm việc",
-      icon: UserCheck,
-    },
-    {
-      id: "elderly-list",
-      label: "Danh sách người cao tuổi",
-      subLabel: "Hồ sơ sức khỏe & phân loại",
-      icon: Users2,
-    },
-    {
-      id: "attendance",
-      label: "Điểm danh",
-      subLabel: "Theo dõi đến / về theo ngày",
-      icon: ClipboardCheck,
-    },
-    {
-      id: "package-schedules",
-      label: "Lịch hoạt động theo gói",
-      subLabel: "Lịch mẫu cho từng đối tượng bệnh",
-      icon: ListChecks,
-    },
-    {
-      id: "incidents",
-      label: "Báo cáo sự cố",
-      subLabel: "Xử lý & xác nhận vật tư",
-      icon: AlertTriangle,
-    },
-    {
-      id: "supplies",
-      label: "Vật tư y tế",
-      subLabel: "Tồn kho & cảnh báo sắp hết",
-      icon: Package,
-    },
-    {
-      id: "staff-requests",
-      label: "Duyệt đơn nghỉ / đổi ca",
-      subLabel: "Đơn của nhân viên",
-      icon: FileText,
-    },
-    {
-      id: "messages",
-      label: "Tin nhắn",
-      subLabel: "Trao đổi với gia đình",
-      icon: MessageSquare,
-    },
-    {
-      id: "shuttle",
-      label: "Đưa đón",
-      subLabel: "Duyệt đăng ký & danh sách hôm nay",
-      icon: Bus,
-    },
-    {
-      id: "refunds",
-      label: "Hoàn tiền",
-      subLabel: "Yêu cầu chờ chuyển khoản",
-      icon: RefreshCw,
-    },
-    {
-      id: "feedback",
-      label: "Đánh giá từ gia đình",
-      subLabel: "Mức độ hài lòng & nhân viên",
-      icon: Star,
-    },
-    {
-      id: "reports",
-      label: "Báo cáo",
-      subLabel: "Thống kê theo khoảng ngày",
-      icon: BarChart3,
-    },
-    {
-      id: "finance-report",
-      label: "Báo cáo tài chính",
-      subLabel: "Doanh thu và vật tư đã dùng",
-      icon: Banknote,
-    },
-  ];
+/** Nhóm menu giống FAP; các id giữ nguyên để không đổi logic chuyển tab bên dưới */
+const NAV: NavGroup[] = [
+  { vi: "TỔNG QUAN", en: "OVERVIEW", items: [
+    { id: "overview", icon: LayoutDashboard, vi: "Tổng quan", en: "Overview" },
+  ] },
+  { vi: "KẾ HOẠCH & PHÂN CA", en: "PLANNING & SHIFTS", items: [
+    { id: "daily-planning", icon: CalendarCheck, vi: "Lập kế hoạch ngày mai", en: "Plan tomorrow" },
+    { id: "shift-assignment", icon: CalendarDays, vi: "Lịch phân ca & nhóm chăm sóc", en: "Shifts & care groups" },
+    { id: "plan-history", icon: History, vi: "Lịch sử kế hoạch & phân công", en: "Plan & assignment history" },
+    { id: "package-schedules", icon: ListChecks, vi: "Lịch hoạt động theo gói", en: "Package activity schedules" },
+  ] },
+  { vi: "NHÂN SỰ", en: "STAFF", items: [
+    { id: "staff-list", icon: UserCheck, vi: "Quản lý nhân viên", en: "Staff management" },
+    { id: "staff-requests", icon: FileText, vi: "Duyệt đơn nghỉ / đổi ca", en: "Leave / shift-swap requests" },
+  ] },
+  { vi: "NGƯỜI CAO TUỔI", en: "ELDERLY", items: [
+    { id: "elderly-list", icon: Users2, vi: "Danh sách người cao tuổi", en: "Elderly list" },
+    { id: "attendance", icon: ClipboardCheck, vi: "Điểm danh", en: "Attendance" },
+    { id: "shuttle", icon: Bus, vi: "Đưa đón", en: "Shuttle" },
+  ] },
+  { vi: "Y TẾ & AN TOÀN", en: "HEALTH & SAFETY", items: [
+    { id: "incidents", icon: Siren, vi: "Báo cáo sự cố", en: "Incident reports" },
+    { id: "supplies", icon: Package, vi: "Vật tư y tế", en: "Medical supplies" },
+  ] },
+  { vi: "LIÊN LẠC & PHẢN HỒI", en: "COMMUNICATION & FEEDBACK", items: [
+    { id: "messages", icon: MessageSquare, vi: "Tin nhắn", en: "Messages" },
+    { id: "feedback", icon: Star, vi: "Đánh giá từ gia đình", en: "Family feedback" },
+  ] },
+  { vi: "TÀI CHÍNH & BÁO CÁO", en: "FINANCE & REPORTS", items: [
+    { id: "refunds", icon: RefreshCw, vi: "Hoàn tiền", en: "Refunds" },
+    { id: "reports", icon: BarChart3, vi: "Báo cáo", en: "Reports" },
+    { id: "finance-report", icon: Banknote, vi: "Báo cáo tài chính", en: "Financial report" },
+  ] },
+];
+const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
 
+const CenterDashboardInner: React.FC = () => {
+  const { tr, lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [calendarTargetDate, setCalendarTargetDate] = useState<string | undefined>(undefined);
-
-  const handleLogout = () => {
-    logout();
-    navigate("/");
-  };
 
   const handleViewDateInCalendar = (date: string) => {
     setCalendarTargetDate(date);
     setActiveTab("shift-assignment");
   };
 
-  const activeItem = menuItems.find((item) => item.id === activeTab) || menuItems[0];
+  const activeItem = ALL_ITEMS.find((item) => item.id === activeTab) || ALL_ITEMS[0];
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen();
+  };
 
   return (
-    <div className="dashboard-shell flex h-screen w-full bg-slate-100 text-slate-800 overflow-hidden">
-      {/* SIDEBAR BÊN TRÁI */}
-      <aside className="dashboard-sidebar min-h-0 w-64 flex-shrink-0 flex flex-col justify-between bg-white border-r border-slate-200">
-        <div className="flex min-h-0 flex-1 flex-col">
-          {/* Header Sidebar */}
-          <div className="dashboard-sidebar-heading p-5 border-b border-slate-200">
-            <Link to="/" className="dashboard-brand-row"><span className="dashboard-brand-mark">☀</span><span><strong>DayCare</strong><small>CHĂM SÓC BAN NGÀY</small></span></Link>
-            <h2 className="dashboard-portal-title text-lg font-bold text-slate-900 leading-tight">Quản lý trung tâm</h2>
-            <p className="text-xs text-slate-500 mt-1 truncate">
-              {user?.fullName || user?.email || "Quản lý trung tâm"}
-            </p>
-            <span className="dashboard-role-badge inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
-              Vai trò: Quản lý trung tâm
-            </span>
-          </div>
-
-          {/* Danh sách các mục */}
-          <nav className="dashboard-nav center-dashboard-nav min-h-0 flex-1 p-3 space-y-1.5 overflow-y-scroll overscroll-contain">
-            {menuItems.map((item) => {
-              const isActive = activeTab === item.id;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`dashboard-nav-item w-full text-left px-3 py-2.5 rounded-xl transition flex items-start gap-3 ${
-                    isActive
-                      ? "bg-emerald-600 text-white font-semibold shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon size={18} className={`mt-0.5 shrink-0 ${isActive ? "text-white" : "text-slate-500"}`} />
-                  <div>
-                    <p className={`text-xs font-bold leading-snug ${isActive ? "text-white" : "text-slate-800"}`}>
-                      {item.label}
-                    </p>
-                    <p className={`text-[10px] leading-tight mt-0.5 ${isActive ? "text-emerald-100" : "text-slate-400"}`}>
-                      {item.subLabel}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Nút Về Trang Chủ và Đăng Xuất */}
-        <div className="dashboard-sidebar-footer flex-shrink-0 p-4 border-t border-slate-200 space-y-2 bg-slate-50">
-          <Link
-            to="/"
-            className="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-xs"
-          >
-            <Home size={14} />
-            <span>Về trang chủ</span>
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="flex items-center justify-center gap-1.5 w-full py-2 px-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition shadow-xs"
-          >
-            <LogOut size={14} />
-            <span>Đăng xuất</span>
-          </button>
+    <div className="fh-shell font-sans">
+      <aside className="fh-aside">
+        <Link to="/" className="fh-logo">
+          <i><Sun size={20} /></i>
+          <span><strong>DayCare</strong><small>{tr("QUẢN LÝ TRUNG TÂM", "CENTER MANAGEMENT")}</small></span>
+        </Link>
+        <nav className="fh-nav">
+          {NAV.map((g) => (
+            <div key={g.vi}>
+              <div className="fh-grp">{lang === "en" ? g.en : g.vi}</div>
+              {g.items.map((n) => {
+                const Icon = n.icon;
+                return (
+                  <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => setActiveTab(n.id)}>
+                    <span className="fh-t"><Icon size={16} /></span><b>{lang === "en" ? n.en : n.vi}</b>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="fh-aside-foot">
+          <Link to="/" className="fh-it"><span className="fh-t"><House size={16} /></span><b>{tr("Về trang chủ website", "Back to website")}</b></Link>
         </div>
       </aside>
 
-      {/* BÊN PHẢI: NỘI DUNG */}
-      <main className="dashboard-main flex-1 flex flex-col overflow-y-auto bg-slate-50">
-        {/* Topbar hiển thị tên mục hiện tại */}
-        <header className="dashboard-topbar h-14 bg-white border-b border-slate-200 flex items-center px-6 justify-between flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <activeItem.icon size={18} className="text-emerald-600" />
-            <h1 className="text-base font-bold text-slate-800">{activeItem.label}</h1>
-            <span className="text-xs text-slate-400 font-normal ml-2 hidden sm:inline">
-              • {activeItem.subLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <NotificationBell />
-            <AccountMenu />
-          </div>
+      <main className="fh-main">
+        <header className="fh-header">
+          <div className="fh-sp" />
+          <LanguageSwitcher />
+          <NotificationBell />
+          <button className="fh-ib" title={tr("Toàn màn hình", "Fullscreen")} onClick={toggleFullscreen}><Maximize size={20} /></button>
+          <AccountMenu />
         </header>
 
-        {/* Vùng nội dung */}
-        <div className="dashboard-content flex-1 p-6">
-          {activeTab === "overview" ? (
-            <CenterOverviewView onNavigate={setActiveTab} />
-          ) : activeTab === "staff-requests" ? (
-            <StaffRequestsView />
-          ) : activeTab === "messages" ? (
-            <MessagesView mode="center" />
-          ) : activeTab === "reports" ? (
-            <CenterReportsView />
-          ) : activeTab === "finance-report" ? (
-            <CenterFinanceReportView />
-          ) : activeTab === "daily-planning" ? (
-            <DailyPlanningWizard />
-          ) : activeTab === "shift-assignment" ? (
-            <ShiftCalendarView
-              initialDate={calendarTargetDate}
-              onGoToPlanning={() => setActiveTab("daily-planning")}
-            />
-          ) : activeTab === "plan-history" ? (
-            <CenterPlanHistoryView onViewPlanDate={handleViewDateInCalendar} />
-          ) : activeTab === "staff-list" ? (
-            <CenterStaffView />
-          ) : activeTab === "elderly-list" ? (
-            <CenterElderlyView />
-          ) : activeTab === "attendance" ? (
-            <CenterAttendanceView />
-          ) : activeTab === "incidents" ? (
-            <IncidentReportsView />
-          ) : activeTab === "supplies" ? (
-            <MedicalSuppliesView />
-          ) : activeTab === "package-schedules" ? (
-            <PackageScheduleView />
-          ) : activeTab === "feedback" ? (
-            <CenterFeedbackView />
-          ) : activeTab === "shuttle" ? (
-            <CenterShuttleView />
-          ) : activeTab === "refunds" ? (
-            <CenterRefundsView />
-          ) : null}
+        <div className="fh-wrap">
+          <div className="fh-title">{activeTab === "overview" ? tr("Tổng quan hôm nay", "Today's overview") : lang === "en" ? activeItem.en : activeItem.vi}</div>
+          <div>
+            {activeTab === "overview" ? (
+              <CenterOverviewView onNavigate={setActiveTab} />
+            ) : activeTab === "staff-requests" ? (
+              <StaffRequestsView />
+            ) : activeTab === "messages" ? (
+              <MessagesView mode="center" />
+            ) : activeTab === "reports" ? (
+              <CenterReportsView />
+            ) : activeTab === "finance-report" ? (
+              <CenterFinanceReportView />
+            ) : activeTab === "daily-planning" ? (
+              <DailyPlanningWizard />
+            ) : activeTab === "shift-assignment" ? (
+              <ShiftCalendarView initialDate={calendarTargetDate} onGoToPlanning={() => setActiveTab("daily-planning")} />
+            ) : activeTab === "plan-history" ? (
+              <CenterPlanHistoryView onViewPlanDate={handleViewDateInCalendar} />
+            ) : activeTab === "staff-list" ? (
+              <CenterStaffView />
+            ) : activeTab === "elderly-list" ? (
+              <CenterElderlyView />
+            ) : activeTab === "attendance" ? (
+              <CenterAttendanceView />
+            ) : activeTab === "incidents" ? (
+              <IncidentReportsView />
+            ) : activeTab === "supplies" ? (
+              <MedicalSuppliesView />
+            ) : activeTab === "package-schedules" ? (
+              <PackageScheduleView />
+            ) : activeTab === "feedback" ? (
+              <CenterFeedbackView />
+            ) : activeTab === "shuttle" ? (
+              <CenterShuttleView />
+            ) : activeTab === "refunds" ? (
+              <CenterRefundsView />
+            ) : null}
+          </div>
         </div>
+        <footer className="fh-foot">
+          <span>{tr("Bản quyền © 2026 DayCare – Chăm sóc người cao tuổi ban ngày.", "Copyright © 2026 DayCare – Daytime care for the elderly.")}</span>
+          <span>{tr("Phiên bản", "Version")}: 1.0.0</span>
+        </footer>
       </main>
     </div>
   );
 };
+
+export const CenterDashboard: React.FC = () => (
+  <LanguageProvider>
+    <CenterDashboardInner />
+  </LanguageProvider>
+);
 
 export default CenterDashboard;
