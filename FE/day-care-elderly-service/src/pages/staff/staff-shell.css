@@ -48,3 +48,5 @@
 .fs-sup b { color: #dc2626; }
 .fs-pl { background: rgba(255, 255, 255, 0.22); padding: 1px 8px; border-radius: 99px; font-size: 12px; }
 .fs-main-col { display: grid; gap: 20px; align-content: start; }
+
+.fs-soon { margin-left: auto; font-size: 10px; background: #eef2f6; color: #64748b; padding: 1px 7px; border-radius: 99px; font-style: normal; }
