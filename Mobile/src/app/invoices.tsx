@@ -51,7 +51,7 @@ export default function Invoices() {
       <CancelModal invoice={cancelling} onClose={() => setCancelling(null)} onDone={(msg) => { setCancelling(null); setNotice(msg); void load(); }} />
       <Segments value={view} onChange={setView} items={[{ value: "package", label: "Hóa đơn gói" }, { value: "addon", label: "Phí dịch vụ thêm" }]} />
       {view === "addon" ? <Charges list={charges} error={chargeError} /> : <>
-      <LinearGradient colors={["#0f766e", "#14b8a6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 18, marginBottom: 12, overflow: "hidden" }}>
+      <LinearGradient colors={["#2f5c48", "#4f8b72"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 18, marginBottom: 12, overflow: "hidden" }}>
         <View style={{ position: "absolute", right: -30, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(255,255,255,0.1)" }} />
         <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>Tổng đã thanh toán năm {year}</Text>
         <Text style={{ color: "#fff", fontSize: 28, fontWeight: "800", marginTop: 4 }}>{money(paid)}</Text>

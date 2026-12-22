@@ -5,7 +5,8 @@ export default function FamilyTabs() {
   return (
     <RoleTabs
       role="family"
-      overlay={<ChatBubble href="/family-messages" />}
+      hideBar
+      overlay={<ChatBubble href="/family-messages" bottom={24} />}
       tabs={[
         { name: "index", title: "Tổng quan", icon: "home-outline", headerShown: false },
         { name: "packages", title: "Dịch vụ", icon: "pricetags-outline", headerShown: false },

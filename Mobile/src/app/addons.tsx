@@ -64,7 +64,7 @@ export default function AddOns() {
   return (
     <>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        <Card style={{ backgroundColor: "#f0fdfa", borderColor: "#99f6e4" }}>
+        <Card style={{ backgroundColor: "#f1f7f3", borderColor: "#bcd6c8" }}>
           <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primaryDark, letterSpacing: 0.5 }}>HỖ TRỢ THÊM CHO GIA ĐÌNH</Text>
           <Text style={{ fontSize: 20, fontWeight: "800", color: colors.text, marginTop: 4 }}>Dịch vụ bổ sung</Text>
           <Text style={[s.muted, { marginTop: 6, fontSize: 13.5, lineHeight: 19 }]}>Chọn dịch vụ cần thiết; giá tính theo ngày, lượt, lần hoặc suất ăn. Trung tâm sẽ xác nhận lịch phục vụ.</Text>

@@ -6,10 +6,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export const colors = {
-  primary: "#0d9488",
-  primaryDark: "#0f766e",
-  primarySoft: "#ccfbf1",
-  primaryTint: "#f0fdfa",
+  primary: "#3f765d",
+  primaryDark: "#2f5c48",
+  primarySoft: "#dcebe3",
+  primaryTint: "#f1f7f3",
   text: "#0f172a",
   muted: "#64748b",
   faint: "#94a3b8",

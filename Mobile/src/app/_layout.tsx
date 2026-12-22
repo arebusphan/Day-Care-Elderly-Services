@@ -9,7 +9,9 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { FONTS } from "@/components/AppText";
 import { colors, Loading } from "@/components/ui";
 import { greenStackHeader } from "@/components/GreenHeader";
-import { FamilyBottomBar } from "@/components/FamilyBottomBar";
+import { FamilyDrawer } from "@/components/FamilyDrawer";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
+import { FamilyMenuProvider } from "@/lib/familyMenu";
 
 /** Mất phiên (đăng xuất / hết hạn mà không làm mới được) khi đang ở màn con → về màn đăng nhập */
 function AuthGuard() {
@@ -23,13 +25,16 @@ function AuthGuard() {
   return null;
 }
 
+/** Thanh đầu mới của Gia đình cho các màn con (←, tiêu đề, chuông, ☰) */
+const fam = (title: string) => ({ headerShown: true, header: () => <FamilyTopBar back title={title} /> }) as const;
+
 /** Màn có thanh đầu xanh nên chữ thanh trạng thái màu trắng ở các màn đó */
 function AppStatusBar() {
   const { user } = useAuth();
   const first = useSegments()[0] as string | undefined;
   const green = user?.roles.includes("Staff")
     ? ["staff", "care", "elder", "staff-messages", "notifications"].includes(first ?? "")
-    : !!user && ["family", "family-elderly", "family-messages"].includes(first ?? "");
+    : !!user && ["family-elderly", "family-messages"].includes(first ?? "");
   return <StatusBar style={green ? "light" : "dark"} />;
 }
 
@@ -42,6 +47,7 @@ export default function RootLayout() {
   if (!loaded && !failed) return <Loading />;
   return (
     <AuthProvider>
+      <FamilyMenuProvider>
       <AppStatusBar />
       <AuthGuard />
       <View style={{ flex: 1 }}>
@@ -62,27 +68,28 @@ export default function RootLayout() {
         <Stack.Screen name="staff" options={{ headerShown: false }} />
         <Stack.Screen name="family" options={{ headerShown: false }} />
         <Stack.Screen name="care/[id]" options={{ title: "Chăm sóc" }} />
-        <Stack.Screen name="follow/[id]" options={{ title: "Theo dõi" }} />
+        <Stack.Screen name="follow/[id]" options={fam("Theo dõi")} />
         <Stack.Screen name="chat/[id]" options={{ title: "Tin nhắn" }} />
         <Stack.Screen name="medication/[id]" options={{ title: "Kế hoạch thuốc" }} />
         <Stack.Screen name="schedule" options={{ title: "Lịch & đơn nghỉ" }} />
         <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
         <Stack.Screen name="elder/[id]" options={{ title: "Hồ sơ cụ", ...greenStackHeader }} />
         <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
-        <Stack.Screen name="family-elderly" options={{ title: "Người thân của tôi", ...greenStackHeader }} />
-        <Stack.Screen name="family-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
+        <Stack.Screen name="family-elderly" options={fam("Người thân của tôi")} />
+        <Stack.Screen name="family-messages" options={fam("Tin nhắn")} />
         <Stack.Screen name="password" options={{ title: "Đổi mật khẩu" }} />
-        <Stack.Screen name="profile/[id]" options={{ title: "Hồ sơ người thân" }} />
-        <Stack.Screen name="manage/[id]" options={{ title: "Đón, vắng & điểm danh" }} />
-        <Stack.Screen name="register" options={{ title: "Đăng ký gói" }} />
-        <Stack.Screen name="addons" options={{ title: "Dịch vụ bổ sung" }} />
-        <Stack.Screen name="my-services" options={{ title: "Dịch vụ của tôi" }} />
-        <Stack.Screen name="invoices"options={{ title: "Hóa đơn & chi phí" }} />
-        <Stack.Screen name="feedback" options={{ title: "Đánh giá dịch vụ" }} />
+        <Stack.Screen name="profile/[id]" options={fam("Hồ sơ người thân")} />
+        <Stack.Screen name="manage/[id]" options={fam("Đón, vắng & điểm danh")} />
+        <Stack.Screen name="register" options={fam("Đăng ký gói")} />
+        <Stack.Screen name="addons" options={fam("Dịch vụ bổ sung")} />
+        <Stack.Screen name="my-services" options={fam("Dịch vụ của tôi")} />
+        <Stack.Screen name="invoices" options={fam("Hóa đơn & chi phí")} />
+        <Stack.Screen name="feedback" options={fam("Đánh giá dịch vụ")} />
         <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
       </Stack>
-      <FamilyBottomBar />
+      <FamilyDrawer />
       </View>
+      </FamilyMenuProvider>
     </AuthProvider>
   );
 }

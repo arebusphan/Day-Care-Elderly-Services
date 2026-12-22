@@ -10,7 +10,7 @@ type IconName = React.ComponentProps<typeof Ionicons>["name"];
 export type TabDef = { name: string; title: string; icon: IconName; headerTitle?: string; headerShown?: boolean };
 
 /** Thanh tab dưới dùng chung cho Staff và Gia đình; sai vai trò thì về màn điều hướng. */
-export function RoleTabs({ role, tabs, overlay }: { role: MobileRole; tabs: TabDef[]; overlay?: React.ReactNode }) {
+export function RoleTabs({ role, tabs, overlay, hideBar }: { role: MobileRole; tabs: TabDef[]; overlay?: React.ReactNode; hideBar?: boolean }) {
   const { user, ready } = useAuth();
   if (!ready) return <Loading />;
   if (!user) return <Redirect href="/login" />;
@@ -25,7 +25,7 @@ export function RoleTabs({ role, tabs, overlay }: { role: MobileRole; tabs: TabD
         headerTitleAlign: "left",
         headerShadowVisible: false,
         headerStyle: { backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: colors.line },
-        tabBarStyle: { backgroundColor: "#fff", borderTopColor: colors.line, height: 66 + (Platform.OS === "ios" ? 12 : 0), paddingTop: 8 },
+        tabBarStyle: hideBar ? { display: "none" } : { backgroundColor: "#fff", borderTopColor: colors.line, height: 66 + (Platform.OS === "ios" ? 12 : 0), paddingTop: 8 },
         tabBarLabelStyle: { fontSize: 11, fontFamily: FONTS[600], marginBottom: Platform.OS === "ios" ? 0 : 6 },
         sceneStyle: { backgroundColor: colors.bg },
       }}

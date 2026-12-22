@@ -6,6 +6,8 @@ import { ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Button, Card, colors, Field, Notice, s } from "@/components/ui";
 import { accountApi } from "@/lib/services2";
+import { Stack } from "expo-router";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { useAuth } from "@/lib/auth";
 
 export default function ChangePassword() {
@@ -15,7 +17,8 @@ export default function ChangePassword() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const { renewAfterPasswordChange } = useAuth();
+  const { renewAfterPasswordChange, user } = useAuth();
+  const isStaff = !!user?.roles.includes("Staff");
 
   const submit = async () => {
     setError("");
@@ -35,6 +38,8 @@ export default function ChangePassword() {
   const strength = score >= 3 ? ["Mạnh", "#10b981", "#047857"] : score === 2 ? ["Trung bình", "#f59e0b", "#b45309"] : ["Yếu", "#f43f5e", "#e11d48"];
 
   return (
+    <View style={{ flex: 1 }}>
+    {!isStaff && <><Stack.Screen options={{ headerShown: false }} /><FamilyTopBar back title="Đổi mật khẩu" /></>}
     <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
       <Card style={{ padding: 18 }}>
         <View style={[s.row, { gap: 12, marginBottom: 12 }]}>
@@ -65,5 +70,6 @@ export default function ChangePassword() {
         <Button title="Đổi mật khẩu" onPress={() => void submit()} loading={saving} style={{ flex: 1 }} />
       </View>
     </ScrollView>
+    </View>
   );
 }

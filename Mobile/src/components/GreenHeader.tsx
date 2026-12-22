@@ -20,9 +20,9 @@ export function GreenHeader({ top, title, sub, right, safe = true, onPressTitle,
     <View style={{ backgroundColor: colors.primaryDark, paddingHorizontal: 16, paddingTop: (safe ? insets.top : 0) + 12, paddingBottom: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Pressable style={{ flex: 1 }} disabled={!onPressTitle} onPress={onPressTitle} accessibilityRole={onPressTitle ? "button" : undefined} accessibilityLabel={onPressTitle ? "Xem hồ sơ cụ" : undefined}>
-          {!!top && <Text style={{ color: "#ccfbf1", fontSize: 12 }}>{top}</Text>}
+          {!!top && <Text style={{ color: "#dcebe3", fontSize: 12 }}>{top}</Text>}
           <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }} numberOfLines={1}>{title}</Text>
-          {!!sub && <Text style={{ color: "#ccfbf1", fontSize: 12.5 }} numberOfLines={2}>{sub}</Text>}
+          {!!sub && <Text style={{ color: "#dcebe3", fontSize: 12.5 }} numberOfLines={2}>{sub}</Text>}
         </Pressable>
         {right}
       </View>

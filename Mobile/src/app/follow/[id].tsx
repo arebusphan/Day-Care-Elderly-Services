@@ -83,7 +83,7 @@ function NoteCard({ e, onPhoto, flat }: { e: CareLogEntry; onPhoto: (url: string
         <View style={[s.row, { marginTop: 8, flexWrap: "wrap" }]}>
           {e.photos.map((p) => (
             <Pressable key={p.photoId} onPress={() => onPhoto(p.url)}>
-              <Image source={{ uri: p.url }} style={{ width: 90, height: 70, borderRadius: 10, backgroundColor: "#ccfbf1" }} />
+              <Image source={{ uri: p.url }} style={{ width: 90, height: 70, borderRadius: 10, backgroundColor: "#dcebe3" }} />
             </Pressable>
           ))}
         </View>

@@ -61,7 +61,7 @@ export default function MyServices() {
   return (
     <>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        <Card style={{ backgroundColor: "#f0fdfa", borderColor: "#99f6e4" }}>
+        <Card style={{ backgroundColor: "#f1f7f3", borderColor: "#bcd6c8" }}>
           <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primaryDark, letterSpacing: 0.5 }}>KHÔNG GIAN GIA ĐÌNH</Text>
           <Text style={{ fontSize: 20, fontWeight: "800", color: colors.text, marginTop: 4 }}>Dịch vụ của tôi</Text>
           <Text style={[s.muted, { marginTop: 6, fontSize: 13.5, lineHeight: 19 }]}>Theo dõi gói đã mua và các yêu cầu dịch vụ. Mỗi dịch vụ đều hiển thị người thân được đăng ký.</Text>
@@ -138,7 +138,7 @@ export default function MyServices() {
                     <Badge text={label} tone={tone} />
                   </View>
                   {!!it.requestNote && <View style={{ backgroundColor: "#f8fafc", borderRadius: 12, padding: 10, marginTop: 10 }}><Text style={{ fontSize: 13, color: "#475569" }}><Text style={{ fontWeight: "700" }}>Ghi chú: </Text>{it.requestNote}</Text></View>}
-                  {!!it.centerNote && <View style={{ backgroundColor: "#f0fdfa", borderRadius: 12, padding: 10, marginTop: 8 }}><Text style={{ fontSize: 13, color: "#134e4a" }}><Text style={{ fontWeight: "700" }}>Phản hồi trung tâm: </Text>{it.centerNote}</Text></View>}
+                  {!!it.centerNote && <View style={{ backgroundColor: "#f1f7f3", borderRadius: 12, padding: 10, marginTop: 8 }}><Text style={{ fontSize: 13, color: "#2f5c48" }}><Text style={{ fontWeight: "700" }}>Phản hồi trung tâm: </Text>{it.centerNote}</Text></View>}
                   {it.status === "Pending" && <Button small variant="dangerOutline" title="Hủy yêu cầu" onPress={() => setCancel(it)} style={{ marginTop: 10, alignSelf: "flex-start" }} />}
                 </Card>
               );

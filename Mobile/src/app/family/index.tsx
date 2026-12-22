@@ -4,7 +4,9 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
-import { GreenHeader } from "@/components/GreenHeader";
+import { LinearGradient } from "expo-linear-gradient";
+import { FAMILY_GREEN } from "@/components/FamilyDrawer";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { Avatar, Badge, Card, colors, Empty, Loading, Notice, Progress, QuickActions, s, Section, TimelineItem, type Tone } from "@/components/ui";
 import { timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -83,19 +85,17 @@ export default function FamilyOverviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <GreenHeader top={today()} title={`Chào ${lastName(user?.fullName) || "bạn"}`}
-        right={(
-          <Pressable accessibilityRole="button" accessibilityLabel="Thông báo" onPress={() => router.push("/notifications")} hitSlop={8} style={{ padding: 6 }}>
-            <Ionicons name="notifications-outline" size={23} color="#fff" />
-            {!!data?.unreadNotifications && <View style={{ position: "absolute", top: 5, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: "#fb7185" }} />}
-          </Pressable>
-        )}>
+      <FamilyTopBar unread={!!data?.unreadNotifications} />
+      <LinearGradient colors={["#4f8b72", FAMILY_GREEN, "#2c6a8a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingHorizontal: 16, paddingVertical: 16 }}>
+        <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 11, fontWeight: "700", letterSpacing: 0.8 }}>THÔNG TIN NGƯỜI THÂN</Text>
+        <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginTop: 4 }} numberOfLines={1}>{m ? m.fullName : `Chào ${lastName(user?.fullName) || "bạn"}`}</Text>
+        <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, marginTop: 2 }}>{today()}</Text>
         <View style={[s.row, { marginTop: 10, flexWrap: "wrap" }]}>
           {members.map((x) => {
             const on = x.elderlyId === m?.elderlyId;
             return (
               <Pressable key={x.elderlyId} onPress={() => setSelected(String(x.elderlyId))} style={chip(on)}>
-                <Text style={{ fontSize: 12.5, fontWeight: "600", color: on ? colors.primaryDark : "#fff" }}>Cụ {lastName(x.fullName)}</Text>
+                <Text style={{ fontSize: 12.5, fontWeight: "600", color: on ? FAMILY_GREEN : "#fff" }}>Cụ {lastName(x.fullName)}</Text>
               </Pressable>
             );
           })}
@@ -103,7 +103,7 @@ export default function FamilyOverviewScreen() {
             <Text style={{ fontSize: 12.5, fontWeight: "600", color: "#fff" }}>+ Thêm</Text>
           </Pressable>
         </View>
-      </GreenHeader>
+      </LinearGradient>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 90 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
@@ -115,23 +115,23 @@ export default function FamilyOverviewScreen() {
         ))}
         {!data ? (error ? null : <Card><Loading /></Card>) : !m ? <Card><Empty text="Chưa có hồ sơ người thân." /></Card> : (
           <>
-            <Card>
-              <Pressable onPress={() => router.push({ pathname: "/follow/[id]", params: params! })} style={[s.row, { gap: 12 }]}>
-                <Avatar name={m.fullName} size={50} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16.5, fontWeight: "700", color: colors.text }} numberOfLines={1}>Cụ {m.fullName}</Text>
-                  <Text style={[s.muted, { marginTop: 3 }]} numberOfLines={2}>
-                    {[person?.age ? `${person.age} tuổi` : person?.relationship, pkg ? `Gói ${pkg.packageName}` : "Chưa có gói", left !== null ? `còn ${left} ngày` : null].filter(Boolean).join(" · ")}
-                  </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+              {[
+                { icon: "shield-checkmark-outline" as const, label: "Trạng thái", value: statusText, tone: m.status === "Present" ? colors.primaryDark : colors.text },
+                { icon: "checkmark-circle-outline" as const, label: "Hôm nay", value: m.checkInAt ? `Đến ${timeLabel(m.checkInAt)}` : "Chưa đến", sub: m.checkOutAt ? `Về ${timeLabel(m.checkOutAt)}` : "Về —" },
+                { icon: "cube-outline" as const, label: "Gói dịch vụ", value: pkg ? pkg.packageName : "Chưa có gói", sub: left !== null ? `Còn ${left} ngày` : undefined },
+                { icon: "alert-circle-outline" as const, label: "Sự cố", value: m.openIncidents.length ? `${m.openIncidents.length} đang xử lý` : "Không có", tone: m.openIncidents.length ? colors.danger : colors.primaryDark },
+              ].map((x) => (
+                <View key={x.label} style={{ width: "48%", flexGrow: 1, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14 }}>
+                  <View style={[s.row, { gap: 8 }]}>
+                    <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: "rgba(63,118,93,0.1)", alignItems: "center", justifyContent: "center" }}><Ionicons name={x.icon} size={15} color={FAMILY_GREEN} /></View>
+                    <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.muted }}>{x.label}</Text>
+                  </View>
+                  <Text style={{ fontSize: 17, fontWeight: "800", color: x.tone ?? colors.text, marginTop: 10 }} numberOfLines={2}>{x.value}</Text>
+                  {!!x.sub && <Text style={{ fontSize: 12, color: colors.muted, marginTop: 3 }}>{x.sub}</Text>}
                 </View>
-              </Pressable>
-              <View style={[s.row, { justifyContent: "space-between", marginTop: 10 }]}>
-                <Badge text={statusText} tone={statusTone[m.status]} />
-                <Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: params!.id } })} hitSlop={8}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primaryDark }}>Hồ sơ ›</Text>
-                </Pressable>
-              </View>
-            </Card>
+              ))}
+            </View>
 
             {m.openIncidents.length > 0 && (
               <Pressable onPress={() => openFollow("incidents")}>
@@ -143,12 +143,12 @@ export default function FamilyOverviewScreen() {
               </Pressable>
             )}
 
+            <Section title="Menu nhanh" />
             <Card style={{ paddingBottom: 0 }}>
               <QuickActions items={[
-                { icon: "pulse-outline", label: "Theo dõi", tone: "teal", onPress: () => router.push({ pathname: "/follow/[id]", params: params! }) },
-                { icon: "bus-outline", label: "Đón & vắng", tone: "orange", onPress: () => router.push({ pathname: "/manage/[id]", params: params! }) },
-                { icon: "document-text-outline", label: "Hóa đơn", tone: "blue", onPress: () => router.push("/invoices") },
-                { icon: "star-outline", label: "Đánh giá", tone: "pink", onPress: () => router.push({ pathname: "/feedback", params: { id: String(m.elderlyId) } }) },
+                { icon: "person-outline", label: "Hồ sơ", tone: "teal", onPress: () => router.push({ pathname: "/profile/[id]", params: { id: params!.id } }) },
+                { icon: "calendar-outline", label: "Điểm danh", tone: "orange", onPress: () => router.push({ pathname: "/manage/[id]", params: params! }) },
+                { icon: "pulse-outline", label: "Sức khỏe", tone: "blue", onPress: () => router.push({ pathname: "/follow/[id]", params: { ...params!, tab: "vitals" } }) },
               ]} />
             </Card>
 

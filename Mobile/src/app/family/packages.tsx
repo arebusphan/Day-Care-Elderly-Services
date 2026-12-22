@@ -3,7 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
-import { GreenHeader } from "@/components/GreenHeader";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { Badge, Button, Card, colors, Empty, IconTile, Loading, Notice, s, type Tone } from "@/components/ui";
 import { familyMoreApi } from "@/lib/services2";
 import { money, type ServicePackage } from "@/lib/types2";
@@ -36,9 +36,11 @@ export default function Packages() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <GreenHeader title="Dịch vụ" sub={elderlyId ? `Đang đăng ký cho cụ ${name}` : undefined}
-        right={elderlyId ? <Pressable onPress={() => router.setParams({ elderlyId: undefined, name: undefined })} hitSlop={8}><Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>Đổi</Text></Pressable> : undefined} />
+      <FamilyTopBar title="Gói dịch vụ" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 90 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+        {!!elderlyId && (
+          <Pressable onPress={() => router.setParams({ elderlyId: undefined, name: undefined })}><Notice text={`Đang đăng ký cho cụ ${name}. Chạm để đổi.`} tone="info" /></Pressable>
+        )}
         {!!error && <Notice text={error} tone="error" />}
         <Card style={{ flexDirection: "row", gap: 4, padding: 4 }}>
           {seg("Gói", true)}

@@ -6,6 +6,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { dmLabel } from "@/lib/api";
 import { Text } from "@/components/AppText";
 import { Card, Chips, colors, Empty, IconTile, Loading, Notice, s, type Tone } from "@/components/ui";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { greenStackHeader } from "@/components/GreenHeader";
 import { roleOf, useAuth } from "@/lib/auth";
 import { familyApi } from "@/lib/services";
@@ -114,11 +115,16 @@ export default function Notifications() {
 
   const unread = items?.filter((n) => !n.isRead).length ?? 0;
   const shown = (items ?? []).filter((n) => filter === "all" || groupOf(look(n)[1]) === filter);
+  const isStaff = !!user?.roles.includes("Staff");
   return (
-    <>
+    <View style={{ flex: 1 }}>
+      {!isStaff && <FamilyTopBar back title="Thông báo" />}
+      {!isStaff && unread > 0 && (
+        <Pressable onPress={() => void accountApi.markAllRead().then(load)} style={{ alignSelf: "flex-end", paddingHorizontal: 16, paddingTop: 10 }}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Đọc hết</Text></Pressable>
+      )}
       <Stack.Screen options={{
-        ...(user?.roles.includes("Staff") ? greenStackHeader : {}),
-        headerRight: () => unread > 0 ? (
+        ...(isStaff ? greenStackHeader : { headerShown: false }),
+        headerRight: () => isStaff && unread > 0 ? (
           <Pressable onPress={() => void accountApi.markAllRead().then(load)} hitSlop={8} style={{ paddingHorizontal: 8 }}>
             <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Đọc hết</Text>
           </Pressable>
@@ -145,6 +151,6 @@ export default function Notifications() {
           );
         })}
       </ScrollView>
-    </>
+    </View>
   );
 }
