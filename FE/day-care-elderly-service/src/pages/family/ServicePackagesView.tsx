@@ -8,6 +8,13 @@ import {
   type PayOSRegistrationResultDto,
 } from "../../services/billingApiService";
 import { GROUP_TYPE_LABEL, label } from "../../lib/labels";
+import { useLanguage } from "../../i18n/LanguageContext";
+import { contentEn } from "../../i18n/contentEn";
+
+/** Ngôn ngữ hiện tại cho các hàm định dạng nằm ngoài component (được set mỗi lần render) */
+let CUR_LANG: "vi" | "en" = "vi";
+/** Nhãn giá do hàm tính toán sinh ra (tiếng Việt) → tiếng Anh khi cần */
+const enLabel = (v: string) => (CUR_LANG === "en" ? v.replace(/ buổi chuẩn/g, " standard sessions").replace(/ buổi/g, " sessions").replace(/ ngày\/tuần/g, " days/week").replace(/ ngày/g, " days").replace(/ đ/g, " VND") : v);
 
 // =====================================================================
 // TYPES
@@ -823,7 +830,7 @@ function fmt(d: Date): string {
 }
 
 function formatCurrency(amount: number): string {
-  return amount.toLocaleString("vi-VN") + " đ";
+  return CUR_LANG === "en" ? amount.toLocaleString("en-GB") + " VND" : amount.toLocaleString("vi-VN") + " đ";
 }
 
 function getDayOfWeek(d: Date): number {
@@ -969,6 +976,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   onNavigateToBilling,
   onNavigateToAddServices,
 }) => {
+  const { tr, lang } = useLanguage();
+  CUR_LANG = lang;
+  const cx = (v?: string | null) => contentEn(lang, v);
   // ---- State ----
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
@@ -1130,7 +1140,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     for (const reg of existing) {
       const overlap = selectedDates.filter((d) => reg.dates.includes(d));
       if (overlap.length > 0) {
-        return `Người này đã có đăng ký trùng ${overlap.length} ngày. Vui lòng chọn ngày khác hoặc chọn người khác.`;
+        return tr(`Người này đã có đăng ký trùng ${overlap.length} ngày. Vui lòng chọn ngày khác hoặc chọn người khác.`,`This person already has registrations overlapping ${overlap.length} day(s). Please choose other dates or another person.`);
       }
     }
     return "";
@@ -1219,7 +1229,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           setHoldActive(false);
           setPaymentStatus("expired");
         } else if (showPendingAlert) {
-          alert("Hệ thống chưa ghi nhận thanh toán. Vui lòng hoàn tất chuyển khoản hoặc đợi vài giây rồi thử lại.");
+          alert(tr("Hệ thống chưa ghi nhận thanh toán. Vui lòng hoàn tất chuyển khoản hoặc đợi vài giây rồi thử lại.","The system has not recorded your payment yet. Please complete the transfer or wait a few seconds and try again."));
         }
       } catch (err) {
         console.error("Lỗi kiểm tra trạng thái PayOS:", err);
@@ -1283,11 +1293,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         setCountdown(900);
         setPaymentStatus("pending");
       } else {
-        alert(res.message || "Không thể tạo liên kết thanh toán PayOS.");
+        alert(res.message || tr("Không thể tạo liên kết thanh toán PayOS.","Could not create the PayOS payment link."));
       }
     } catch (err: any) {
       console.error("Lỗi tạo thanh toán PayOS:", err);
-      alert(err?.response?.data?.message || "Có lỗi xảy ra khi khởi tạo thanh toán PayOS.");
+      alert(err?.response?.data?.message || tr("Có lỗi xảy ra khi khởi tạo thanh toán PayOS.","An error occurred while starting the PayOS payment."));
     } finally {
       setIsSubmitting(false);
     }
@@ -1352,7 +1362,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-base text-slate-600">Đang tải dữ liệu...</p>
+          <p className="text-base text-slate-600">{tr("Đang tải dữ liệu...","Loading data...")}</p>
         </div>
       </div>
     );
@@ -1362,17 +1372,17 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl shadow-md p-8 text-center">
         <p className="text-xl font-bold text-slate-800 mb-3">
-          Chưa có hồ sơ người cao tuổi
+          {tr("Chưa có hồ sơ người cao tuổi", "No elderly profile yet")}
         </p>
         <p className="text-base text-slate-600 mb-6">
-          Vui lòng tạo hồ sơ người thân trước khi đăng ký gói dịch vụ.
+          {tr("Vui lòng tạo hồ sơ người thân trước khi đăng ký gói dịch vụ.", "Please create a relative profile before registering a service package.")}
         </p>
         {onBackToProfile && (
           <button
             onClick={onBackToProfile}
             className="px-6 py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition"
           >
-            Tạo hồ sơ ngay
+            {tr("Tạo hồ sơ ngay", "Create a profile now")}
           </button>
         )}
       </div>
@@ -1383,11 +1393,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   // STEP INDICATOR
   // ===================================================================
   const steps = [
-    { num: 1, label: "Chọn gói dịch vụ" },
-    { num: 2, label: "Dịch vụ bổ sung" },
-    { num: 3, label: "Hình thức đăng ký" },
-    { num: 4, label: "Chọn phòng" },
-    { num: 5, label: "Xác nhận & thanh toán" },
+    { num: 1, label: tr("Chọn gói dịch vụ","Choose package") },
+    { num: 2, label: tr("Dịch vụ bổ sung","Add-ons") },
+    { num: 3, label: tr("Hình thức đăng ký","Registration type") },
+    { num: 4, label: tr("Chọn phòng","Choose room") },
+    { num: 5, label: tr("Xác nhận & thanh toán","Confirm & pay") },
   ];
 
   const renderStepIndicator = () => (
@@ -1438,10 +1448,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div>
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          Bước 1: Chọn gói dịch vụ
+          {tr("Bước 1: Chọn gói dịch vụ", "Step 1: Choose a service package")}
         </h2>
         <p className="text-base text-slate-500 mb-6">
-          Chọn một gói phù hợp với nhu cầu của cụ. Bấm vào thẻ để xem chi tiết.
+          {tr("Chọn một gói phù hợp với nhu cầu của cụ. Bấm vào thẻ để xem chi tiết.", "Choose a package that suits your relative's needs. Click a card to see details.")}
         </p>
 
         <div className="grid grid-cols-1 gap-5">
@@ -1468,25 +1478,25 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-lg font-bold text-slate-800">
-                          {p.name}
+                          {cx(p.name)}
                         </span>
                         {soldOut && (
                           <span className="text-xs font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">
-                            Hết chỗ
+                            {tr("Hết chỗ", "Sold out")}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-slate-500 line-clamp-2 min-h-8">
-                        {p.target.split(",")[0]}
+                        {cx(p.target).split(lang === "en" ? "." : ",")[0]}
                       </p>
                       <div className="mt-3 space-y-1">
-                        <p className="text-sm font-bold text-blue-700">{formatCurrency(p.pricePerDay)} / lượt</p>
-                        <p className="text-[11px] text-slate-600">3 ngày/tuần: {formatCurrency(p.priceMonth3Days)} / tháng</p>
-                        <p className="text-[11px] text-slate-600">5 ngày/tuần: {formatCurrency(p.priceMonthFullWeek)} / tháng</p>
+                        <p className="text-sm font-bold text-blue-700">{formatCurrency(p.pricePerDay)} / {tr("lượt","visit")}</p>
+                        <p className="text-[11px] text-slate-600">{tr("3 ngày/tuần","3 days/week")}: {formatCurrency(p.priceMonth3Days)} / {tr("tháng","month")}</p>
+                        <p className="text-[11px] text-slate-600">{tr("5 ngày/tuần","5 days/week")}: {formatCurrency(p.priceMonthFullWeek)} / {tr("tháng","month")}</p>
                       </div>
                     </div>
                     <div className="ml-2 flex shrink-0 flex-col items-end gap-1">
-                      {!soldOut && <span className="text-[10px] font-semibold text-emerald-700">Còn {avail} chỗ</span>}
+                      {!soldOut && <span className="text-[10px] font-semibold text-emerald-700">{tr(`Còn ${avail} chỗ`,`${avail} spot(s) left`)}</span>}
                       {isSelected && !soldOut && <span className="text-blue-600 font-bold text-xl">✓</span>}
                     </div>
                   </div>
@@ -1500,28 +1510,28 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             {!pkg ? (
               <div className="bg-white rounded-xl border-2 border-dashed border-slate-200 p-10 flex items-center justify-center min-h-[400px]">
                 <p className="text-base text-slate-400 text-center">
-                  Bấm vào một gói bên trái để xem chi tiết
+                  {tr("Bấm vào một gói bên trái để xem chi tiết", "Click a package on the left to see details")}
                 </p>
               </div>
             ) : (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 {/* Header */}
                 <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-6 text-white">
-                  <h3 className="text-2xl font-bold mb-1">Gói {pkg.name}</h3>
-                  <p className="text-blue-100 text-base">{pkg.target}</p>
+                  <h3 className="text-2xl font-bold mb-1">{tr("Gói","Package")} {cx(pkg.name)}</h3>
+                  <p className="text-blue-100 text-base">{cx(pkg.target)}</p>
                 </div>
 
                 <div className="p-6 space-y-6">
                   {/* Điểm nổi bật */}
                   <div>
                     <h4 className="text-lg font-bold text-slate-800 mb-3">
-                      Điểm nổi bật
+                      {tr("Điểm nổi bật", "Highlights")}
                     </h4>
                     <ul className="space-y-2">
                       {pkg.highlights.map((h, i) => (
                         <li key={i} className="flex gap-2 text-base text-slate-700">
                           <span className="text-green-500 font-bold flex-shrink-0">✔</span>
-                          <span>{h}</span>
+                          <span>{cx(h)}</span>
                         </li>
                       ))}
                     </ul>
@@ -1530,13 +1540,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   {/* Đã bao gồm */}
                   <div>
                     <h4 className="text-lg font-bold text-slate-800 mb-3">
-                      Đã bao gồm trong giá
+                      {tr("Đã bao gồm trong giá", "Included in the price")}
                     </h4>
                     <ul className="space-y-2">
                       {pkg.included.map((item, i) => (
                         <li key={i} className="flex gap-2 text-base text-slate-700">
                           <span className="text-blue-500 font-bold flex-shrink-0">•</span>
-                          <span>{item}</span>
+                          <span>{cx(item)}</span>
                         </li>
                       ))}
                     </ul>
@@ -1545,37 +1555,37 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   {/* Bảng giá */}
                   <div>
                     <h4 className="text-lg font-bold text-slate-800 mb-3">
-                      Bảng giá
+                      {tr("Bảng giá", "Price list")}
                     </h4>
                     <div className="overflow-x-auto">
                       <table className="w-full text-base border border-slate-200 rounded-lg overflow-hidden">
                         <thead>
                           <tr className="bg-slate-50">
                             <th className="text-left p-3 font-semibold text-slate-700 border-b">
-                              Hình thức
+                              {tr("Hình thức", "Type")}
                             </th>
                             <th className="text-right p-3 font-semibold text-slate-700 border-b">
-                              Giá
+                              {tr("Giá", "Price")}
                             </th>
                           </tr>
                         </thead>
                         <tbody>
                           <tr className="border-b border-slate-100">
-                            <td className="p-3 text-slate-700">Theo ngày</td>
+                            <td className="p-3 text-slate-700">{tr("Theo ngày","Daily")}</td>
                             <td className="p-3 text-right font-semibold text-blue-700">
-                              {formatCurrency(pkg.pricePerDay)}/ngày
+                              {formatCurrency(pkg.pricePerDay)}/{tr("ngày","day")}
                             </td>
                           </tr>
                           <tr className="border-b border-slate-100">
-                            <td className="p-3 text-slate-700">Theo tháng, 3 ngày/tuần</td>
+                            <td className="p-3 text-slate-700">{tr("Theo tháng, 3 ngày/tuần","Monthly, 3 days/week")}</td>
                             <td className="p-3 text-right font-semibold text-blue-700">
-                              {formatCurrency(pkg.priceMonth3Days)}/tháng
+                              {formatCurrency(pkg.priceMonth3Days)}/{tr("tháng","month")}
                             </td>
                           </tr>
                           <tr>
-                            <td className="p-3 text-slate-700">Theo tháng, 5 ngày/tuần</td>
+                            <td className="p-3 text-slate-700">{tr("Theo tháng, 5 ngày/tuần","Monthly, 5 days/week")}</td>
                             <td className="p-3 text-right font-semibold text-blue-700">
-                              {formatCurrency(pkg.priceMonthFullWeek)}/tháng
+                              {formatCurrency(pkg.priceMonthFullWeek)}/{tr("tháng","month")}
                             </td>
                           </tr>
                         </tbody>
@@ -1584,7 +1594,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 
                     {pkg.pricingNote && (
                       <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-3 mt-3">
-                        {pkg.pricingNote}
+                        {cx(pkg.pricingNote)}
                       </p>
                     )}
                   </div>
@@ -1596,7 +1606,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                       onClick={handleConfirmPackage}
                       className="w-full py-3.5 px-4 bg-blue-600 text-white rounded-xl text-base font-bold hover:bg-blue-700 transition shadow-sm cursor-pointer"
                     >
-                      Chọn gói này →
+                      {tr("Chọn gói này →", "Choose this package →")}
                     </button>
                   </div>
                 </div>
@@ -1614,10 +1624,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
   const renderAddServicesStep = () => (
     <section className="mx-auto max-w-5xl space-y-5">
       <header>
-        <h2 className="text-2xl font-bold text-slate-800">Bước 2: Chọn dịch vụ bổ sung</h2>
-        <p className="mt-2 text-sm text-slate-600">Chọn một hoặc nhiều dịch vụ cần dùng cùng gói {selectedPackage?.name}. Giá được cộng theo số ngày/lượt đăng ký ở bước tiếp theo; bạn cũng có thể bỏ qua.</p>
+        <h2 className="text-2xl font-bold text-slate-800">{tr("Bước 2: Chọn dịch vụ bổ sung","Step 2: Choose additional services")}</h2>
+        <p className="mt-2 text-sm text-slate-600">{tr("Chọn một hoặc nhiều dịch vụ cần dùng cùng gói","Choose one or more services to use with the")} {cx(selectedPackage?.name)}{tr(". Giá được cộng theo số ngày/lượt đăng ký ở bước tiếp theo; bạn cũng có thể bỏ qua."," package. Prices are added per registered day/trip in the next step; you can also skip.")}</p>
       </header>
-      {onNavigateToAddServices && <button type="button" onClick={onNavigateToAddServices} className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100">Xem chi tiết các dịch vụ bổ sung →</button>}
+      {onNavigateToAddServices && <button type="button" onClick={onNavigateToAddServices} className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100">{tr("Xem chi tiết các dịch vụ bổ sung →","View additional service details →")}</button>}
       <div className="grid gap-3 md:grid-cols-2">
         {addServices.map((service) => {
           const checked = selectedAddServiceIds.includes(service.addServiceId);
@@ -1625,12 +1635,12 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           const amount = service.priceAmount || fallback[service.code] || 0;
           return <label key={service.addServiceId} className={`flex cursor-pointer gap-3 rounded-xl border-2 p-4 transition ${checked ? "border-teal-600 bg-teal-50" : "border-slate-200 bg-white hover:border-teal-300"}`}>
             <input type="checkbox" checked={checked} onChange={() => setSelectedAddServiceIds((ids) => checked ? ids.filter((id) => id !== service.addServiceId) : [...ids, service.addServiceId])} className="mt-1 size-4 accent-teal-700" />
-            <span className="min-w-0"><b className="block text-sm text-slate-900">{service.serviceName}</b><span className="mt-1 block text-xs text-slate-600">{service.description}</span><span className="mt-2 block text-sm font-bold text-teal-800">{amount.toLocaleString("vi-VN")} đ / {service.priceUnit || (service.code === "SHUTTLE" ? "mỗi lượt" : service.code === "EXTRA_MEAL" ? "mỗi suất" : service.code === "MEDICATION_DELIVERY" ? "mỗi lần" : "mỗi ngày")}</span></span>
+            <span className="min-w-0"><b className="block text-sm text-slate-900">{cx(service.serviceName)}</b><span className="mt-1 block text-xs text-slate-600">{cx(service.description)}</span><span className="mt-2 block text-sm font-bold text-teal-800">{amount.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")} {tr("đ","VND")} / {service.priceUnit ? cx(service.priceUnit) : (service.code === "SHUTTLE" ? tr("mỗi lượt","per trip") : service.code === "EXTRA_MEAL" ? tr("mỗi suất","per meal") : service.code === "MEDICATION_DELIVERY" ? tr("mỗi lần","per visit") : tr("mỗi ngày","per day"))}</span></span>
           </label>;
         })}
       </div>
-      {selectedAddServiceIds.length > 0 && <div className="rounded-xl bg-slate-100 p-4 text-sm"><b>Đã chọn {selectedAddServiceIds.length} dịch vụ.</b> Chi phí dự kiến được cộng ở bước xác nhận.</div>}
-      <div className="flex gap-3"><button type="button" onClick={() => setCurrentStep(1)} className="rounded-xl border-2 border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700">← Quay lại</button><button type="button" onClick={() => setCurrentStep(3)} className="flex-1 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">{selectedAddServiceIds.length ? "Tiếp tục với dịch vụ đã chọn →" : "Bỏ qua, tiếp tục →"}</button></div>
+      {selectedAddServiceIds.length > 0 && <div className="rounded-xl bg-slate-100 p-4 text-sm"><b>{tr(`Đã chọn ${selectedAddServiceIds.length} dịch vụ.`,`${selectedAddServiceIds.length} service(s) selected.`)}</b> {tr("Chi phí dự kiến được cộng ở bước xác nhận.","The estimated cost is added at the confirmation step.")}</div>}
+      <div className="flex gap-3"><button type="button" onClick={() => setCurrentStep(1)} className="rounded-xl border-2 border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700">{tr("← Quay lại","← Back")}</button><button type="button" onClick={() => setCurrentStep(3)} className="flex-1 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">{selectedAddServiceIds.length ? tr("Tiếp tục với dịch vụ đã chọn →","Continue with selected services →") : tr("Bỏ qua, tiếp tục →","Skip, continue →")}</button></div>
     </section>
   );
 
@@ -1642,19 +1652,19 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div className="max-w-3xl mx-auto">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          Bước 3: Chọn hình thức đăng ký
+          {tr("Bước 3: Chọn hình thức đăng ký", "Step 3: Choose registration type")}
         </h2>
         <p className="text-base text-slate-500 mb-6">
-          Gói đã chọn:{" "}
-          <strong className="text-blue-700">{selectedPackage?.name}</strong>
+          {tr("Gói đã chọn","Selected package")}:{" "}
+          <strong className="text-blue-700">{cx(selectedPackage?.name)}</strong>
         </p>
 
         {/* Chọn cụ */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 mb-5 shadow-sm">
           <label className="block text-base font-semibold text-slate-700 mb-2">
-            Chọn người thân sẽ sử dụng gói:
+            {tr("Chọn người thân sẽ sử dụng gói:", "Choose the relative who will use the package:")}
           </label>
-          <p className="mb-3 text-sm text-slate-500">Gói dịch vụ, lịch chăm sóc và hóa đơn sẽ được gắn với hồ sơ người thân đã chọn.</p>
+          <p className="mb-3 text-sm text-slate-500">{tr("Gói dịch vụ, lịch chăm sóc và hóa đơn sẽ được gắn với hồ sơ người thân đã chọn.","The package, care schedule and invoice will be linked to the selected relative.")}</p>
           <select
             value={selectedElderlyId ?? ""}
             onChange={(e) => setSelectedElderlyId(e.target.value ? Number(e.target.value) : null)}
@@ -1664,8 +1674,8 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <option key={el.elderlyId} value={el.elderlyId}>
                 {el.fullName}{" "}
                 {el.mobilityStatus === "Support" || el.mobilityStatus === "Cần hỗ trợ"
-                  ? "(Support - Cần hỗ trợ)"
-                  : "(Normal - Tự lập)"}
+                  ? tr("(Support - Cần hỗ trợ)","(Support - Needs help)")
+                  : tr("(Normal - Tự lập)","(Normal - Independent)")}
               </option>
             ))}
           </select>
@@ -1673,8 +1683,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             selectedPackage?.name === "Cơ bản" &&
             (selectedElderly.mobilityStatus === "Support" || selectedElderly.mobilityStatus === "Cần hỗ trợ") && (
               <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-3 mt-3">
-                Lưu ý: Gói Cơ bản sẽ có phụ phí hỗ trợ tăng cường cho người cần
-                hỗ trợ di chuyển.
+                {tr("Lưu ý: Gói Cơ bản sẽ có phụ phí hỗ trợ tăng cường cho người cần hỗ trợ di chuyển.","Note: the Basic package has an enhanced-support surcharge for people who need mobility assistance.")}
               </p>
             )}
         </div>
@@ -1682,7 +1691,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Toggle Theo ngày / Theo tháng */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 mb-5 shadow-sm">
           <label className="block text-base font-semibold text-slate-700 mb-3">
-            Hình thức:
+            {tr("Hình thức:", "Type:")}
           </label>
           <div className="flex gap-2">
             <button
@@ -1693,7 +1702,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Theo tháng
+              {tr("Theo tháng", "Monthly")}
             </button>
             <button
               onClick={() => setRegType("daily")}
@@ -1703,7 +1712,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Theo ngày
+              {tr("Theo ngày", "Daily")}
             </button>
           </div>
         </div>
@@ -1714,13 +1723,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             {/* Chọn lịch đến */}
             <div>
               <label className="block text-base font-semibold text-slate-700 mb-3">
-                Cụ đến những ngày nào trong tuần?
+                {tr("Cụ đến những ngày nào trong tuần?", "Which days of the week will your relative attend?")}
               </label>
               <div className="flex gap-2 flex-wrap">
                 {[
-                  { value: "all", label: "5 ngày/tuần (Thứ 2 – Thứ 6)" },
-                  { value: "mwf", label: "Thứ 2 – 4 – 6" },
-                  { value: "tts", label: "Thứ 3 – 5 – 7" },
+                  { value: "all", label: tr("5 ngày/tuần (Thứ 2 – Thứ 6)","5 days/week (Mon – Fri)") },
+                  { value: "mwf", label: tr("Thứ 2 – 4 – 6","Mon – Wed – Fri") },
+                  { value: "tts", label: tr("Thứ 3 – 5 – 7","Tue – Thu – Sat") },
                 ].map((opt) => (
                   <button
                     key={opt.value}
@@ -1740,7 +1749,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             {/* Chọn ngày bắt đầu */}
             <div>
               <label className="block text-base font-semibold text-slate-700 mb-2">
-                Ngày bắt đầu:
+                {tr("Ngày bắt đầu:", "Start date:")}
               </label>
               <input
                 type="date"
@@ -1751,7 +1760,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   if (val) {
                     const d = parseDateStr(val);
                     if (isSunday(d)) {
-                      alert("Chủ nhật trung tâm nghỉ, vui lòng chọn ngày khác.");
+                      alert(tr("Chủ nhật trung tâm nghỉ, vui lòng chọn ngày khác.","The center is closed on Sundays, please choose another date."));
                       return;
                     }
                   }
@@ -1762,12 +1771,12 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               {monthlyStartDate && (
                 <div className="mt-3 bg-green-50 border border-green-200 rounded-xl p-4 text-base">
                   <p className="text-green-800">
-                    <strong>Từ:</strong>{" "}
+                    <strong>{tr("Từ:","From:")}</strong>{" "}
                     {formatDateVN(parseDateStr(monthlyStartDate))}{" "}
-                    <strong>đến:</strong> {monthlyEndDate}
+                    <strong>{tr("đến:","to:")}</strong> {monthlyEndDate}
                   </p>
                   <p className="text-green-700 mt-1">
-                    Tổng <strong>{totalDays} ngày</strong> đến trung tâm
+                    {tr("Tổng","Total")} <strong>{totalDays} {tr("ngày","days")}</strong> {tr("đến trung tâm","at the center")}
                   </p>
                 </div>
               )}
@@ -1779,7 +1788,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {regType === "daily" && (
           <div className="bg-white rounded-xl border border-slate-200 p-5 mb-5 shadow-sm">
             <label className="block text-base font-semibold text-slate-700 mb-3">
-              Chọn từng ngày (bấm vào ngày trên lịch):
+              {tr("Chọn từng ngày (bấm vào ngày trên lịch):", "Choose individual days (click dates on the calendar):")}
             </label>
 
             {/* Calendar navigation */}
@@ -1801,7 +1810,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 ‹
               </button>
               <span className="text-lg font-bold text-slate-800">
-                Tháng {calendarMonth.month + 1}/{calendarMonth.year}
+                {tr("Tháng","Month")} {calendarMonth.month + 1}/{calendarMonth.year}
               </span>
               <button
                 onClick={() => {
@@ -1823,11 +1832,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 
             {/* Calendar grid */}
             <div className="grid grid-cols-7 gap-1 mb-3">
-              {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => (
+              {(lang === "en" ? ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]).map((d) => (
                 <div
                   key={d}
                   className={`text-center text-sm font-bold py-2 ${
-                    d === "CN" ? "text-red-400" : "text-slate-500"
+                    d === "CN" || d === "Su" ? "text-red-400" : "text-slate-500"
                   }`}
                 >
                   {d}
@@ -1870,9 +1879,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                       }`}
                       title={
                         isSun
-                          ? "Chủ nhật trung tâm nghỉ"
+                          ? tr("Chủ nhật trung tâm nghỉ","Center closed on Sunday")
                           : isPast
-                            ? "Không chọn được ngày đã qua"
+                            ? tr("Không chọn được ngày đã qua","Past dates cannot be selected")
                             : ""
                       }
                     >
@@ -1886,11 +1895,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 
             <div className="bg-blue-50 rounded-xl p-4 text-base">
               <p className="text-blue-800">
-                Đã chọn <strong>{dailySelectedDates.length} ngày</strong>
+                {tr("Đã chọn","Selected")} <strong>{dailySelectedDates.length} {tr("ngày","days")}</strong>
               </p>
               {dailySelectedDates.length >= 20 && (
                 <p className="text-amber-700 mt-2 bg-amber-50 rounded-lg p-3 text-sm font-medium">
-                  Gợi ý: Đăng ký theo tháng sẽ tiết kiệm hơn so với chọn từng ngày.
+                  {tr("Gợi ý: Đăng ký theo tháng sẽ tiết kiệm hơn so với chọn từng ngày.","Tip: monthly registration is cheaper than choosing individual days.")}
                 </p>
               )}
             </div>
@@ -1910,7 +1919,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             onClick={() => setCurrentStep(2)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
           >
-            ← Quay lại
+            {tr("← Quay lại", "← Back")}
           </button>
           <button
             onClick={handleGoToStep3}
@@ -1923,7 +1932,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 : "bg-slate-200 text-slate-400 cursor-not-allowed"
             }`}
           >
-            Tiếp tục →
+            {tr("Tiếp tục →", "Continue →")}
           </button>
         </div>
       </div>
@@ -1942,13 +1951,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
       <div className="max-w-3xl mx-auto space-y-6">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 mb-1">
-            Bước 4: Chọn loại phòng nghỉ trưa
+            {tr("Bước 4: Chọn loại phòng nghỉ trưa", "Step 4: Choose the nap room type")}
           </h2>
           <p className="text-base text-slate-500">
-            Gói: <strong className="text-blue-700">{pkg.name}</strong> ·{" "}
+            {tr("Gói","Package")}: <strong className="text-blue-700">{cx(pkg.name)}</strong> ·{" "}
             {regType === "monthly"
-              ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
-              : `Theo ngày (${totalDays} ngày)`}
+              ? `${tr("Theo tháng","Monthly")} (${monthlyPattern === "all" ? tr("5 ngày/tuần T2–T6","5 days/week Mon–Fri") : monthlyPattern === "mwf" ? tr("T2-4-6","Mon-Wed-Fri") : tr("T3-5-7","Tue-Thu-Sat")})`
+              : `${tr("Theo ngày","Daily")} (${totalDays} ${tr("ngày","days")})`}
           </p>
         </div>
 
@@ -1957,14 +1966,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-lg font-bold text-slate-800">
-                Lựa chọn không gian phòng nghỉ
+                {tr("Lựa chọn không gian phòng nghỉ", "Choose the rest space")}
               </h3>
               <p className="text-xs text-slate-500">
-                Chọn không gian nghỉ trưa và sinh hoạt ban ngày phù hợp với người cao tuổi
+                {tr("Chọn không gian nghỉ trưa và sinh hoạt ban ngày phù hợp với người cao tuổi", "Choose a nap and daytime activity space suited to the senior")}
               </p>
             </div>
             <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-              {roomType === "large" ? "Đang chọn: Khu nghỉ chung" : "Đang chọn: Khu nghỉ yên tĩnh"}
+              {roomType === "large" ? tr("Đang chọn: Khu nghỉ chung","Selected: Shared rest area") : tr("Đang chọn: Khu nghỉ yên tĩnh","Selected: Quiet rest area")}
             </span>
           </div>
 
@@ -1987,29 +1996,29 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-base font-bold text-slate-900">
-                    Khu nghỉ trưa chung
+                    {tr("Khu nghỉ trưa chung", "Shared nap area")}
                   </span>
                   <span className="text-xs font-bold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">
-                    Đã gồm trong gói
+                    {tr("Đã gồm trong gói", "Included in package")}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                  Không gian sinh hoạt và nghỉ trưa chung, có nhân viên theo dõi trong thời gian ban ngày.
+                  {tr("Không gian sinh hoạt và nghỉ trưa chung, có nhân viên theo dõi trong thời gian ban ngày.", "Shared activity and nap space with staff supervision during the day.")}
                 </p>
                 <div className="space-y-1.5 text-xs text-slate-500">
                   <div className="flex items-center gap-1.5">
                     <span className="text-blue-500 font-bold">✔</span>
-                    <span>Phù hợp người cao tuổi thích giao lưu bạn bè</span>
+                    <span>{tr("Phù hợp người cao tuổi thích giao lưu bạn bè","Suits seniors who enjoy socializing")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-blue-500 font-bold">✔</span>
-                    <span>Điều hòa 2 chiều và lọc không khí</span>
+                    <span>{tr("Điều hòa 2 chiều và lọc không khí","Air conditioning and air filtration")}</span>
                   </div>
                 </div>
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">Chi phí phát sinh:</span>
-                <span className="font-bold text-green-700">Đã gồm trong giá gói</span>
+                <span className="text-slate-500 font-medium">{tr("Chi phí phát sinh:","Additional cost:")}</span>
+                <span className="font-bold text-green-700">{tr("Đã gồm trong giá gói","Included in package price")}</span>
               </div>
             </div>
 
@@ -2027,41 +2036,41 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-base font-bold text-slate-900">
-                    Khu nghỉ trưa yên tĩnh
+                    {tr("Khu nghỉ trưa yên tĩnh", "Quiet nap area")}
                   </span>
                   {isEndOfLife ? (
                     <span className="text-xs font-bold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">
-                      Đã bao gồm trọn gói
+                      {tr("Đã bao gồm trọn gói", "Included in the package")}
                     </span>
                   ) : (
                     <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                      Phụ phí khu nghỉ yên tĩnh
+                      {tr("Phụ phí khu nghỉ yên tĩnh", "Quiet area surcharge")}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                  Khu vực yên tĩnh hơn để nghỉ trưa, phù hợp với người cần hạn chế tiếng ồn.
+                  {tr("Khu vực yên tĩnh hơn để nghỉ trưa, phù hợp với người cần hạn chế tiếng ồn.", "A quieter nap area, suited to people who need less noise.")}
                 </p>
                 <div className="space-y-1.5 text-xs text-slate-500">
                   <div className="flex items-center gap-1.5">
                     <span className="text-blue-500 font-bold">✔</span>
-                    <span>Nghỉ ngơi yên tĩnh, phục hồi chuyên sâu</span>
+                    <span>{tr("Nghỉ ngơi yên tĩnh, phục hồi chuyên sâu","Quiet rest and deeper recovery")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-blue-500 font-bold">✔</span>
-                    <span>Nhân viên hỗ trợ theo kế hoạch chăm sóc</span>
+                    <span>{tr("Nhân viên hỗ trợ theo kế hoạch chăm sóc","Staff support per the care plan")}</span>
                   </div>
                 </div>
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">Chi phí phát sinh:</span>
+                <span className="text-slate-500 font-medium">{tr("Chi phí phát sinh:","Additional cost:")}</span>
                 {isEndOfLife ? (
-                  <span className="font-bold text-green-700">Đã bao gồm trong giá gói</span>
+                  <span className="font-bold text-green-700">{tr("Đã bao gồm trong giá gói","Included in package price")}</span>
                 ) : (
                   <span className="font-bold text-amber-700">
                     {regType === "daily"
-                      ? `+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`
-                      : `+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`}
+                      ? tr(`+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`,`+${formatCurrency(60000 * totalDays)} for ${totalDays} visits`)
+                      : tr(`+${formatCurrency(60000 * totalDays)} cho ${totalDays} lượt`,`+${formatCurrency(60000 * totalDays)} for ${totalDays} visits`)}
                   </span>
                 )}
               </div>
@@ -2075,13 +2084,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             onClick={() => setCurrentStep(3)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition cursor-pointer"
           >
-            ← Quay lại
+            {tr("← Quay lại", "← Back")}
           </button>
           <button
             onClick={handleGoToStep4}
             className="flex-1 py-3 rounded-xl text-base font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition cursor-pointer"
           >
-            Tiếp tục sang bước Xác nhận & Thanh toán →
+            {tr("Tiếp tục sang bước Xác nhận & Thanh toán →", "Continue to Confirm & Payment →")}
           </button>
         </div>
       </div>
@@ -2108,36 +2117,36 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           <div className="bg-white rounded-2xl border border-green-200 shadow-lg p-8">
             <div className="text-6xl mb-4">✓</div>
             <h2 className="text-2xl font-bold text-green-700 mb-2">
-              Đăng ký thành công!
+              {tr("Đăng ký thành công!", "Registration successful!")}
             </h2>
             <p className="text-base text-slate-600 mb-6">
-              Chỗ đã được xác nhận cho {selectedElderly.fullName}.
+              {tr("Chỗ đã được xác nhận cho","Your spot is confirmed for")} {selectedElderly.fullName}.
             </p>
             <div className="bg-green-50 rounded-xl p-5 mb-6 text-left">
-              <p className="text-sm text-slate-500 mb-1">Mã đăng ký</p>
+              <p className="text-sm text-slate-500 mb-1">{tr("Mã đăng ký","Registration code")}</p>
               <p className="text-2xl font-bold text-green-800 font-mono tracking-wider">
                 {registrationCode}
               </p>
             </div>
             <div className="bg-slate-50 rounded-xl p-4 text-left text-base space-y-1 mb-6">
               <p>
-                <strong>Người:</strong> {selectedElderly.fullName}
+                <strong>{tr("Người:","Person:")}</strong> {selectedElderly.fullName}
               </p>
               <p>
-                <strong>Gói:</strong> {selectedPackage.name}
+                <strong>{tr("Gói:","Package:")}</strong> {cx(selectedPackage.name)}
               </p>
               <p>
-                <strong>Hình thức:</strong>{" "}
+                <strong>{tr("Hình thức:","Type:")}</strong>{" "}
                 {regType === "monthly"
-                  ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
-                  : `Theo ngày (${totalDays} ngày)`}
+                  ? `${tr("Theo tháng","Monthly")} (${monthlyPattern === "all" ? tr("5 ngày/tuần T2–T6","5 days/week Mon–Fri") : monthlyPattern === "mwf" ? tr("T2-4-6","Mon-Wed-Fri") : tr("T3-5-7","Tue-Thu-Sat")})`
+                  : `${tr("Theo ngày","Daily")} (${totalDays} ${tr("ngày","days")})`}
               </p>
               <p>
-                <strong>Không gian nghỉ:</strong>{" "}
-                {roomType === "large" ? "Khu nghỉ trưa chung" : "Khu nghỉ trưa yên tĩnh"}
+                <strong>{tr("Không gian nghỉ:","Rest space:")}</strong>{" "}
+                {roomType === "large" ? tr("Khu nghỉ trưa chung","Shared nap area") : tr("Khu nghỉ trưa yên tĩnh","Quiet nap area")}
               </p>
               <p>
-                <strong>Tổng tiền:</strong>{" "}
+                <strong>{tr("Tổng tiền:","Total:")}</strong>{" "}
                 <span className="text-blue-700 font-bold">
                   {formatCurrency(registrationTotal)}
                 </span>
@@ -2149,14 +2158,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   onClick={onNavigateToBilling}
                   className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-bold hover:bg-blue-700 transition shadow-sm cursor-pointer"
                 >
-                  Xem hóa đơn & chi phí →
+                  {tr("Xem hóa đơn & chi phí →", "View invoices & costs →")}
                 </button>
               )}
               <button
                 onClick={handleStartOver}
                 className="flex-1 py-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-base font-semibold transition cursor-pointer"
               >
-                Đăng ký thêm
+                {tr("Đăng ký thêm", "Register another")}
               </button>
             </div>
           </div>
@@ -2171,10 +2180,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           <div className="bg-white rounded-2xl border border-red-200 shadow-lg p-8">
             <div className="text-6xl mb-4">✕</div>
             <h2 className="text-2xl font-bold text-red-700 mb-2">
-              Thanh toán thất bại
+              {tr("Thanh toán thất bại", "Payment failed")}
             </h2>
             <p className="text-base text-slate-600 mb-6">
-              Giao dịch không thành công. Chỗ giữ đã được hủy.
+              {tr("Giao dịch không thành công. Chỗ giữ đã được hủy.", "The transaction was unsuccessful. The held spot has been released.")}
             </p>
             <div className="flex gap-3">
               <button
@@ -2185,13 +2194,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 }}
                 className="flex-1 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
               >
-                Thử lại
+                {tr("Thử lại", "Try again")}
               </button>
               <button
                 onClick={handleStartOver}
                 className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition"
               >
-                Về trang chọn gói
+                {tr("Về trang chọn gói", "Back to package selection")}
               </button>
             </div>
           </div>
@@ -2206,11 +2215,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           <div className="bg-white rounded-2xl border border-amber-200 shadow-lg p-8">
             <div className="text-6xl mb-4">⏰</div>
             <h2 className="text-2xl font-bold text-amber-700 mb-2">
-              Hết thời gian giữ chỗ
+              {tr("Hết thời gian giữ chỗ", "Reservation time expired")}
             </h2>
             <p className="text-base text-slate-600 mb-6">
-              Thời gian giữ chỗ 15 phút đã hết. Chỗ đã được trả lại. Vui lòng thử
-              lại.
+              {tr("Thời gian giữ chỗ 15 phút đã hết. Chỗ đã được trả lại. Vui lòng thử lại.","The 15-minute hold has expired. The spot has been released. Please try again.")}
             </p>
             <div className="flex gap-3">
               <button
@@ -2221,13 +2229,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 }}
                 className="flex-1 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
               >
-                Giữ chỗ lại
+                {tr("Giữ chỗ lại", "Reserve again")}
               </button>
               <button
                 onClick={handleStartOver}
                 className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition"
               >
-                Về trang chọn gói
+                {tr("Về trang chọn gói", "Back to package selection")}
               </button>
             </div>
           </div>
@@ -2248,7 +2256,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         <div className="max-w-lg mx-auto text-center">
           <div className="bg-white rounded-2xl border border-blue-200 shadow-lg p-8">
             <h2 className="text-2xl font-bold text-slate-800 mb-2">
-              Thanh toán qua PayOS
+              {tr("Thanh toán qua PayOS", "Pay via PayOS")}
             </h2>
             <div
               className={`text-4xl font-bold font-mono mb-2 ${
@@ -2258,14 +2266,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               {formatCountdown(countdown)}
             </div>
             <p className="text-sm text-slate-500 mb-5">
-              Quét mã QR bằng ứng dụng ngân hàng hoặc mở trang thanh toán PayOS để hoàn tất.
+              {tr("Quét mã QR bằng ứng dụng ngân hàng hoặc mở trang thanh toán PayOS để hoàn tất.", "Scan the QR code with your banking app or open the PayOS payment page to finish.")}
             </p>
 
             {vietQrUrl && (
               <div className="flex justify-center mb-5">
                 <img
                   src={vietQrUrl}
-                  alt="Mã QR thanh toán PayOS"
+                  alt={tr("Mã QR thanh toán PayOS","PayOS payment QR code")}
                   className="w-64 h-auto rounded-xl border border-slate-200 shadow-sm"
                 />
               </div>
@@ -2273,34 +2281,34 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
 
             <div className="bg-slate-50 rounded-xl p-4 text-left text-sm space-y-2 mb-5 border border-slate-200">
               <div className="flex justify-between">
-                <span className="text-slate-500">Mã đơn PayOS:</span>
+                <span className="text-slate-500">{tr("Mã đơn PayOS:","PayOS order code:")}</span>
                 <span className="font-mono font-semibold text-slate-800">{payosInfo.orderCode}</span>
               </div>
               {payosInfo.accountNumber && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Số tài khoản:</span>
+                  <span className="text-slate-500">{tr("Số tài khoản:","Account number:")}</span>
                   <span className="font-mono font-semibold text-slate-800">{payosInfo.accountNumber}</span>
                 </div>
               )}
               {payosInfo.accountName && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Chủ tài khoản:</span>
+                  <span className="text-slate-500">{tr("Chủ tài khoản:","Account holder:")}</span>
                   <span className="font-semibold text-slate-800">{payosInfo.accountName}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">Nội dung CK:</span>
+                <span className="text-slate-500">{tr("Nội dung CK:","Transfer note:")}</span>
                 <span className="font-mono font-semibold text-slate-800">{payosInfo.description}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-slate-200 text-base">
-                <span className="font-bold text-slate-700">Số tiền:</span>
+                <span className="font-bold text-slate-700">{tr("Số tiền:","Amount:")}</span>
                 <span className="font-bold text-blue-700">{formatCurrency(payosInfo.amount)}</span>
               </div>
             </div>
 
             <div className="flex items-center justify-center gap-2 text-xs text-blue-600 mb-5">
               <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <span>Đang tự động kiểm tra trạng thái thanh toán...</span>
+              <span>{tr("Đang tự động kiểm tra trạng thái thanh toán...","Automatically checking payment status...")}</span>
             </div>
 
             <div className="space-y-3">
@@ -2311,7 +2319,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                   rel="noopener noreferrer"
                   className="block w-full py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition shadow-sm"
                 >
-                  Mở trang thanh toán PayOS ↗
+                  {tr("Mở trang thanh toán PayOS ↗", "Open PayOS payment page ↗")}
                 </a>
               )}
               <button
@@ -2319,13 +2327,13 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
                 disabled={isCheckingPayment}
                 className="w-full py-3 bg-green-600 text-white rounded-xl text-base font-semibold hover:bg-green-700 transition disabled:opacity-60 cursor-pointer"
               >
-                {isCheckingPayment ? "Đang kiểm tra..." : "Tôi đã thanh toán — Kiểm tra ngay"}
+                {isCheckingPayment ? tr("Đang kiểm tra...","Checking...") : tr("Tôi đã thanh toán — Kiểm tra ngay","I have paid — Check now")}
               </button>
               <button
                 onClick={handleCancelPayOS}
                 className="w-full py-3 bg-slate-100 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-200 transition cursor-pointer"
               >
-                Hủy thanh toán
+                {tr("Hủy thanh toán", "Cancel payment")}
               </button>
             </div>
           </div>
@@ -2337,47 +2345,47 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
     return (
       <div className="max-w-2xl mx-auto">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          Bước 5: Xác nhận và thanh toán
+          {tr("Bước 5: Xác nhận và thanh toán", "Step 5: Confirm and pay")}
         </h2>
         <p className="text-base text-slate-500 mb-6">
-          Kiểm tra lại thông tin trước khi xác nhận.
+          {tr("Kiểm tra lại thông tin trước khi xác nhận.", "Review the information before confirming.")}
         </p>
 
         {/* Tóm tắt */}
         <div className="bg-white rounded-xl border border-slate-200 p-6 mb-5 shadow-sm">
           <h3 className="text-lg font-bold text-slate-800 mb-4">
-            Tóm tắt đăng ký
+            {tr("Tóm tắt đăng ký", "Registration summary")}
           </h3>
           <div className="space-y-3 text-base">
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Người đăng ký</span>
+              <span className="text-slate-600">{tr("Người đăng ký","Registered person")}</span>
               <span className="font-semibold text-slate-800">
                 {selectedElderly.fullName}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Tình trạng vận động</span>
+              <span className="text-slate-600">{tr("Tình trạng vận động","Mobility status")}</span>
               <span className="font-semibold text-slate-800">
                 {label(GROUP_TYPE_LABEL, selectedElderly.mobilityStatus)}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Gói dịch vụ</span>
+              <span className="text-slate-600">{tr("Gói dịch vụ","Service package")}</span>
               <span className="font-semibold text-blue-700">
-                {selectedPackage.name}
+                {cx(selectedPackage.name)}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Hình thức</span>
+              <span className="text-slate-600">{tr("Hình thức","Type")}</span>
               <span className="font-semibold text-slate-800">
                 {regType === "monthly"
-                  ? `Theo tháng (${monthlyPattern === "all" ? "5 ngày/tuần T2–T6" : monthlyPattern === "mwf" ? "T2-4-6" : "T3-5-7"})`
-                  : "Theo ngày"}
+                  ? `${tr("Theo tháng","Monthly")} (${monthlyPattern === "all" ? tr("5 ngày/tuần T2–T6","5 days/week Mon–Fri") : monthlyPattern === "mwf" ? tr("T2-4-6","Mon-Wed-Fri") : tr("T3-5-7","Tue-Thu-Sat")})`
+                  : tr("Theo ngày","Daily")}
               </span>
             </div>
             {regType === "monthly" && monthlyStartDate && (
               <div className="flex justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-600">Khoảng ngày</span>
+                <span className="text-slate-600">{tr("Khoảng ngày","Date range")}</span>
                 <span className="font-semibold text-slate-800">
                   {formatDateVN(parseDateStr(monthlyStartDate))} –{" "}
                   {monthlyEndDate}
@@ -2385,15 +2393,15 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               </div>
             )}
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Số ngày</span>
+              <span className="text-slate-600">{tr("Số ngày","Number of days")}</span>
               <span className="font-semibold text-slate-800">
-                {totalDays} ngày
+                {totalDays} {tr("ngày","days")}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-600">Không gian nghỉ</span>
+              <span className="text-slate-600">{tr("Không gian nghỉ","Rest space")}</span>
               <span className="font-semibold text-slate-800">
-                {roomType === "large" ? "Khu nghỉ trưa chung" : "Khu nghỉ trưa yên tĩnh"}
+                {roomType === "large" ? tr("Khu nghỉ trưa chung","Shared nap area") : tr("Khu nghỉ trưa yên tĩnh","Quiet nap area")}
               </span>
             </div>
           </div>
@@ -2402,14 +2410,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
         {/* Bảng giá */}
         <div className="bg-white rounded-xl border border-slate-200 p-6 mb-5 shadow-sm">
           <h3 className="text-lg font-bold text-slate-800 mb-4">
-            Chi tiết thanh toán
+            {tr("Chi tiết thanh toán", "Payment details")}
           </h3>
           <div className="space-y-3 text-base">
             <div className="flex justify-between py-2 border-b border-slate-100">
               <div>
-                <span className="text-slate-700">Giá gói {selectedPackage.name}</span>
+                <span className="text-slate-700">{tr("Giá gói","Package price")} {cx(selectedPackage.name)}</span>
                 <p className="text-sm text-slate-500">
-                  {pricing.packagePriceLabel}
+                  {enLabel(pricing.packagePriceLabel)}
                 </p>
               </div>
               <span className="font-semibold text-slate-800">
@@ -2420,10 +2428,10 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <div>
                   <span className="text-slate-700">
-                    Phụ phí hỗ trợ tăng cường
+                    {tr("Phụ phí hỗ trợ tăng cường", "Enhanced support surcharge")}
                   </span>
                   <p className="text-sm text-slate-500">
-                    {pricing.supportLabel}
+                    {enLabel(pricing.supportLabel)}
                   </p>
                 </div>
                 <span className="font-semibold text-amber-700">
@@ -2435,9 +2443,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <div>
                   <span className="text-slate-700">
-                    Phụ phí khu nghỉ trưa yên tĩnh
+                    {tr("Phụ phí khu nghỉ trưa yên tĩnh", "Quiet nap area surcharge")}
                   </span>
-                  <p className="text-sm text-slate-500">{pricing.roomLabel}</p>
+                  <p className="text-sm text-slate-500">{enLabel(pricing.roomLabel)}</p>
                 </div>
                 <span className="font-semibold text-amber-700">
                   + {formatCurrency(pricing.roomSurcharge)}
@@ -2447,9 +2455,9 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             {roomType === "small" && selectedPackage.endOfLifeRoomIncluded && (
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <span className="text-slate-700">
-                  Khu nghỉ trưa yên tĩnh (đã gồm trong giá gói)
+                  {tr("Khu nghỉ trưa yên tĩnh (đã gồm trong giá gói)", "Quiet nap area (included in package price)")}
                 </span>
-                <span className="font-semibold text-green-600">Đã gồm</span>
+                <span className="font-semibold text-green-600">{tr("Đã gồm","Included")}</span>
               </div>
             )}
             {selectedAddServiceIds.map((id) => {
@@ -2458,11 +2466,11 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               const fallback: Record<string, number> = { DIABETES_CARE: 150000, HYPERTENSION_CARE: 120000, HEART_CARE: 180000, RESPIRATORY_CARE: 150000, CHRONIC_CARE: 120000, SPECIAL_NUTRITION: 80000, SHUTTLE: 50000, MEDICATION_DELIVERY: 30000, EXTRA_MEAL: 45000 };
               const price = service.priceAmount || fallback[service.code] || 0;
               const quantity = service.code === "MEDICATION_DELIVERY" ? 1 : Math.max(totalDays, 1);
-              return <div key={id} className="flex justify-between gap-4 border-b border-slate-100 py-2"><span className="text-slate-700">{service.serviceName}<small className="block text-slate-500">{formatCurrency(price)} / {service.priceUnit || "ngày/lượt"} × {quantity}</small></span><span className="shrink-0 font-semibold text-teal-700">+ {formatCurrency(price * quantity)}</span></div>;
+              return <div key={id} className="flex justify-between gap-4 border-b border-slate-100 py-2"><span className="text-slate-700">{cx(service.serviceName)}<small className="block text-slate-500">{formatCurrency(price)} / {service.priceUnit ? cx(service.priceUnit) : tr("ngày/lượt","day/trip")} × {quantity}</small></span><span className="shrink-0 font-semibold text-teal-700">+ {formatCurrency(price * quantity)}</span></div>;
             })}
             <div className="flex justify-between py-3 border-t-2 border-slate-300 mt-2">
               <span className="text-lg font-bold text-slate-800">
-                TỔNG CỘNG
+                {tr("TỔNG CỘNG", "TOTAL")}
               </span>
               <span className="text-xl font-bold text-blue-700">
                 {formatCurrency(registrationTotal)}
@@ -2477,7 +2485,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
               className="mt-0.5 size-4 shrink-0 accent-teal-600"
             />
             <span>
-              <b>Tôi đã đọc chính sách hủy và hoàn phí.</b> Hủy trước giờ phục vụ kế tiếp ít nhất 24 giờ: hoàn phần phí của các lượt chưa dùng. Hủy trong 24 giờ: trung tâm giữ 50% phí của lượt kế tiếp; các lượt chưa bắt đầu còn lại được hoàn theo tỷ lệ. Lượt đã bắt đầu được tính là đã sử dụng. Trung tâm sẽ chuyển khoản hoàn phí và cập nhật trạng thái tại mục Hóa đơn & Chi phí.
+              {lang === "en" ? <><b>I have read the cancellation and refund policy.</b> Cancel at least 24 hours before the next service time: the fee for unused sessions is refunded. Cancel within 24 hours: the center keeps 50% of the next session's fee; remaining sessions not yet started are refunded pro rata. A session that has started counts as used. The center will transfer the refund and update the status under Invoices & Costs.</> : <><b>Tôi đã đọc chính sách hủy và hoàn phí.</b> Hủy trước giờ phục vụ kế tiếp ít nhất 24 giờ: hoàn phần phí của các lượt chưa dùng. Hủy trong 24 giờ: trung tâm giữ 50% phí của lượt kế tiếp; các lượt chưa bắt đầu còn lại được hoàn theo tỷ lệ. Lượt đã bắt đầu được tính là đã sử dụng. Trung tâm sẽ chuyển khoản hoàn phí và cập nhật trạng thái tại mục Hóa đơn & Chi phí.</>}
             </span>
           </label>
         </div>
@@ -2488,14 +2496,14 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
             onClick={() => setCurrentStep(4)}
             className="px-6 py-3 bg-white border-2 border-slate-300 text-slate-700 rounded-xl text-base font-semibold hover:bg-slate-50 transition"
           >
-            ← Quay lại
+            {tr("← Quay lại", "← Back")}
           </button>
           <button
             onClick={handleHoldAndPay}
             disabled={isSubmitting || !cancellationPolicyAccepted}
             className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-base font-bold hover:bg-blue-700 transition shadow-md disabled:opacity-60 cursor-pointer"
           >
-            {isSubmitting ? "Đang tạo mã thanh toán PayOS..." : "Thanh toán qua PayOS"}
+            {isSubmitting ? tr("Đang tạo mã thanh toán PayOS...","Creating PayOS payment...") : tr("Thanh toán qua PayOS","Pay via PayOS")}
           </button>
         </div>
       </div>
@@ -2513,7 +2521,7 @@ export const ServicePackagesView: React.FC<ServicePackagesViewProps> = ({
           onClick={onBackToProfile}
           className="mb-4 text-sm text-blue-600 font-medium hover:underline"
         >
-          ← Quay lại Hồ sơ người thân
+          {tr("← Quay lại Hồ sơ người thân", "← Back to Relative profile")}
         </button>
       )}
 

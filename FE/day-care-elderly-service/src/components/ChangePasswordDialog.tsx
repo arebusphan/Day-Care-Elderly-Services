@@ -16,6 +16,7 @@ import { authService } from "../services/authService";
 import { AUTH_KEYS } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/apiError";
+import { useLanguage } from "../i18n/LanguageContext";
 import { PASSWORD_RULE_TEXT, validateChangePassword } from "../lib/authValidation";
 
 interface Props {
@@ -26,6 +27,7 @@ interface Props {
 const empty = { currentPassword: "", newPassword: "", confirmNewPassword: "" };
 
 export function ChangePasswordDialog({ open, onOpenChange }: Props) {
+  const { tr, lang } = useLanguage();
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -54,13 +56,13 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
         if (user && localStorage.getItem(AUTH_KEYS.refresh)) {
           await login({ email: user.email, password: form.newPassword, rememberMe: true, deviceName: "Web" }).catch(() => undefined);
         }
-        toast.success(res.message || "Đã đổi mật khẩu.");
+        toast.success(res.message || tr("Đã đổi mật khẩu.", "Password changed."));
         close(false);
       } else {
-        setErrors(res.errors?.length ? res.errors : [res.message || "Không đổi được mật khẩu."]);
+        setErrors(res.errors?.length ? res.errors : [res.message || tr("Không đổi được mật khẩu.", "Could not change the password.")]);
       }
     } catch (err) {
-      setErrors([apiErrorMessage(err, "Không đổi được mật khẩu.")]);
+      setErrors([apiErrorMessage(err, tr("Không đổi được mật khẩu.", "Could not change the password."))]);
     } finally {
       setSaving(false);
     }
@@ -83,9 +85,9 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Đổi mật khẩu</DialogTitle>
+          <DialogTitle>{tr("Đổi mật khẩu", "Change password")}</DialogTitle>
           <DialogDescription>
-            Mật khẩu mới: {PASSWORD_RULE_TEXT} Nếu đăng ký bằng Google và chưa từng đặt mật khẩu, hãy đăng xuất rồi chọn &ldquo;Quên mật khẩu&rdquo; để nhận mã qua Gmail.
+            {lang === "en" ? <>New password: at least 8 characters, including letters and numbers. If you signed up with Google and never set a password, log out and choose &ldquo;Forgot password&rdquo; to receive a code by Gmail.</> : <>Mật khẩu mới: {PASSWORD_RULE_TEXT} Nếu đăng ký bằng Google và chưa từng đặt mật khẩu, hãy đăng xuất rồi chọn &ldquo;Quên mật khẩu&rdquo; để nhận mã qua Gmail.</>}
           </DialogDescription>
         </DialogHeader>
         <form id="change-pw-form" onSubmit={submit} className="grid gap-3">
@@ -96,17 +98,17 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
               ))}
             </ul>
           )}
-          {field("currentPassword", "Mật khẩu hiện tại", "current-password")}
-          {field("newPassword", "Mật khẩu mới", "new-password")}
-          {field("confirmNewPassword", "Nhập lại mật khẩu mới", "new-password")}
+          {field("currentPassword", tr("Mật khẩu hiện tại", "Current password"), "current-password")}
+          {field("newPassword", tr("Mật khẩu mới", "New password"), "new-password")}
+          {field("confirmNewPassword", tr("Nhập lại mật khẩu mới", "Confirm new password"), "new-password")}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => close(false)}>
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
           <Button type="submit" form="change-pw-form" disabled={saving}>
             {saving && <Loader2 className="animate-spin" />}
-            Đổi mật khẩu
+            {tr("Đổi mật khẩu", "Change password")}
           </Button>
         </DialogFooter>
       </DialogContent>

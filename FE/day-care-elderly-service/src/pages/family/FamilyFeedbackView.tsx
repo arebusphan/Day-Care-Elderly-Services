@@ -5,6 +5,11 @@ import feedbackService, { RECOMMEND_OPTIONS, SATISFACTION_LABELS, scoreLabel } f
 import type { FamilyFeedbackPage, Recommend } from "../../services/feedbackService";
 import StarRating from "../../components/StarRating";
 import { apiErrorMessage } from "../../lib/apiError";
+import { useLanguage } from "../../i18n/LanguageContext";
+
+const SAT_EN = ["Not applicable", "Very dissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very satisfied"];
+const REC_EN: Record<string, string> = { Yes: "Definitely", Maybe: "Maybe", No: "No" };
+const scoreLabelEn = (s: number) => (s <= 4 ? "Very dissatisfied" : s <= 6 ? "Dissatisfied" : s <= 8 ? "Satisfied" : "Very satisfied");
 
 interface StaffInput { stars: number; comment: string; tags: string[] }
 interface FormState {
@@ -54,6 +59,8 @@ const Card: React.FC<{ letter: string; title: string; hint?: string | null; chil
  * Tham khảo mẫu khảo sát hài lòng của Bộ Y tế (QĐ 3869) và CAHPS Nursing Home Family Survey.
  */
 const FamilyFeedbackView: React.FC = () => {
+  const { tr, lang, locale } = useLanguage();
+  const en = lang === "en";
   const [profiles, setProfiles] = useState<ElderlyProfileDto[]>([]);
   const [elderlyId, setElderlyId] = useState<number | null>(null);
   const [page, setPage] = useState<FamilyFeedbackPage | null>(null);
@@ -71,7 +78,7 @@ const FamilyFeedbackView: React.FC = () => {
         setElderlyId(list[0]?.elderlyId ?? null);
         if (list.length === 0) setLoading(false);
       })
-      .catch((err) => { setError(apiErrorMessage(err, "Không tải được hồ sơ người thân.")); setLoading(false); });
+      .catch((err) => { setError(apiErrorMessage(err, tr("Không tải được hồ sơ người thân.","Could not load relative profiles."))); setLoading(false); });
   }, []);
 
   const load = useCallback(async (id: number) => {
@@ -96,7 +103,7 @@ const FamilyFeedbackView: React.FC = () => {
           }
         : emptyForm());
     } catch (err) {
-      setError(apiErrorMessage(err, "Không tải được phiếu đánh giá."));
+      setError(apiErrorMessage(err, tr("Không tải được phiếu đánh giá.","Could not load the feedback form.")));
     } finally {
       setLoading(false);
     }
@@ -128,12 +135,12 @@ const FamilyFeedbackView: React.FC = () => {
     const missingQ = sections.flatMap((s) => s.questions.filter((q) => form.answers[q.key] === undefined).map((q) => `${s.key}. ${q.text}`));
     const missing = [
       ...missingQ,
-      ...(form.overallScore == null ? ["G. Điểm chung 0–10"] : []),
-      ...(form.expectationPercent == null ? ["G. Mức đáp ứng mong đợi"] : []),
-      ...(form.recommend ? [] : ["G. Có giới thiệu trung tâm không"]),
+      ...(form.overallScore == null ? [tr("G. Điểm chung 0–10","G. Overall score 0–10")] : []),
+      ...(form.expectationPercent == null ? [tr("G. Mức đáp ứng mong đợi","G. Expectation level")] : []),
+      ...(form.recommend ? [] : [tr("G. Có giới thiệu trung tâm không","G. Would you recommend the center")]),
     ];
     if (missing.length) {
-      setError(`Còn ${missing.length} mục chưa trả lời: ${missing.slice(0, 3).join("; ")}${missing.length > 3 ? "…" : ""}`);
+      setError(`${tr(`Còn ${missing.length} mục chưa trả lời`,`${missing.length} item(s) unanswered`)}: ${missing.slice(0, 3).join("; ")}${missing.length > 3 ? "…" : ""}`);
       return;
     }
     setSaving(true);
@@ -151,10 +158,10 @@ const FamilyFeedbackView: React.FC = () => {
           .map(([id, s]) => ({ staffId: Number(id), stars: s.stars, comment: s.comment.trim() || undefined, tags: s.tags })),
       });
       await load(elderlyId);
-      setNotice(res.message || "Đã gửi đánh giá.");
+      setNotice(res.message || tr("Đã gửi đánh giá.","Feedback submitted."));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setError(apiErrorMessage(err, "Không gửi được đánh giá."));
+      setError(apiErrorMessage(err, tr("Không gửi được đánh giá.","Could not submit the feedback.")));
     } finally {
       setSaving(false);
     }
@@ -164,13 +171,13 @@ const FamilyFeedbackView: React.FC = () => {
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Phiếu đánh giá dịch vụ</h2>
+          <h2 className="text-lg font-bold text-slate-900">{tr("Phiếu đánh giá dịch vụ","Service feedback form")}</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Ý kiến của gia đình giúp trung tâm chăm sóc người thân tốt hơn. Mỗi tháng một phiếu, sửa được trong tháng.
+            {tr("Ý kiến của gia đình giúp trung tâm chăm sóc người thân tốt hơn. Mỗi tháng một phiếu, sửa được trong tháng.","Your feedback helps the center care for your relative better. One form per month, editable within the month.")}
           </p>
         </div>
         {profiles.length > 1 && (
-          <select aria-label="Chọn người thân" value={elderlyId ?? ""} onChange={(e) => setElderlyId(Number(e.target.value))}
+          <select aria-label={tr("Chọn người thân","Select a relative")} value={elderlyId ?? ""} onChange={(e) => setElderlyId(Number(e.target.value))}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
             {profiles.map((p) => <option key={p.elderlyId} value={p.elderlyId}>{p.fullName}</option>)}
           </select>
@@ -181,28 +188,28 @@ const FamilyFeedbackView: React.FC = () => {
       {notice && <div role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">{notice}</div>}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Đang tải…</p>
+        <p className="text-sm text-slate-500">{tr("Đang tải…","Loading…")}</p>
       ) : profiles.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Bạn chưa có hồ sơ người thân để đánh giá.</p>
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">{tr("Bạn chưa có hồ sơ người thân để đánh giá.","You have no relative profile to review.")}</p>
       ) : page && (
         <form onSubmit={submit} className="space-y-4">
           {/* Thông tin chung */}
           <section className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              <div><dt className="text-xs text-slate-500">Người cao tuổi</dt><dd className="font-semibold text-slate-800">{page.elderlyName}</dd></div>
-              <div><dt className="text-xs text-slate-500">Tháng đánh giá</dt><dd className="font-semibold text-slate-800">{monthLabel(page.month)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Quan hệ với cụ</dt><dd className="font-semibold text-slate-800">{page.relation || "—"}</dd></div>
-              <div><dt className="text-xs text-slate-500">Số ngày cụ đến trung tâm</dt><dd className="font-semibold text-slate-800">{page.daysAttended} ngày</dd></div>
+              <div><dt className="text-xs text-slate-500">{tr("Người cao tuổi","Elderly person")}</dt><dd className="font-semibold text-slate-800">{page.elderlyName}</dd></div>
+              <div><dt className="text-xs text-slate-500">{tr("Tháng đánh giá","Review month")}</dt><dd className="font-semibold text-slate-800">{monthLabel(page.month)}</dd></div>
+              <div><dt className="text-xs text-slate-500">{tr("Quan hệ với cụ","Relationship")}</dt><dd className="font-semibold text-slate-800">{page.relation || "—"}</dd></div>
+              <div><dt className="text-xs text-slate-500">{tr("Số ngày cụ đến trung tâm","Days attended")}</dt><dd className="font-semibold text-slate-800">{page.daysAttended} {tr("ngày","days")}</dd></div>
             </dl>
             {page.feedback && (
               <p className="mt-3 text-xs text-slate-600">
-                {page.feedback.isLegacy ? "Gia đình đã gửi phiếu kiểu cũ tháng này, vui lòng chấm lại theo phiếu mới. " : ""}
-                Đã gửi{page.feedback.updatedAt ? " · đã sửa" : ""} lúc {new Date(page.feedback.updatedAt ?? page.feedback.createdAt).toLocaleString("vi-VN")}
+                {page.feedback.isLegacy ? tr("Gia đình đã gửi phiếu kiểu cũ tháng này, vui lòng chấm lại theo phiếu mới. ","An old-format form was submitted this month; please rate again using the new form. ") : ""}
+                {tr("Đã gửi","Submitted")}{page.feedback.updatedAt ? ` · ${tr("đã sửa","edited")}` : ""} {tr("lúc","at")} {new Date(page.feedback.updatedAt ?? page.feedback.createdAt).toLocaleString(locale)}
               </p>
             )}
             {editable && (
               <div className="mt-3">
-                <div className="flex justify-between text-xs text-slate-600"><span>Đã trả lời</span><span>{answered}/{total}</span></div>
+                <div className="flex justify-between text-xs text-slate-600"><span>{tr("Đã trả lời","Answered")}</span><span>{answered}/{total}</span></div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white">
                   <div className="h-full bg-teal-600 transition-all" style={{ width: `${(answered / total) * 100}%` }} />
                 </div>
@@ -211,8 +218,8 @@ const FamilyFeedbackView: React.FC = () => {
           </section>
 
           <p className="text-xs text-slate-500">
-            Thang điểm: 1 Rất không hài lòng · 2 Không hài lòng · 3 Bình thường · 4 Hài lòng · 5 Rất hài lòng.
-            Chọn <b>Không áp dụng</b> nếu mục đó không liên quan tới cụ. Mục có dấu * là bắt buộc.
+            {tr("Thang điểm: 1 Rất không hài lòng · 2 Không hài lòng · 3 Bình thường · 4 Hài lòng · 5 Rất hài lòng.","Scale: 1 Very dissatisfied · 2 Dissatisfied · 3 Neutral · 4 Satisfied · 5 Very satisfied.")}
+            {en ? <> Choose <b>Not applicable</b> if the item does not concern your relative. Items marked * are required.</> : <> Chọn <b>Không áp dụng</b> nếu mục đó không liên quan tới cụ. Mục có dấu * là bắt buộc.</>}
           </p>
 
           {/* A–F: câu hỏi 1–5 */}
@@ -230,10 +237,10 @@ const FamilyFeedbackView: React.FC = () => {
                         <StarRating value={v && v > 0 ? v : 0} onChange={editable ? (n) => setAnswer(q.key, n) : undefined} readOnly={!editable} label={q.text} />
                         <button type="button" disabled={!editable} onClick={() => setAnswer(q.key, 0)} aria-pressed={v === 0}
                           className={`rounded-full border px-2.5 py-0.5 text-xs ${v === 0 ? "border-slate-600 bg-slate-600 text-white" : "border-slate-300 text-slate-500 hover:border-slate-500"}`}>
-                          Không áp dụng
+                          {tr("Không áp dụng","Not applicable")}
                         </button>
                         <span className={`min-w-24 text-xs ${v === undefined ? "text-slate-300" : v <= 2 && v > 0 ? "font-medium text-rose-600" : "text-slate-500"}`}>
-                          {v === undefined ? "Chưa chọn" : SATISFACTION_LABELS[v]}
+                          {v === undefined ? tr("Chưa chọn","Not selected") : (en ? SAT_EN[v] : SATISFACTION_LABELS[v])}
                         </span>
                       </div>
                     </li>
@@ -244,12 +251,12 @@ const FamilyFeedbackView: React.FC = () => {
           ))}
 
           {/* G: đánh giá tổng thể */}
-          <Card letter="G" title="Đánh giá tổng thể">
+          <Card letter="G" title={tr("Đánh giá tổng thể","Overall assessment")}>
             <div className="space-y-5">
               <div>
-                <p className="text-sm font-medium text-slate-700">Gia đình chấm trung tâm bao nhiêu điểm? <span className="text-rose-500">*</span></p>
-                <p className="text-xs text-slate-500">0 = tệ nhất có thể, 10 = tốt nhất có thể</p>
-                <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Điểm chung 0 đến 10">
+                <p className="text-sm font-medium text-slate-700">{tr("Gia đình chấm trung tâm bao nhiêu điểm?","How many points does your family give the center?")} <span className="text-rose-500">*</span></p>
+                <p className="text-xs text-slate-500">{tr("0 = tệ nhất có thể, 10 = tốt nhất có thể","0 = worst possible, 10 = best possible")}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("Điểm chung 0 đến 10","Overall score 0 to 10")}>
                   {Array.from({ length: 11 }, (_, n) => (
                     <button key={n} type="button" role="radio" aria-checked={form.overallScore === n} disabled={!editable}
                       onClick={() => setForm((f) => ({ ...f, overallScore: n }))}
@@ -258,13 +265,13 @@ const FamilyFeedbackView: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <p className="mt-1 h-5 text-sm font-semibold text-slate-700">{form.overallScore != null ? scoreLabel(form.overallScore) : ""}</p>
+                <p className="mt-1 h-5 text-sm font-semibold text-slate-700">{form.overallScore != null ? (en ? scoreLabelEn(form.overallScore) : scoreLabel(form.overallScore)) : ""}</p>
               </div>
 
               <div>
-                <p className="text-sm font-medium text-slate-700">Dịch vụ đáp ứng được bao nhiêu % mong đợi của gia đình? <span className="text-rose-500">*</span></p>
+                <p className="text-sm font-medium text-slate-700">{tr("Dịch vụ đáp ứng được bao nhiêu % mong đợi của gia đình?","What % of your family's expectations did the service meet?")} <span className="text-rose-500">*</span></p>
                 <div className="mt-2 flex items-center gap-3">
-                  <input type="range" min={0} max={100} step={10} disabled={!editable} aria-label="Phần trăm đáp ứng mong đợi"
+                  <input type="range" min={0} max={100} step={10} disabled={!editable} aria-label={tr("Phần trăm đáp ứng mong đợi","Expectation met percentage")}
                     value={form.expectationPercent ?? 50}
                     onChange={(e) => setForm((f) => ({ ...f, expectationPercent: Number(e.target.value) }))}
                     className={`flex-1 accent-teal-600 ${form.expectationPercent == null ? "opacity-40" : ""}`} />
@@ -273,13 +280,13 @@ const FamilyFeedbackView: React.FC = () => {
               </div>
 
               <div>
-                <p className="text-sm font-medium text-slate-700">Gia đình có giới thiệu trung tâm cho người quen không? <span className="text-rose-500">*</span></p>
-                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Giới thiệu trung tâm">
+                <p className="text-sm font-medium text-slate-700">{tr("Gia đình có giới thiệu trung tâm cho người quen không?","Would your family recommend the center to others?")} <span className="text-rose-500">*</span></p>
+                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={tr("Giới thiệu trung tâm","Recommend the center")}>
                   {RECOMMEND_OPTIONS.map((o) => (
                     <button key={o.value} type="button" role="radio" aria-checked={form.recommend === o.value} disabled={!editable}
                       onClick={() => setForm((f) => ({ ...f, recommend: o.value }))}
                       className={`rounded-full border px-4 py-1.5 text-sm ${form.recommend === o.value ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-700 hover:border-teal-500"}`}>
-                      {o.label}
+                      {en ? REC_EN[o.value] : o.label}
                     </button>
                   ))}
                 </div>
@@ -288,9 +295,9 @@ const FamilyFeedbackView: React.FC = () => {
           </Card>
 
           {/* H: nhân viên */}
-          <Card letter="H" title="Đánh giá nhân viên chăm sóc" hint="Nhân viên đã chăm người thân trong 30 ngày qua. Không bắt buộc, chấm người bạn muốn.">
+          <Card letter="H" title={tr("Đánh giá nhân viên chăm sóc","Care staff rating")} hint={tr("Nhân viên đã chăm người thân trong 30 ngày qua. Không bắt buộc, chấm người bạn muốn.","Staff who cared for your relative in the past 30 days. Optional, rate whoever you like.")}>
             {page.staffCandidates.length === 0 ? (
-              <p className="text-sm text-slate-500">Chưa có nhân viên nào được phân chăm người thân trong 30 ngày qua.</p>
+              <p className="text-sm text-slate-500">{tr("Chưa có nhân viên nào được phân chăm người thân trong 30 ngày qua.","No staff were assigned to your relative in the past 30 days.")}</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {page.staffCandidates.map((s) => {
@@ -302,7 +309,7 @@ const FamilyFeedbackView: React.FC = () => {
                           <p className="text-sm font-medium text-slate-800">{s.fullName}</p>
                           {s.position && <p className="text-xs text-slate-500">{s.position}</p>}
                         </div>
-                        <StarRating value={r.stars} onChange={editable ? (v) => setStaff(s.staffId, { stars: v }) : undefined} readOnly={!editable} label={`Đánh giá ${s.fullName}`} />
+                        <StarRating value={r.stars} onChange={editable ? (v) => setStaff(s.staffId, { stars: v }) : undefined} readOnly={!editable} label={tr(`Đánh giá ${s.fullName}`,`Rate ${s.fullName}`)} />
                       </div>
                       {r.stars > 0 && (
                         <>
@@ -319,7 +326,7 @@ const FamilyFeedbackView: React.FC = () => {
                           </div>
                           <input type="text" maxLength={500} disabled={!editable} value={r.comment}
                             onChange={(e) => setStaff(s.staffId, { comment: e.target.value })}
-                            placeholder={`Nhận xét về ${s.fullName} (không bắt buộc)`}
+                            placeholder={tr(`Nhận xét về ${s.fullName} (không bắt buộc)`,`Comment about ${s.fullName} (optional)`)}
                             className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50" />
                         </>
                       )}
@@ -331,11 +338,11 @@ const FamilyFeedbackView: React.FC = () => {
           </Card>
 
           {/* I: ý kiến */}
-          <Card letter="I" title="Ý kiến của gia đình" hint="Không bắt buộc">
+          <Card letter="I" title={tr("Ý kiến của gia đình","Family comments")} hint={tr("Không bắt buộc","Optional")}>
             <div className="grid gap-3 sm:grid-cols-2">
               {([
-                ["bestThing", "Điều gia đình hài lòng nhất", "Ví dụ: nhân viên rất kiên nhẫn với cụ…"],
-                ["improveThing", "Điều trung tâm cần cải thiện", "Ví dụ: bữa trưa hơi mặn…"],
+                ["bestThing", tr("Điều gia đình hài lòng nhất","What your family liked most"), tr("Ví dụ: nhân viên rất kiên nhẫn với cụ…","E.g. staff were very patient with my relative…")],
+                ["improveThing", tr("Điều trung tâm cần cải thiện","What the center should improve"), tr("Ví dụ: bữa trưa hơi mặn…","E.g. lunch was a bit salty…")],
               ] as const).map(([k, label, ph]) => (
                 <label key={k} className="block text-sm font-medium text-slate-700">
                   {label}
@@ -350,12 +357,12 @@ const FamilyFeedbackView: React.FC = () => {
           {editable ? (
             <div className="flex flex-wrap items-center gap-3">
               <button type="submit" disabled={saving} className="rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-                {saving ? "Đang gửi…" : page.feedback && !page.feedback.isLegacy ? "Cập nhật đánh giá" : "Gửi đánh giá"}
+                {saving ? tr("Đang gửi…","Sending…") : page.feedback && !page.feedback.isLegacy ? tr("Cập nhật đánh giá","Update feedback") : tr("Gửi đánh giá","Submit feedback")}
               </button>
-              <span className="text-xs text-slate-500">Đã trả lời {answered}/{total} mục bắt buộc</span>
+              <span className="text-xs text-slate-500">{tr("Đã trả lời","Answered")} {answered}/{total} {tr("mục bắt buộc","required items")}</span>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">Phiếu tháng cũ chỉ xem, không sửa được.</p>
+            <p className="text-xs text-slate-500">{tr("Phiếu tháng cũ chỉ xem, không sửa được.","Past months' forms are read-only.")}</p>
           )}
         </form>
       )}

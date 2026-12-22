@@ -5,7 +5,9 @@ import familyCareLogService from "../../services/familyCareLogService";
 import type { CareLogDay } from "../../services/careLogService";
 import type { FamilyIncident, HealthHistory } from "../../services/familyCareLogService";
 import type { ElderlyProfileDto } from "../../types/elderly";
-import scheduleService, { STATUS_LABELS } from "../../services/scheduleService";
+import scheduleService from "../../services/scheduleService";
+import { useLanguage } from "../../i18n/LanguageContext";
+import { careLabels } from "../../i18n/careLabels";
 import type { ScheduleDay } from "../../services/scheduleService";
 import FamilyIncidentDetailModal from "./FamilyIncidentDetailModal";
 import {
@@ -37,20 +39,22 @@ interface DayRow {
 /** Ngày theo giờ máy (yyyy-MM-dd) — dùng để gom liều thuốc / sự cố vào đúng ngày. */
 const localDateKey = (value: string) => new Date(value).toLocaleDateString("en-CA");
 
-const formatLongDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("vi-VN", {
+const formatLongDate = (value: string, locale: string) => new Date(`${value}T00:00:00`).toLocaleDateString(locale, {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
 });
 
-const formatShortDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("vi-VN", {
+const formatShortDate = (value: string, locale: string) => new Date(`${value}T00:00:00`).toLocaleDateString(locale, {
   weekday: "short",
   day: "2-digit",
   month: "2-digit",
 });
 
 const FamilyHealthHistoryView: React.FC = () => {
+  const { tr, lang, locale } = useLanguage();
+  const L = careLabels(lang);
   const [profiles, setProfiles] = useState<ElderlyProfileDto[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [days, setDays] = useState(30);
@@ -78,7 +82,7 @@ const FamilyHealthHistoryView: React.FC = () => {
         setSelectedId(people[0]?.elderlyId ?? null);
       })
       .catch((err: any) => {
-        if (!cancelled) setError(err?.response?.data?.message || "Không tải được hồ sơ người thân.");
+        if (!cancelled) setError(err?.response?.data?.message || tr("Không tải được hồ sơ người thân.", "Could not load relative profiles."));
       })
       .finally(() => { if (!cancelled) setLoadingProfiles(false); });
     return () => { cancelled = true; };
@@ -108,7 +112,7 @@ const FamilyHealthHistoryView: React.FC = () => {
         setTimeline([]);
         setHealth(null);
         setIncidents([]);
-        setError(err?.response?.data?.message || "Không tải được lịch sử chăm sóc.");
+        setError(err?.response?.data?.message || tr("Không tải được lịch sử chăm sóc.", "Could not load care history."));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -169,38 +173,38 @@ const FamilyHealthHistoryView: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Lịch sử theo dõi sức khỏe</h2>
-          <p className="mt-1 text-sm text-slate-500">Chọn một ngày để xem lại toàn bộ nhật ký chăm sóc, chỉ số, thuốc và sự cố của ngày đó.</p>
+          <h2 className="text-lg font-bold text-slate-900">{tr("Lịch sử theo dõi sức khỏe", "Health history")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{tr("Chọn một ngày để xem lại toàn bộ nhật ký chăm sóc, chỉ số, thuốc và sự cố của ngày đó.", "Pick a day to review its full care log, vital signs, medication and incidents.")}</p>
         </div>
         <label className="text-sm font-medium text-slate-600">
-          Khoảng thời gian
+          {tr("Khoảng thời gian", "Time range")}
           <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2">
-            <option value={7}>7 ngày gần nhất</option>
-            <option value={30}>30 ngày gần nhất</option>
-            <option value={90}>90 ngày gần nhất</option>
+            <option value={7}>{tr("7 ngày gần nhất", "Last 7 days")}</option>
+            <option value={30}>{tr("30 ngày gần nhất", "Last 30 days")}</option>
+            <option value={90}>{tr("90 ngày gần nhất", "Last 90 days")}</option>
           </select>
         </label>
       </div>
 
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
-      {loadingProfiles ? <div className="rounded-xl border bg-white p-6 text-sm text-slate-500">Đang tải hồ sơ…</div>
-        : profiles.length === 0 ? <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">Bạn chưa có hồ sơ người thân liên kết.</div>
+      {loadingProfiles ? <div className="rounded-xl border bg-white p-6 text-sm text-slate-500">{tr("Đang tải hồ sơ…", "Loading profiles…")}</div>
+        : profiles.length === 0 ? <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">{tr("Bạn chưa có hồ sơ người thân liên kết.", "You have no linked relative profiles.")}</div>
           : <>
             <section className="rounded-xl border border-slate-200 bg-white p-4">
               <label className="block max-w-md text-sm font-medium text-slate-700">
-                Người thân
+                {tr("Người thân", "Relative")}
                 <select value={selectedId ?? ""} onChange={(event) => setSelectedId(Number(event.target.value))} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
                   {profiles.map((person) => <option key={person.elderlyId} value={person.elderlyId}>{person.fullName}</option>)}
                 </select>
               </label>
-              {selected && <p className="mt-3 text-xs text-slate-500">{dayRows.length} ngày có dữ liệu trong {days} ngày gần nhất. Ghi chú nội bộ của nhân viên được ẩn.</p>}
+              {selected && <p className="mt-3 text-xs text-slate-500">{tr(`${dayRows.length} ngày có dữ liệu trong ${days} ngày gần nhất. Ghi chú nội bộ của nhân viên được ẩn.`, `${dayRows.length} day(s) with data in the last ${days} days. Staff internal notes are hidden.`)}</p>}
             </section>
 
             <div className="grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
-              <aside className="rounded-xl border border-slate-200 bg-white p-2 max-h-72 overflow-y-auto lg:max-h-[70vh]" aria-label="Danh sách ngày">
+              <aside className="rounded-xl border border-slate-200 bg-white p-2 max-h-72 overflow-y-auto lg:max-h-[70vh]" aria-label={tr("Danh sách ngày", "Day list")}>
                 {loading ? <LoadingMessage />
-                  : dayRows.length === 0 ? <EmptyMessage text="Chưa có dữ liệu chăm sóc trong khoảng thời gian này." />
+                  : dayRows.length === 0 ? <EmptyMessage text={tr("Chưa có dữ liệu chăm sóc trong khoảng thời gian này.", "No care data in this period.")} />
                     : <ul className="space-y-1">{dayRows.map((row) => {
                       const active = row.date === selectedDate;
                       return (
@@ -212,14 +216,14 @@ const FamilyHealthHistoryView: React.FC = () => {
                             className={`w-full rounded-lg px-3 py-2.5 text-left transition ${active ? "bg-teal-600 text-white" : "hover:bg-slate-50"}`}
                           >
                             <span className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-semibold capitalize">{formatShortDate(row.date)}</span>
-                              <span className={`text-xs ${active ? "text-teal-50" : "text-slate-500"}`}>{row.log?.entries.length ?? 0} ghi nhận</span>
+                              <span className="text-sm font-semibold capitalize">{formatShortDate(row.date, locale)}</span>
+                              <span className={`text-xs ${active ? "text-teal-50" : "text-slate-500"}`}>{row.log?.entries.length ?? 0} {tr("ghi nhận", "entries")}</span>
                             </span>
                             <span className={`mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] ${active ? "text-teal-50" : "text-slate-500"}`}>
-                              {row.log?.isClosed && <span>✔ Đã chốt ngày</span>}
-                              {row.log?.isMedicalDone && <span>✔ Hoàn tất y tế</span>}
-                              {row.doseCount > 0 && <span>Thuốc {row.doseCount}</span>}
-                              {row.incidentCount > 0 && <span className={active ? "" : "font-semibold text-rose-600"}>⚠ {row.incidentCount} sự cố</span>}
+                              {row.log?.isClosed && <span>✔ {tr("Đã chốt ngày", "Day closed")}</span>}
+                              {row.log?.isMedicalDone && <span>✔ {tr("Hoàn tất y tế", "Medical check completed")}</span>}
+                              {row.doseCount > 0 && <span>{tr("Thuốc", "Meds")} {row.doseCount}</span>}
+                              {row.incidentCount > 0 && <span className={active ? "" : "font-semibold text-rose-600"}>⚠ {row.incidentCount} {tr("sự cố", "incident(s)")}</span>}
                             </span>
                           </button>
                         </li>
@@ -228,71 +232,71 @@ const FamilyHealthHistoryView: React.FC = () => {
               </aside>
 
               <section className="min-w-0 space-y-4">
-                {!selectedRow ? <div className="rounded-xl border border-slate-200 bg-white p-6"><EmptyMessage text="Chọn một ngày ở danh sách bên trái." /></div>
+                {!selectedRow ? <div className="rounded-xl border border-slate-200 bg-white p-6"><EmptyMessage text={tr("Chọn một ngày ở danh sách bên trái.", "Select a day from the list on the left.")} /></div>
                   : <>
                     <div className="rounded-xl border border-slate-200 bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-base font-bold capitalize text-slate-900">{formatLongDate(selectedRow.date)}</h3>
+                        <h3 className="text-base font-bold capitalize text-slate-900">{formatLongDate(selectedRow.date, locale)}</h3>
                         <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                          {selectedRow.log?.isMedicalDone && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">Hoàn tất y tế</span>}
-                          <span className={`rounded-full px-2.5 py-1 ${selectedRow.log?.isClosed ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-600"}`}>{selectedRow.log?.isClosed ? "Đã chốt ngày" : "Chưa chốt ngày"}</span>
+                          {selectedRow.log?.isMedicalDone && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">{tr("Hoàn tất y tế", "Medical check completed")}</span>}
+                          <span className={`rounded-full px-2.5 py-1 ${selectedRow.log?.isClosed ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-600"}`}>{selectedRow.log?.isClosed ? tr("Đã chốt ngày", "Day closed") : tr("Chưa chốt ngày", "Day not closed")}</span>
                         </div>
                       </div>
                       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                        <DayStat label="Hoạt động" value={schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "—"} />
-                        <DayStat label="Ghi nhận" value={String(dayEntries.length)} />
-                        <DayStat label="Thuốc đã uống" value={dayDoses.length ? `${givenDoses}/${dayDoses.length}` : "—"} />
-                        <DayStat label="Sự cố" value={String(dayIncidents.length)} />
+                        <DayStat label={tr("Hoạt động", "Activities")} value={schedule?.packageId ? `${schedule.doneCount}/${schedule.requiredCount}` : "—"} />
+                        <DayStat label={tr("Ghi nhận", "Entries")} value={String(dayEntries.length)} />
+                        <DayStat label={tr("Thuốc đã uống", "Meds taken")} value={dayDoses.length ? `${givenDoses}/${dayDoses.length}` : "—"} />
+                        <DayStat label={tr("Sự cố", "Incidents")} value={String(dayIncidents.length)} />
                       </dl>
                     </div>
 
                     <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
-                      <SectionButton active={section === "timeline"} onClick={() => setSection("timeline")}>Nhật ký ({dayEntries.length})</SectionButton>
-                      <SectionButton active={section === "activities"} onClick={() => setSection("activities")}>Hoạt động ({schedule?.doneCount ?? 0}/{schedule?.requiredCount ?? 0})</SectionButton>
-                      <SectionButton active={section === "health"} onClick={() => setSection("health")}>Chỉ số & thuốc ({dayVitals.length + dayDoses.length})</SectionButton>
-                      <SectionButton active={section === "incidents"} onClick={() => setSection("incidents")}>Sự cố ({dayIncidents.length})</SectionButton>
+                      <SectionButton active={section === "timeline"} onClick={() => setSection("timeline")}>{tr("Nhật ký", "Care log")} ({dayEntries.length})</SectionButton>
+                      <SectionButton active={section === "activities"} onClick={() => setSection("activities")}>{tr("Hoạt động", "Activities")} ({schedule?.doneCount ?? 0}/{schedule?.requiredCount ?? 0})</SectionButton>
+                      <SectionButton active={section === "health"} onClick={() => setSection("health")}>{tr("Chỉ số & thuốc", "Vitals & medication")} ({dayVitals.length + dayDoses.length})</SectionButton>
+                      <SectionButton active={section === "incidents"} onClick={() => setSection("incidents")}>{tr("Sự cố", "Incidents")} ({dayIncidents.length})</SectionButton>
                     </div>
 
                     {section === "timeline" && <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-                      <SectionHeader title="Nhật ký chăm sóc trong ngày" subtitle={selected?.fullName} />
-                      {dayEntries.length === 0 ? <EmptyMessage text="Ngày này không có ghi nhận chăm sóc." />
+                      <SectionHeader title={tr("Nhật ký chăm sóc trong ngày", "Care log of the day")} subtitle={selected?.fullName} />
+                      {dayEntries.length === 0 ? <EmptyMessage text={tr("Ngày này không có ghi nhận chăm sóc.", "No care entries on this day.")} />
                         : <ol className="ml-1.5 space-y-4 border-l-2 border-teal-100 pl-5 sm:pl-7">{dayEntries.map((entry) => <TimelineEntry key={entry.careLogId} entry={entry} />)}</ol>}
                     </div>}
 
                     {section === "activities" && <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-                      <SectionHeader title="Hoạt động theo lịch của gói" subtitle={schedule?.packageName ? `Gói ${schedule.packageName}` : undefined} />
+                      <SectionHeader title={tr("Hoạt động theo lịch của gói", "Package scheduled activities")} subtitle={schedule?.packageName ? `${tr("Gói", "Package")} ${schedule.packageName}` : undefined} />
                       {loadingSchedule ? <LoadingMessage />
-                        : !schedule?.packageId ? <EmptyMessage text="Ngày này cụ không có gói dịch vụ còn hiệu lực nên không có lịch hoạt động." />
-                          : schedule.items.length === 0 ? <EmptyMessage text="Ngày này không có hoạt động theo lịch." />
+                        : !schedule?.packageId ? <EmptyMessage text={tr("Ngày này cụ không có gói dịch vụ còn hiệu lực nên không có lịch hoạt động.", "No active service package on this day, so there is no activity schedule.")} />
+                          : schedule.items.length === 0 ? <EmptyMessage text={tr("Ngày này không có hoạt động theo lịch.", "No scheduled activities on this day.")} />
                             : <ol className="space-y-2">{schedule.items.map((item) => (
                               <li key={item.packageActivityId} className="flex flex-wrap items-start gap-3 rounded-lg border border-slate-100 p-3">
                                 <span className="w-24 shrink-0 text-xs font-semibold text-slate-600">{item.startTime}–{item.endTime}</span>
                                 <div className="min-w-[12rem] flex-1">
                                   <p className="text-sm font-medium text-slate-800">{item.activityName}</p>
-                                  {item.purpose && <p className="mt-0.5 text-xs text-slate-500">Để: {item.purpose}</p>}
-                                  {item.note && item.status !== "Pending" && <p className="mt-1 text-xs text-slate-600">{item.status === "Skipped" ? "Lý do bỏ qua: " : ""}{item.note}</p>}
+                                  {item.purpose && <p className="mt-0.5 text-xs text-slate-500">{tr("Để", "For")}: {item.purpose}</p>}
+                                  {item.note && item.status !== "Pending" && <p className="mt-1 text-xs text-slate-600">{item.status === "Skipped" ? tr("Lý do bỏ qua: ", "Reason skipped: ") : ""}{item.note}</p>}
                                 </div>
-                                <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${scheduleStatusClass[item.status]}`}>{item.status === "Overdue" ? "Chưa ghi nhận" : STATUS_LABELS[item.status]}</span>
+                                <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${scheduleStatusClass[item.status]}`}>{item.status === "Overdue" ? tr("Chưa ghi nhận", "Not recorded") : L.schedule(item.status)}</span>
                               </li>
                             ))}</ol>}
                     </div>}
 
                     {section === "health" && <div className="grid gap-5 xl:grid-cols-2">
                       <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-                        <SectionHeader title="Các lần đo chỉ số" />
-                        {dayVitals.length === 0 ? <EmptyMessage text="Ngày này không có lần đo chỉ số." />
+                        <SectionHeader title={tr("Các lần đo chỉ số", "Vital sign readings")} />
+                        {dayVitals.length === 0 ? <EmptyMessage text={tr("Ngày này không có lần đo chỉ số.", "No vital sign readings on this day.")} />
                           : <ol className="ml-1.5 space-y-4 border-l-2 border-teal-100 pl-5 sm:pl-7">{dayVitals.map((entry) => <TimelineEntry key={entry.careLogId} entry={entry} />)}</ol>}
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-                        <SectionHeader title="Thuốc trong ngày" />
-                        {dayDoses.length === 0 ? <EmptyMessage text="Ngày này không có liều thuốc." />
+                        <SectionHeader title={tr("Thuốc trong ngày", "Medication of the day")} />
+                        {dayDoses.length === 0 ? <EmptyMessage text={tr("Ngày này không có liều thuốc.", "No medication doses on this day.")} />
                           : <div className="space-y-3">{dayDoses.map((dose) => <DoseCard key={dose.medicationRecordId} dose={dose} />)}</div>}
                       </div>
                     </div>}
 
                     {section === "incidents" && <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-                      <SectionHeader title="Sự cố trong ngày" />
-                      {dayIncidents.length === 0 ? <EmptyMessage text="Ngày này không có sự cố." />
+                      <SectionHeader title={tr("Sự cố trong ngày", "Incidents of the day")} />
+                      {dayIncidents.length === 0 ? <EmptyMessage text={tr("Ngày này không có sự cố.", "No incidents on this day.")} />
                         : <div className="space-y-3">{dayIncidents.map((incident) => <IncidentCard key={incident.incidentId} incident={incident} onViewDetail={setSelectedIncident} />)}</div>}
                     </div>}
                   </>}

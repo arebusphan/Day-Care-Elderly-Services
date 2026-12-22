@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../i18n/LanguageContext";
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import {
   DropdownMenu,
@@ -27,6 +28,7 @@ const initials = (name?: string) =>
 export function AccountMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { tr } = useLanguage();
   const [pwOpen, setPwOpen] = useState(false);
 
   return (
@@ -48,7 +50,7 @@ export function AccountMenu() {
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setPwOpen(true)}>
-            <KeyRound /> Đổi mật khẩu
+            <KeyRound /> {tr("Đổi mật khẩu", "Change password")}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
@@ -57,7 +59,7 @@ export function AccountMenu() {
               navigate("/");
             }}
           >
-            <LogOut /> Đăng xuất
+            <LogOut /> {tr("Đăng xuất", "Log out")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import { useLanguage } from "../i18n/LanguageContext";
 
 /** Chấm sao 1–5 (readOnly để chỉ hiển thị) */
 export function StarRating({
@@ -14,9 +15,10 @@ export function StarRating({
   size?: "sm" | "md" | "lg";
   label?: string;
 }) {
+  const { tr } = useLanguage();
   const cls = size === "lg" ? "size-7" : size === "sm" ? "size-3.5" : "size-5";
   return (
-    <div className="inline-flex items-center gap-0.5" role={readOnly ? "img" : "radiogroup"} aria-label={label ?? `${value} trên 5 sao`}>
+    <div className="inline-flex items-center gap-0.5" role={readOnly ? "img" : "radiogroup"} aria-label={label ?? tr(`${value} trên 5 sao`, `${value} out of 5 stars`)}>
       {[1, 2, 3, 4, 5].map((n) => {
         const on = n <= value;
         const icon = <Star className={`${cls} ${on ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />;

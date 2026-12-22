@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import overviewService, { MEMBER_STATUS_LABEL } from "../../services/overviewService";
 import type { FamilyOverview, MemberStatus } from "../../services/overviewService";
-import { formatDateVN } from "../../lib/date";
+import { useLanguage } from "../../i18n/LanguageContext";
+
+const STATUS_EN: Record<MemberStatus, string> = { Present: "At the center", Left: "Gone home", NotArrived: "Not arrived", Absent: "Absent" };
 
 const STATUS_VARIANT: Record<MemberStatus, "secondary" | "outline" | "ghost" | "destructive"> = {
   Present: "secondary",
@@ -15,10 +17,12 @@ const STATUS_VARIANT: Record<MemberStatus, "secondary" | "outline" | "ghost" | "
   NotArrived: "ghost",
   Absent: "destructive",
 };
-const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—");
 
 /** "Hôm nay của người thân": trạng thái, hoạt động mới nhất, chỉ số, thuốc, sự cố, gói */
 export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) => void }) {
+  const { tr, lang, locale } = useLanguage();
+  const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "—");
+  const formatDateVN = (d: string) => new Date(d.slice(0, 10) + "T00:00:00").toLocaleDateString(locale, { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
   const [data, setData] = useState<FamilyOverview | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,7 +32,7 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
       const res = await overviewService.familyOverview();
       if (res.data) setData(res.data);
     } catch {
-      toast.error("Không tải được tổng quan.");
+      toast.error(tr("Không tải được tổng quan.","Could not load the overview."));
     } finally {
       setLoading(false);
     }
@@ -41,18 +45,18 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
   }, []);
   useLiveRefresh(["attendance", "incidents", "health"], load);
 
-  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">{loading ? "Đang tải..." : "Chưa có dữ liệu."}</p>;
+  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">{loading ? tr("Đang tải...","Loading...") : tr("Chưa có dữ liệu.","No data yet.")}</p>;
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Hôm nay của người thân</CardTitle>
+          <CardTitle>{tr("Hôm nay của người thân","Your relatives today")}</CardTitle>
           <CardDescription>
-            {formatDateVN(data.date)} · {data.unreadNotifications} thông báo chưa đọc · tự cập nhật mỗi phút
+            {formatDateVN(data.date)} · {data.unreadNotifications} {tr("thông báo chưa đọc","unread notifications")} · {tr("tự cập nhật mỗi phút","auto-refreshes every minute")}
           </CardDescription>
           <CardAction>
-            <Button variant="outline" size="icon" onClick={load} title="Tải lại">
+            <Button variant="outline" size="icon" onClick={load} title={tr("Tải lại","Reload")}>
               {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             </Button>
           </CardAction>
@@ -60,7 +64,7 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
       </Card>
 
       {data.members.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Bạn chưa có hồ sơ người thân nào.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{tr("Bạn chưa có hồ sơ người thân nào.","You have no relative profiles yet.")}</CardContent></Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {data.members.map((m) => (
@@ -68,21 +72,21 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center gap-2">
                   {m.fullName}
-                  <Badge variant={STATUS_VARIANT[m.status]}>{MEMBER_STATUS_LABEL[m.status]}</Badge>
+                  <Badge variant={STATUS_VARIANT[m.status]}>{lang === "en" ? STATUS_EN[m.status] : MEMBER_STATUS_LABEL[m.status]}</Badge>
                 </CardTitle>
                 <CardDescription>
-                  Đến {time(m.checkInAt)} · Về {time(m.checkOutAt)}
-                  {m.pickupName && ` · Người đón: ${m.pickupName}`}
+                  {tr("Đến","In")} {time(m.checkInAt)} · {tr("Về","Out")} {time(m.checkOutAt)}
+                  {m.pickupName && ` · ${tr("Người đón","Picked up by")}: ${m.pickupName}`}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div className="flex items-start gap-2">
                   <Activity className="mt-0.5 size-4 text-emerald-600" />
                   <div>
-                    <p className="font-medium">{m.entriesToday} hoạt động được ghi nhận hôm nay</p>
+                    <p className="font-medium">{m.entriesToday} {tr("hoạt động được ghi nhận hôm nay","activities recorded today")}</p>
                     {m.latestActivity && (
                       <p className="text-xs text-muted-foreground">
-                        Mới nhất {time(m.latestActivity.recordedAt)}: {m.latestActivity.description}
+                        {tr("Mới nhất","Latest")} {time(m.latestActivity.recordedAt)}: {m.latestActivity.description}
                       </p>
                     )}
                   </div>
@@ -92,38 +96,38 @@ export function FamilyOverviewView({ onNavigate }: { onNavigate?: (tab: string) 
                   <p>
                     {m.latestVitals ? (
                       <>
-                        Chỉ số lúc {time(m.latestVitals.recordedAt)}
-                        {m.latestVitals.bloodPressure && <> · HA <b>{m.latestVitals.bloodPressure}</b></>}
-                        {m.latestVitals.bloodGlucose != null && <> · Đường huyết <b>{m.latestVitals.bloodGlucose}</b></>}
+                        {tr("Chỉ số lúc","Vitals at")} {time(m.latestVitals.recordedAt)}
+                        {m.latestVitals.bloodPressure && <> · {tr("HA","BP")} <b>{m.latestVitals.bloodPressure}</b></>}
+                        {m.latestVitals.bloodGlucose != null && <> · {tr("Đường huyết","Glucose")} <b>{m.latestVitals.bloodGlucose}</b></>}
                       </>
                     ) : (
-                      <span className="text-muted-foreground">Chưa đo chỉ số hôm nay</span>
+                      <span className="text-muted-foreground">{tr("Chưa đo chỉ số hôm nay","No vitals measured today")}</span>
                     )}
                   </p>
                 </div>
                 <div className="flex items-start gap-2">
                   <Pill className="mt-0.5 size-4 text-sky-600" />
-                  <p>Thuốc: {m.doses.given}/{m.doses.total} liều đã uống{m.doses.pending > 0 && ` · ${m.doses.pending} liều chờ`}</p>
+                  <p>{tr("Thuốc","Medication")}: {m.doses.given}/{m.doses.total} {tr("liều đã uống","doses taken")}{m.doses.pending > 0 && ` · ${m.doses.pending} ${tr("liều chờ","pending")}`}</p>
                 </div>
                 {m.openIncidents.length > 0 && (
                   <div className="flex items-start gap-2 rounded-md bg-rose-50 p-2 text-rose-800">
                     <AlertTriangle className="mt-0.5 size-4" />
-                    <p>{m.openIncidents.length} sự cố đang xử lý: {m.openIncidents.map((i) => i.incidentType).join(", ")}</p>
+                    <p>{m.openIncidents.length} {tr("sự cố đang xử lý","incident(s) being handled")}: {m.openIncidents.map((i) => i.incidentType).join(", ")}</p>
                   </div>
                 )}
                 <div className="flex items-start gap-2">
                   <Package className="mt-0.5 size-4 text-slate-500" />
                   <p className="text-xs">
                     {m.packages.length === 0
-                      ? "Chưa có gói đang hoạt động"
-                      : m.packages.map((p) => `${p.packageName}${p.endDate ? ` (đến ${new Date(p.endDate + "T00:00:00").toLocaleDateString("vi-VN")})` : ""}`).join("; ")}
-                    {m.upcomingAbsences.length > 0 && ` · Báo vắng: ${m.upcomingAbsences.map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ")}`}
+                      ? tr("Chưa có gói đang hoạt động","No active package")
+                      : m.packages.map((p) => `${p.packageName}${p.endDate ? ` (${tr("đến","until")} ${new Date(p.endDate + "T00:00:00").toLocaleDateString(locale)})` : ""}`).join("; ")}
+                    {m.upcomingAbsences.length > 0 && ` · ${tr("Báo vắng","Absences")}: ${m.upcomingAbsences.map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ")}`}
                   </p>
                 </div>
                 {onNavigate && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button variant="outline" size="sm" onClick={() => onNavigate("health_tracking")}>Xem nhật ký & sức khỏe</Button>
-                    <Button variant="outline" size="sm" onClick={() => onNavigate("attendence")}>Điểm danh / báo vắng</Button>
+                    <Button variant="outline" size="sm" onClick={() => onNavigate("health_tracking")}>{tr("Xem nhật ký & sức khỏe","View care log & health")}</Button>
+                    <Button variant="outline" size="sm" onClick={() => onNavigate("attendence")}>{tr("Điểm danh / báo vắng","Attendance / report absence")}</Button>
                   </div>
                 )}
               </CardContent>

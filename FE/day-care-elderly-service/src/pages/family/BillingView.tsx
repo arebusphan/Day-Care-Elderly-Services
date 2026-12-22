@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { billingApiService, formatCurrency, type AdditionalServiceCharge } from "../../services/billingApiService";
+import { billingApiService, formatCurrency as formatCurrencyVN, type AdditionalServiceCharge } from "../../services/billingApiService";
 import type { InvoiceRecord } from "../../types/billing";
 import { PAYMENT_METHOD_LABEL, label } from "../../lib/labels";
+import { useLanguage } from "../../i18n/LanguageContext";
+import { contentEn } from "../../i18n/contentEn";
+
+const PAYMENT_EN: Record<string,string> = { PayOS:"PayOS (QR transfer)", payOS:"PayOS (QR transfer)", BankTransfer:"Bank transfer", Cash:"Cash", VNPay:"VNPay", MoMo:"MoMo" };
+const STATUS_EN: Record<string,string> = { paid:"✓ Paid", pending:"Pending payment", refundPending:"Refund pending", partiallyRefunded:"Partially refunded", refunded:"Refunded", cancelled:"Cancelled" };
 
 const INVOICE_STATUS: Record<InvoiceRecord["status"], { label: string; className: string }> = {
   paid: { label: "✓ Đã thanh toán", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
@@ -17,6 +22,11 @@ interface BillingViewProps {
 }
 
 export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }) => {
+  const { tr, lang, locale } = useLanguage();
+  const en = lang === "en";
+  const cx = (v?: string | null) => contentEn(lang, v);
+  const statusLabel = (st: InvoiceRecord["status"]) => (en ? STATUS_EN[st] : INVOICE_STATUS[st].label);
+  const formatCurrency = (n: number) => (en ? `${new Intl.NumberFormat("en-GB").format(n)} VND` : formatCurrencyVN(n));
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [addonCharges, setAddonCharges] = useState<AdditionalServiceCharge[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -70,44 +80,45 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
     try {
       const quoteResponse = await billingApiService.getCancellationQuote(invoice.registrationId);
       if (!quoteResponse.success || !quoteResponse.data) {
-        throw new Error(quoteResponse.message || "Không tính được số tiền hoàn.");
+        throw new Error(quoteResponse.message || tr("Không tính được số tiền hoàn.","Could not calculate the refund amount."));
       }
 
       const quote = quoteResponse.data;
       const nextService = quote.nextServiceAt
-        ? new Date(quote.nextServiceAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
-        : "Không còn lượt sắp tới";
+        ? new Date(quote.nextServiceAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })
+        : tr("Không còn lượt sắp tới","No upcoming sessions");
       const cancellationDeadline = quote.cancellationDeadline
-        ? new Date(quote.cancellationDeadline).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
-        : "Không áp dụng";
+        ? new Date(quote.cancellationDeadline).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })
+        : tr("Không áp dụng","Not applicable");
       const approved = window.confirm(
-        `Hủy đăng ký ${invoice.registrationCode}?\n\nLượt tiếp theo: ${nextService}\nHạn hủy trước ít nhất 24 giờ: ${cancellationDeadline}\nPhí giữ chỗ: ${formatCurrency(quote.cancellationFeeAmount)}\nPhần đã sử dụng: ${formatCurrency(quote.usedAmount)}\nDự kiến hoàn: ${formatCurrency(quote.refundAmount)}\n\nTrung tâm sẽ chuyển khoản khoản hoàn và cập nhật trạng thái tại đây.`
+        tr(`Hủy đăng ký ${invoice.registrationCode}?\n\nLượt tiếp theo: ${nextService}\nHạn hủy trước ít nhất 24 giờ: ${cancellationDeadline}\nPhí giữ chỗ: ${formatCurrency(quote.cancellationFeeAmount)}\nPhần đã sử dụng: ${formatCurrency(quote.usedAmount)}\nDự kiến hoàn: ${formatCurrency(quote.refundAmount)}\n\nTrung tâm sẽ chuyển khoản khoản hoàn và cập nhật trạng thái tại đây.`,
+ `Cancel registration ${invoice.registrationCode}?\n\nNext session: ${nextService}\nCancel at least 24 hours ahead, deadline: ${cancellationDeadline}\nReservation fee: ${formatCurrency(quote.cancellationFeeAmount)}\nUsed portion: ${formatCurrency(quote.usedAmount)}\nEstimated refund: ${formatCurrency(quote.refundAmount)}\n\nThe center will transfer the refund and update the status here.`)
       );
       if (!approved) return;
 
       let refundDestination: { refundBankName?: string; refundAccountName?: string; refundAccountNumber?: string } = {};
       if (quote.refundAmount > 0) {
-        const refundBankName = window.prompt("Tên ngân hàng nhận tiền hoàn (ví dụ: Vietcombank):")?.trim();
+        const refundBankName = window.prompt(tr("Tên ngân hàng nhận tiền hoàn (ví dụ: Vietcombank):","Bank name for the refund (e.g. Vietcombank):"))?.trim();
         if (!refundBankName) return;
-        const refundAccountName = window.prompt("Tên chủ tài khoản nhận tiền hoàn:")?.trim();
+        const refundAccountName = window.prompt(tr("Tên chủ tài khoản nhận tiền hoàn:","Account holder name for the refund:"))?.trim();
         if (!refundAccountName) return;
-        const refundAccountNumber = window.prompt("Số tài khoản nhận tiền hoàn:")?.replace(/\s/g, "");
+        const refundAccountNumber = window.prompt(tr("Số tài khoản nhận tiền hoàn:","Account number for the refund:"))?.replace(/\s/g, "");
         if (!refundAccountNumber || !/^\d{6,34}$/.test(refundAccountNumber)) {
-          throw new Error("Số tài khoản cần có từ 6 đến 34 chữ số.");
+          throw new Error(tr("Số tài khoản cần có từ 6 đến 34 chữ số.","The account number must have 6 to 34 digits."));
         }
         refundDestination = { refundBankName, refundAccountName, refundAccountNumber };
       }
 
       const result = await billingApiService.cancelRegistration(invoice.registrationId, "", refundDestination);
       if (!result.success || !result.data) {
-        throw new Error(result.message || "Không thể hủy đăng ký.");
+        throw new Error(result.message || tr("Không thể hủy đăng ký.","Could not cancel the registration."));
       }
-      setActionMessage(`${result.data.message} Số tiền hoàn: ${formatCurrency(result.data.refundAmount)}.`);
+      setActionMessage(`${result.data.message} ${tr("Số tiền hoàn","Refund amount")}: ${formatCurrency(result.data.refundAmount)}.`);
       setSelectedInvoice(null);
       const refreshed = await billingApiService.getInvoices();
       if (refreshed.success && refreshed.data) setInvoices(refreshed.data);
     } catch (error) {
-      setActionMessage(error instanceof Error ? error.message : "Không thể xử lý yêu cầu hủy.");
+      setActionMessage(error instanceof Error ? error.message : tr("Không thể xử lý yêu cầu hủy.","Could not process the cancellation request."));
     } finally {
       setCancellingId(null);
     }
@@ -119,13 +130,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md">
-            Tài chính & chi phí
+            {tr("Tài chính & chi phí","Finance & costs")}
           </span>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
-            Hóa đơn & lịch sử giao dịch
+            {tr("Hóa đơn & lịch sử giao dịch","Invoices & transaction history")}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Quản lý phiếu thu, hóa đơn điện tử và các khoản thanh toán gói dịch vụ bán trú cho người thân.
+            {tr("Quản lý phiếu thu, hóa đơn điện tử và các khoản thanh toán gói dịch vụ bán trú cho người thân.","Manage receipts, e-invoices and day-care package payments for your relative.")}
           </p>
         </div>
 
@@ -134,7 +145,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             onClick={onNavigateToServices}
             className="px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition whitespace-nowrap self-start sm:self-auto cursor-pointer"
           >
-            + Đăng ký gói dịch vụ mới
+            {tr("+ Đăng ký gói dịch vụ mới","+ Register a new package")}
           </button>
         )}
       </div>
@@ -144,12 +155,12 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
 
       {addonCharges.length > 0 && <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 px-5 py-4">
-          <div><h3 className="font-bold text-amber-950">Chi phí dịch vụ bổ sung đã sử dụng</h3><p className="mt-1 text-xs text-amber-800">Các dịch vụ staff ghi nhận sẽ chờ thanh toán; sau khi trung tâm xác nhận đã thu, khoản phí được lưu trong lịch sử bên dưới.</p></div>
-          <div className="rounded-xl bg-white px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase text-amber-700">Còn chờ thanh toán</p><p className="font-black text-amber-950">{formatCurrency(addonCharges.filter(charge => charge.paymentStatus !== "Paid").reduce((sum, charge) => sum + charge.amount, 0))}</p></div>
+          <div><h3 className="font-bold text-amber-950">{tr("Chi phí dịch vụ bổ sung đã sử dụng","Additional services used")}</h3><p className="mt-1 text-xs text-amber-800">{tr("Các dịch vụ staff ghi nhận sẽ chờ thanh toán; sau khi trung tâm xác nhận đã thu, khoản phí được lưu trong lịch sử bên dưới.","Services recorded by staff await payment; once the center confirms collection, the charge is kept in the history below.")}</p></div>
+          <div className="rounded-xl bg-white px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase text-amber-700">{tr("Còn chờ thanh toán","Awaiting payment")}</p><p className="font-black text-amber-950">{formatCurrency(addonCharges.filter(charge => charge.paymentStatus !== "Paid").reduce((sum, charge) => sum + charge.amount, 0))}</p></div>
         </div>
         <div className="divide-y divide-slate-100">{addonCharges.map(charge => <div key={charge.careLogId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <div><p className="font-semibold text-slate-800">{charge.serviceName} <span className="font-normal text-slate-500">· {charge.elderlyName}</span></p><p className="mt-0.5 text-xs text-slate-500">Sử dụng {new Date(charge.usedAt).toLocaleString("vi-VN")}{charge.paymentStatus === "Paid" && charge.paidAt ? ` · Đã thu ${new Date(charge.paidAt).toLocaleString("vi-VN")}` : ""}{charge.paymentNote ? ` · ${charge.paymentNote}` : ""}</p></div>
-          <div className="flex items-center gap-3"><span className="font-bold text-slate-900">{formatCurrency(charge.amount)}</span><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${charge.paymentStatus === "Paid" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{charge.paymentStatus === "Paid" ? "Đã thanh toán" : "Chờ thanh toán"}</span></div>
+          <div><p className="font-semibold text-slate-800">{charge.serviceName} <span className="font-normal text-slate-500">· {charge.elderlyName}</span></p><p className="mt-0.5 text-xs text-slate-500">{tr("Sử dụng","Used")} {new Date(charge.usedAt).toLocaleString(locale)}{charge.paymentStatus === "Paid" && charge.paidAt ? ` · ${tr("Đã thu","Collected")} ${new Date(charge.paidAt).toLocaleString(locale)}` : ""}{charge.paymentNote ? ` · ${charge.paymentNote}` : ""}</p></div>
+          <div className="flex items-center gap-3"><span className="font-bold text-slate-900">{formatCurrency(charge.amount)}</span><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${charge.paymentStatus === "Paid" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{charge.paymentStatus === "Paid" ? tr("Đã thanh toán","Paid") : tr("Chờ thanh toán","Pending payment")}</span></div>
         </div>)}</div>
       </section>}
 
@@ -161,7 +172,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo mã hóa đơn, mã đăng ký, tên cụ, gói dịch vụ..."
+            placeholder={tr("Tìm theo mã hóa đơn, mã đăng ký, tên cụ, gói dịch vụ...","Search by invoice no., registration code, name, package...")}
             className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50"
           />
           <span className="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
@@ -177,7 +188,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            Tất Cả ({invoices.length})
+            {tr("Tất Cả","All")} ({invoices.length})
           </button>
           <button
             onClick={() => setStatusFilter("paid")}
@@ -187,7 +198,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             }`}
           >
-            Đã thanh toán
+            {tr("Đã thanh toán","Paid")}
           </button>
           <button
             onClick={() => setStatusFilter("pending")}
@@ -197,13 +208,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                 : "bg-amber-50 text-amber-700 hover:bg-amber-100"
             }`}
           >
-            Chờ xử lý
+            {tr("Chờ xử lý","Pending")}
           </button>
           <button
             onClick={() => setStatusFilter("refund")}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${statusFilter === "refund" ? "bg-violet-600 text-white shadow-2xs" : "bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
           >
-            Hoàn tiền
+            {tr("Hoàn tiền","Refunds")}
           </button>
         </div>
       </div>
@@ -211,12 +222,12 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
       {/* Danh sách hóa đơn */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         {isLoading ? (
-          <div className="p-12 text-center text-sm text-slate-500">Đang tải hóa đơn...</div>
+          <div className="p-12 text-center text-sm text-slate-500">{tr("Đang tải hóa đơn...","Loading invoices...")}</div>
         ) : filteredInvoices.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
-            <p className="text-base font-bold text-slate-700">Không tìm thấy hóa đơn nào</p>
+            <p className="text-base font-bold text-slate-700">{tr("Không tìm thấy hóa đơn nào","No invoices found")}</p>
             <p className="text-xs text-slate-400 mt-1">
-              Bạn chưa có giao dịch nào phù hợp với bộ lọc tìm kiếm.
+              {tr("Bạn chưa có giao dịch nào phù hợp với bộ lọc tìm kiếm.","No transactions match your search filter.")}
             </p>
           </div>
         ) : (
@@ -224,13 +235,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] font-bold">
                 <tr>
-                  <th className="py-3 px-4">Mã hóa đơn / ngày</th>
-                  <th className="py-3 px-4">Người thân thụ hưởng</th>
-                  <th className="py-3 px-4">Gói & loại phòng</th>
-                  <th className="py-3 px-4">Hình thức</th>
-                  <th className="py-3 px-4 text-right">Tổng tiền</th>
-                  <th className="py-3 px-4 text-center">Trạng thái</th>
-                  <th className="py-3 px-4 text-center">Thao tác</th>
+                  <th className="py-3 px-4">{tr("Mã hóa đơn / ngày","Invoice no. / date")}</th>
+                  <th className="py-3 px-4">{tr("Người thân thụ hưởng","Beneficiary")}</th>
+                  <th className="py-3 px-4">{tr("Gói & loại phòng","Package & room type")}</th>
+                  <th className="py-3 px-4">{tr("Hình thức","Type")}</th>
+                  <th className="py-3 px-4 text-right">{tr("Tổng tiền","Total")}</th>
+                  <th className="py-3 px-4 text-center">{tr("Trạng thái","Status")}</th>
+                  <th className="py-3 px-4 text-center">{tr("Thao tác","Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -241,7 +252,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         {inv.id}
                       </span>
                       <span className="text-[11px] text-slate-400">
-                        Mã ĐK: <b className="text-slate-600">{inv.registrationCode}</b>
+                        {tr("Mã ĐK","Reg. code")}: <b className="text-slate-600">{inv.registrationCode}</b>
                       </span>
                       <span className="text-[11px] text-slate-400 block mt-0.5">
                         {inv.createdAt}
@@ -252,27 +263,27 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                       <span className="font-bold text-slate-900 block">{inv.elderlyName}</span>
                       {inv.relationship && (
                         <span className="text-[11px] text-slate-500">
-                          Quan hệ: <b>{inv.relationship}</b>
+                          {tr("Quan hệ","Relationship")}: <b>{cx(inv.relationship)}</b>
                         </span>
                       )}
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span className="font-semibold text-slate-800 block">
-                        Gói {inv.packageName}
+                        {tr("Gói","Package")} {cx(inv.packageName)}
                       </span>
                       <span className="text-[11px] text-slate-500 block">
-                        {inv.roomTypeLabel}
+                        {cx(inv.roomTypeLabel)}
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span className="font-medium text-slate-700 block">
-                        {inv.serviceTypeLabel}
+                        {cx(inv.serviceTypeLabel)}
                       </span>
                       {inv.datesDescription && (
                         <span className="text-[11px] text-slate-400 block mt-0.5">
-                          {inv.datesDescription}
+                          {cx(inv.datesDescription)}
                         </span>
                       )}
                     </td>
@@ -282,13 +293,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         {formatCurrency(inv.totalAmount)}
                       </span>
                       <span className="text-[10px] text-slate-400 block mt-0.5">
-                        {inv.paymentMethod}
+                        {en ? (PAYMENT_EN[inv.paymentMethod] ?? cx(inv.paymentMethod)) : inv.paymentMethod}
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
                       <span className={`inline-block rounded-full border px-2.5 py-1 text-[10px] font-bold ${INVOICE_STATUS[inv.status].className}`}>
-                        {INVOICE_STATUS[inv.status].label}
+                        {statusLabel(inv.status)}
                       </span>
                     </td>
 
@@ -297,7 +308,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         onClick={() => setSelectedInvoice(inv)}
                         className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition cursor-pointer"
                       >
-                        Xem phiếu thu
+                        {tr("Xem phiếu thu","View receipt")}
                       </button>
                       {inv.canCancel && (
                         <button
@@ -306,7 +317,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                           onClick={() => void handleCancelRegistration(inv)}
                           className="ml-2 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition disabled:opacity-50"
                         >
-                          {cancellingId === inv.registrationId ? "Đang hủy…" : "Hủy / hoàn phí"}
+                          {cancellingId === inv.registrationId ? tr("Đang hủy…","Cancelling…") : tr("Hủy / hoàn phí","Cancel / refund")}
                         </button>
                       )}
                     </td>
@@ -326,7 +337,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
             <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-5 text-white flex items-center justify-between flex-shrink-0">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-200">
-                  Phiếu thu điện tử / hóa đơn dịch vụ
+                  {tr("Phiếu thu điện tử / hóa đơn dịch vụ","E-receipt / service invoice")}
                 </span>
                 <h3 className="text-xl font-black mt-0.5">
                   {selectedInvoice.id}
@@ -346,19 +357,19 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
               <div className="flex flex-col sm:flex-row justify-between items-start border-b border-slate-200 pb-4 gap-2">
                 <div>
                   <h4 className="text-base font-black text-slate-900 uppercase">
-                    Trung tâm chăm sóc người cao tuổi ban ngày
+                    {tr("Trung tâm chăm sóc người cao tuổi ban ngày","Daytime Elderly Care Center")}
                   </h4>
                   <p className="text-slate-500 mt-0.5">
-                    Địa chỉ: Số 123 Đường Hạnh Phúc, Quận Cầu Giấy, Hà Nội
+                    {tr("Địa chỉ: Số 123 Đường Hạnh Phúc, Quận Cầu Giấy, Hà Nội","Address: 123 Hanh Phuc Street, Cau Giay District, Hanoi")}
                   </p>
                   <p className="text-slate-500">Hotline: 1900 6868 | Email: contact@daycare-elderly.vn</p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <span className="text-[11px] text-slate-400 block">Số chứng từ VAT:</span>
+                  <span className="text-[11px] text-slate-400 block">{tr("Số chứng từ VAT:","VAT document no.:")}</span>
                   <span className="font-mono font-bold text-slate-800">
                     {selectedInvoice.invoiceVatNo || "VAT-2026-ONLINE"}
                   </span>
-                  <span className="text-[11px] text-slate-400 block mt-1">Ngày lập:</span>
+                  <span className="text-[11px] text-slate-400 block mt-1">{tr("Ngày lập:","Issued on:")}</span>
                   <span className="font-bold text-slate-800">{selectedInvoice.createdAt}</span>
                 </div>
               </div>
@@ -367,27 +378,27 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div>
                   <span className="text-[11px] text-slate-400 font-semibold uppercase block">
-                    Người cao tuổi thụ hưởng:
+                    {tr("Người cao tuổi thụ hưởng:","Beneficiary:")}
                   </span>
                   <span className="font-bold text-slate-900 text-sm mt-0.5 block">
                     {selectedInvoice.elderlyName}
                   </span>
                   {selectedInvoice.relationship && (
                     <span className="text-slate-500">
-                      Mối quan hệ: <b>{selectedInvoice.relationship}</b>
+                      {tr("Mối quan hệ","Relationship")}: <b>{cx(selectedInvoice.relationship)}</b>
                     </span>
                   )}
                 </div>
 
                 <div>
                   <span className="text-[11px] text-slate-400 font-semibold uppercase block">
-                    Mã đăng ký dịch vụ:
+                    {tr("Mã đăng ký dịch vụ:","Service registration code:")}
                   </span>
                   <span className="font-mono font-black text-blue-700 text-sm mt-0.5 block">
                     {selectedInvoice.registrationCode}
                   </span>
                   <span className="text-slate-500">
-                    Phương thức: <b>{label(PAYMENT_METHOD_LABEL, selectedInvoice.paymentMethod)}</b>
+                    {tr("Phương thức","Method")}: <b>{en ? (PAYMENT_EN[selectedInvoice.paymentMethod] ?? selectedInvoice.paymentMethod) : label(PAYMENT_METHOD_LABEL, selectedInvoice.paymentMethod)}</b>
                   </span>
                 </div>
               </div>
@@ -395,29 +406,29 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
               {/* Bảng kê chi phí */}
               <div>
                 <h5 className="font-bold text-slate-900 uppercase tracking-wider mb-2 text-xs">
-                  Chi tiết các khoản phí
+                  {tr("Chi tiết các khoản phí","Fee breakdown")}
                 </h5>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <table className="w-full text-left">
                     <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                       <tr>
-                        <th className="p-3">Khoản mục dịch vụ</th>
-                        <th className="p-3 text-center">Thời gian / số lượng</th>
-                        <th className="p-3 text-right">Thành tiền</th>
+                        <th className="p-3">{tr("Khoản mục dịch vụ","Service item")}</th>
+                        <th className="p-3 text-center">{tr("Thời gian / số lượng","Duration / quantity")}</th>
+                        <th className="p-3 text-right">{tr("Thành tiền","Amount")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       <tr>
                         <td className="p-3">
                           <span className="font-bold text-slate-800 block">
-                            Gói Chăm Sóc {selectedInvoice.packageName}
+                            {tr("Gói Chăm Sóc","Care package")} {cx(selectedInvoice.packageName)}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {selectedInvoice.serviceTypeLabel} ({selectedInvoice.datesDescription})
+                            {cx(selectedInvoice.serviceTypeLabel)} ({cx(selectedInvoice.datesDescription)})
                           </span>
                         </td>
                         <td className="p-3 text-center font-semibold">
-                          {selectedInvoice.totalDays} ngày
+                          {selectedInvoice.totalDays} {tr("ngày","days")}
                         </td>
                         <td className="p-3 text-right font-bold text-slate-800">
                           {formatCurrency(selectedInvoice.packagePrice)}
@@ -428,14 +439,14 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         <tr>
                           <td className="p-3">
                             <span className="font-semibold text-slate-800 block">
-                              Phụ phí hỗ trợ vận động tăng cường
+                              {tr("Phụ phí hỗ trợ vận động tăng cường","Enhanced mobility support surcharge")}
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              Chăm sóc di chuyển chuyên biệt theo tình trạng sức khỏe
+                              {tr("Chăm sóc di chuyển chuyên biệt theo tình trạng sức khỏe","Specialized mobility care based on health condition")}
                             </span>
                           </td>
                           <td className="p-3 text-center font-semibold">
-                            {selectedInvoice.totalDays} ngày
+                            {selectedInvoice.totalDays} {tr("ngày","days")}
                           </td>
                           <td className="p-3 text-right font-bold text-amber-700">
                             + {formatCurrency(selectedInvoice.supportSurcharge)}
@@ -447,14 +458,14 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                         <tr>
                           <td className="p-3">
                             <span className="font-semibold text-slate-800 block">
-                              Phụ phí khu nghỉ trưa yên tĩnh
+                              {tr("Phụ phí khu nghỉ trưa yên tĩnh","Quiet nap area surcharge")}
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              Khu nghỉ trưa yên tĩnh hơn
+                              {tr("Khu nghỉ trưa yên tĩnh hơn","A quieter nap area")}
                             </span>
                           </td>
                           <td className="p-3 text-center font-semibold">
-                            {selectedInvoice.totalDays} ngày
+                            {selectedInvoice.totalDays} {tr("ngày","days")}
                           </td>
                           <td className="p-3 text-right font-bold text-amber-700">
                             + {formatCurrency(selectedInvoice.roomSurcharge)}
@@ -472,7 +483,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                     <tfoot className="bg-slate-50 font-bold border-t-2 border-slate-200 text-sm">
                       <tr>
                         <td colSpan={2} className="p-3 text-right text-slate-800">
-                          TỔNG THANH TOÁN (ĐÃ GỒM VAT):
+                          {tr("TỔNG THANH TOÁN (ĐÃ GỒM VAT):","TOTAL PAYMENT (VAT INCLUDED):")}
                         </td>
                         <td className="p-3 text-right text-blue-700 font-black text-base">
                           {formatCurrency(selectedInvoice.totalAmount)}
@@ -485,26 +496,26 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
 
               {selectedInvoice.refundStatus !== "None" && (
                 <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm">
-                  <h5 className="font-bold text-violet-900">Hủy đăng ký & hoàn tiền</h5>
-                  <p className="mt-1 text-slate-700">Phí giữ chỗ: <b>{formatCurrency(selectedInvoice.cancellationFeeAmount)}</b></p>
-                  <p className="text-slate-700">Số tiền hoàn: <b>{formatCurrency(selectedInvoice.refundAmount)}</b></p>
-                  {selectedInvoice.refundStatus === "Pending" && <p className="mt-1 text-violet-800">Đang chờ trung tâm chuyển khoản.</p>}
-                  {selectedInvoice.refundStatus === "Completed" && <p className="mt-1 text-teal-800">Đã chuyển khoản{selectedInvoice.refundCompletedAt ? ` ngày ${selectedInvoice.refundCompletedAt}` : ""}{selectedInvoice.refundTransferReference ? ` · Mã giao dịch ${selectedInvoice.refundTransferReference}` : ""}.</p>}
-                  {selectedInvoice.refundStatus === "NoRefund" && <p className="mt-1 text-slate-600">Không còn phần phí chưa sử dụng để hoàn.</p>}
+                  <h5 className="font-bold text-violet-900">{tr("Hủy đăng ký & hoàn tiền","Cancellation & refund")}</h5>
+                  <p className="mt-1 text-slate-700">{tr("Phí giữ chỗ","Reservation fee")}: <b>{formatCurrency(selectedInvoice.cancellationFeeAmount)}</b></p>
+                  <p className="text-slate-700">{tr("Số tiền hoàn","Refund amount")}: <b>{formatCurrency(selectedInvoice.refundAmount)}</b></p>
+                  {selectedInvoice.refundStatus === "Pending" && <p className="mt-1 text-violet-800">{tr("Đang chờ trung tâm chuyển khoản.","Waiting for the center to transfer the refund.")}</p>}
+                  {selectedInvoice.refundStatus === "Completed" && <p className="mt-1 text-teal-800">{tr("Đã chuyển khoản","Transferred")}{selectedInvoice.refundCompletedAt ? ` ${tr("ngày","on")} ${selectedInvoice.refundCompletedAt}` : ""}{selectedInvoice.refundTransferReference ? ` · ${tr("Mã giao dịch","Reference")} ${selectedInvoice.refundTransferReference}` : ""}.</p>}
+                  {selectedInvoice.refundStatus === "NoRefund" && <p className="mt-1 text-slate-600">{tr("Không còn phần phí chưa sử dụng để hoàn.","No unused portion left to refund.")}</p>}
                 </div>
               )}
 
               {/* Dấu xác nhận điện tử */}
               <div className="flex justify-between items-center pt-4 border-t border-slate-100">
                 <div className="text-slate-500 text-[11px]">
-                  <p>Trạng thái: <b>{INVOICE_STATUS[selectedInvoice.status].label}</b></p>
-                  <p>Hóa đơn điện tử có giá trị pháp lý lưu trữ tại trung tâm.</p>
+                  <p>{tr("Trạng thái","Status")}: <b>{statusLabel(selectedInvoice.status)}</b></p>
+                  <p>{tr("Hóa đơn điện tử có giá trị pháp lý lưu trữ tại trung tâm.","The e-invoice is legally valid and stored at the center.")}</p>
                 </div>
                 <div className="text-center p-3 border border-emerald-300 bg-emerald-50 rounded-xl text-emerald-800">
                   <span className="text-[10px] font-bold uppercase block tracking-wider">
-                    Xác nhận ký số điện tử
+                    {tr("Xác nhận ký số điện tử","Digitally signed")}
                   </span>
-                  <span className="font-bold text-xs">TRUNG TÂM DAY CARE</span>
+                  <span className="font-bold text-xs">{tr("TRUNG TÂM DAY CARE","DAY CARE CENTER")}</span>
                   <span className="text-[10px] block text-emerald-600 mt-0.5">
                     {selectedInvoice.createdAt}
                   </span>
@@ -521,20 +532,20 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigateToServices }
                   onClick={() => void handleCancelRegistration(selectedInvoice)}
                   className="mr-auto px-4 py-2 font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition disabled:opacity-50"
                 >
-                  Hủy / xem tiền hoàn
+                  {tr("Hủy / xem tiền hoàn","Cancel / view refund")}
                 </button>
               )}
               <button
                 onClick={handlePrint}
                 className="px-4 py-2 font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer"
               >
-                In phiếu thu
+                {tr("In phiếu thu","Print receipt")}
               </button>
               <button
                 onClick={() => setSelectedInvoice(null)}
                 className="px-5 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer"
               >
-                Đóng
+                {tr("Đóng","Close")}
               </button>
             </div>
           </div>

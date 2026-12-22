@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { useLanguage } from "../i18n/LanguageContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const WEEKDAYS_EN = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const toIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const isoToVn = (iso: string) => {
@@ -49,6 +51,7 @@ function maskInput(raw: string): string {
 }
 
 export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900, maxMessage, onErrorChange, className }: Props) {
+  const { tr, lang } = useLanguage();
   const maxTime = max ? startOfDay(max).getTime() : startOfDay(new Date()).getTime();
   const maxDate = useMemo(() => new Date(maxTime), [maxTime]);
   const [text, setText] = useState(isoToVn(value));
@@ -90,17 +93,17 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
       return;
     }
     if (!d) {
-      setError("Ngày không hợp lệ, nhập theo dạng dd/mm/yyyy.");
+      setError(tr("Ngày không hợp lệ, nhập theo dạng dd/mm/yyyy.", "Invalid date, use the format dd/mm/yyyy."));
       emit("");
       return;
     }
     if (d.getFullYear() < minYear) {
-      setError(`Chỉ chọn ngày từ năm ${minYear} trở về sau.`);
+      setError(tr(`Chỉ chọn ngày từ năm ${minYear} trở về sau.`, `Only dates from ${minYear} onwards.`));
       emit("");
       return;
     }
     if (d > maxDate) {
-      setError(maxMessage ?? `Chỉ chọn ngày từ năm ${minYear} đến ${isoToVn(toIso(maxDate))}.`);
+      setError(maxMessage ?? tr(`Chỉ chọn ngày từ năm ${minYear} đến ${isoToVn(toIso(maxDate))}.`, `Only dates from ${minYear} to ${isoToVn(toIso(maxDate))}.`));
       emit("");
       return;
     }
@@ -172,31 +175,31 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
         <Popover open={open} onOpenChange={openCalendar}>
           <PopoverTrigger
             type="button"
-            aria-label="Mở lịch chọn ngày"
+            aria-label={tr("Mở lịch chọn ngày", "Open date picker")}
             className="mr-1 rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
           >
             <CalendarDays className="h-4 w-4" />
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 bg-white p-3 text-slate-800">
             <div className="flex items-center justify-between gap-1">
-              <button type="button" aria-label="Tháng trước" disabled={atStart} onClick={() => shiftMonth(-1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
+              <button type="button" aria-label={tr("Tháng trước", "Previous month")} disabled={atStart} onClick={() => shiftMonth(-1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <div className="flex gap-1">
                 <select
-                  aria-label="Tháng"
+                  aria-label={tr("Tháng", "Month")}
                   value={view.month}
                   onChange={(e) => setView((v) => clampView(v.year, Number(e.target.value)))}
                   className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs"
                 >
                   {Array.from({ length: 12 }, (_, i) => (
                     <option key={i} value={i} disabled={view.year === maxDate.getFullYear() && i > maxDate.getMonth()}>
-                      Tháng {i + 1}
+                      {tr("Tháng", "Month")} {i + 1}
                     </option>
                   ))}
                 </select>
                 <select
-                  aria-label="Năm"
+                  aria-label={tr("Năm", "Year")}
                   value={view.year}
                   onChange={(e) => setView((v) => clampView(Number(e.target.value), v.month))}
                   className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs"
@@ -206,12 +209,12 @@ export function VnDateInput({ value, onChange, id, invalid, max, minYear = 1900,
                   ))}
                 </select>
               </div>
-              <button type="button" aria-label="Tháng sau" disabled={atEnd} onClick={() => shiftMonth(1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
+              <button type="button" aria-label={tr("Tháng sau", "Next month")} disabled={atEnd} onClick={() => shiftMonth(1)} className="rounded-md p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30">
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-2 grid grid-cols-7 gap-0.5 text-center text-[11px] font-semibold text-slate-500">
-              {WEEKDAYS.map((w) => (
+              {(lang === "en" ? WEEKDAYS_EN : WEEKDAYS).map((w) => (
                 <div key={w} className="py-1">{w}</div>
               ))}
             </div>

@@ -7,12 +7,14 @@ import { Separator } from "@/components/ui/separator";
 import { onNotification } from "../services/chatHub";
 import notificationService from "../services/notificationService";
 import type { NotificationItem } from "../services/notificationService";
-import { formatDateTimeVN } from "../lib/date";
+import { useLanguage } from "../i18n/LanguageContext";
 
 /** Thông báo mới được đẩy qua SignalR; poll chỉ để dự phòng khi mất kết nối */
 const POLL_MS = 60_000;
 
 export function NotificationBell() {
+  const { tr, locale } = useLanguage();
+  const formatDateTimeVN = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
@@ -65,7 +67,7 @@ export function NotificationBell() {
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) load(); }}>
       <PopoverTrigger
         render={
-          <Button variant="ghost" size="icon" className="relative" title="Thông báo" aria-label="Thông báo" />
+          <Button variant="ghost" size="icon" className="relative" title={tr("Thông báo", "Notifications")} aria-label={tr("Thông báo", "Notifications")} />
         }
       >
         <Bell />
@@ -80,17 +82,17 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-0 p-0">
         <div className="flex items-center justify-between px-3 py-2">
-          <p className="text-sm font-semibold">Thông báo</p>
+          <p className="text-sm font-semibold">{tr("Thông báo", "Notifications")}</p>
           <Button variant="ghost" size="xs" disabled={unread === 0} onClick={markAll}>
-            <CheckCheck /> Đọc tất cả
+            <CheckCheck /> {tr("Đọc tất cả", "Mark all as read")}
           </Button>
         </div>
         <Separator />
         <div className="max-h-96 overflow-y-auto">
           {loading && items.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">Đang tải...</p>
+            <p className="py-8 text-center text-xs text-muted-foreground">{tr("Đang tải...", "Loading...")}</p>
           ) : items.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">Chưa có thông báo nào.</p>
+            <p className="py-8 text-center text-xs text-muted-foreground">{tr("Chưa có thông báo nào.", "No notifications yet.")}</p>
           ) : (
             <ul className="divide-y">
               {items.map((n) => (
