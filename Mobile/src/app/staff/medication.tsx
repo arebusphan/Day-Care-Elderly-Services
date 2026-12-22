@@ -5,7 +5,8 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { ColorFilter } from "@/components/ColorFilter";
 import { Avatar, Badge, Button, Card, colors, Empty, Loading, Notice, s, Section } from "@/components/ui";
-import { GreenHeader } from "@/components/GreenHeader";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
+import { HeroBand } from "@/components/HeroBand";
 import { timeLabel } from "@/lib/api";
 import { staffApi } from "@/lib/services";
 import { staffMoreApi } from "@/lib/services2";
@@ -51,7 +52,8 @@ export default function StaffMedication() {
   const plan = (p: ElderlyInGroup) => router.push({ pathname: "/medication/[id]", params: { id: String(p.elderlyId), name: p.fullName } });
   return (
     <>
-    <GreenHeader title="Thuốc hôm nay" sub={mine.length ? `${given}/${mine.length} liều đã uống` : undefined} />
+    <FamilyTopBar title="Thuốc hôm nay" />
+    <HeroBand title="Thuốc hôm nay" sub={mine.length ? `${given}/${mine.length} liều đã uống` : undefined} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
       <ColorFilter value={filter} onChange={setFilter} items={[
         { value: "all", label: "Tất cả", color: colors.primaryDark, soft: colors.primarySoft },

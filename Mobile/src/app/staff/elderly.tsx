@@ -7,7 +7,8 @@ import { ColorFilter } from "@/components/ColorFilter";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Sheet } from "@/components/Sheet";
 import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
-import { GreenHeader } from "@/components/GreenHeader";
+import { FamilyTopBar } from "@/components/FamilyTopBar";
+import { HeroBand } from "@/components/HeroBand";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { staffMoreApi } from "@/lib/services2";
@@ -97,14 +98,8 @@ export default function StaffHome() {
 
   return (
     <>
-      <GreenHeader top={`${weekday}, ${dmLabel(new Date())}`} title={`Chào ${firstName}`}
-        sub={people.length ? `${hereCount}/${people.length} cụ có mặt` : undefined}
-        right={(
-          <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Thông báo, ${unread} mới` : "Thông báo"} hitSlop={8} onPress={() => router.push("/notifications")}>
-            <Ionicons name="notifications-outline" size={24} color="#fff" />
-            {unread > 0 && <View style={{ position: "absolute", top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: "#fb7185" }} />}
-          </Pressable>
-        )} />
+      <FamilyTopBar unread={unread > 0} />
+      <HeroBand top={`${weekday}, ${dmLabel(new Date())}`} title={`Chào ${firstName}`} sub={people.length ? `${hereCount}/${people.length} cụ có mặt` : undefined} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         <ColorFilter value={filter} onChange={setFilter} items={[
           { value: "all", label: `Tất cả ${people.length}`, color: colors.primaryDark, soft: colors.primarySoft },

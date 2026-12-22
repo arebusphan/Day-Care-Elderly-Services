@@ -12,8 +12,7 @@ import { IncidentsTab } from "@/components/IncidentsTab";
 import { ServicesTab } from "@/components/ServicesTab";
 import { Sheet } from "@/components/Sheet";
 import { Badge, Button, Card, Chips, colors, Empty, Field, IconTile, KeyValue, Loading, Notice, s, Section } from "@/components/ui";
-import { GreenHeader, greenStackHeader } from "@/components/GreenHeader";
-import { StaffBottomBar } from "@/components/StaffBottomBar";
+import { GreenHeader } from "@/components/GreenHeader";
 import { dmLabel, timeLabel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { careTypeLabels, conditionLabels, EDITABLE_TYPES, MANUAL_TYPES, roleLabels, statusLabels } from "@/lib/labels";
@@ -221,7 +220,6 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   return (
     <>
       <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: "Chăm sóc", ...greenStackHeader }} />
         <GreenHeader safe={false} title={`Cụ ${elderName} ›`} onPressTitle={() => router.push({ pathname: "/elder/[id]", params: { id } })}
           sub={[member?.allergies ? `Dị ứng: ${member.allergies}` : null, schedule?.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", "), schedule?.packageId ? `Đã làm ${schedule.doneCount}/${schedule.requiredCount}` : null, closed ? "Đã chốt" : null].filter(Boolean).join(" · ") || "Xem hồ sơ"}
           right={(
@@ -506,7 +504,6 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
         </View>
       )}
       </View>
-      <StaffBottomBar />
 
       <Sheet
         visible={!!sheet}

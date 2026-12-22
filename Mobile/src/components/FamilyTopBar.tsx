@@ -37,7 +37,7 @@ export function FamilyTopBar({ title, unread, back }: { title?: string; unread?:
           <Ionicons name="menu" size={22} color={colors.text} />
         </Pressable>
       )}
-      {!back && <Pressable accessibilityRole="button" accessibilityLabel="Tài khoản" onPress={() => router.navigate("/family/me")}>
+      {!back && <Pressable accessibilityRole="button" accessibilityLabel="Tài khoản" onPress={() => router.navigate(user?.roles.includes("Staff") ? "/staff/me" : "/family/me")}>
         <Avatar name={user?.fullName ?? "?"} size={36} />
       </Pressable>}
     </View>

@@ -65,7 +65,7 @@ export default function MedicationPlans() {
 
   return (
     <>
-    <Stack.Screen options={{ title: name ? `Kế hoạch thuốc · Cụ ${name.split(" ").pop()}` : "Kế hoạch thuốc" }} />
+    
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} />}

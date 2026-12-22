@@ -35,6 +35,21 @@ const GROUPS: { title: string; items: Item[] }[] = [
   ] },
 ];
 
+const STAFF_GROUPS: { title: string; items: Item[] }[] = [
+  { title: "CÔNG VIỆC HÔM NAY", items: [
+    { label: "Cụ hôm nay", icon: "people-outline", go: () => router.navigate("/staff/elderly") },
+    { label: "Thuốc hôm nay", icon: "medkit-outline", go: () => router.navigate("/staff/medication") },
+  ] },
+  { title: "VẬT TƯ & LỊCH", items: [
+    { label: "Vật tư y tế", icon: "cube-outline", go: () => router.push("/supplies") },
+    { label: "Lịch & đơn nghỉ", icon: "calendar-outline", go: () => router.push("/schedule") },
+  ] },
+  { title: "TÀI KHOẢN", items: [
+    { label: "Tài khoản của tôi", icon: "person-circle-outline", go: () => router.navigate("/staff/me") },
+    { label: "Đổi mật khẩu", icon: "lock-closed-outline", go: () => router.push("/password") },
+  ] },
+];
+
 /** Ngăn menu ☰ trượt từ trái, liệt kê đủ các trang của Gia đình (thay cho 3 tab dưới) */
 export function FamilyDrawer() {
   const { user, logout } = useAuth();
@@ -45,7 +60,8 @@ export function FamilyDrawer() {
     if (!open || !user || user.roles.includes("Staff")) return;
     familyApi.elderly().then((l) => setElder(l[0] ? { id: String(l[0].elderlyId), name: l[0].fullName } : undefined)).catch(() => undefined);
   }, [open, user]);
-  if (!user || user.roles.includes("Staff")) return null;
+  if (!user) return null;
+  const groups = user.roles.includes("Staff") ? STAFF_GROUPS : GROUPS;
   const run = (it: Item) => { setOpen(false); setTimeout(() => it.go(elder), 60); };
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -56,7 +72,7 @@ export function FamilyDrawer() {
             <View><Text style={{ fontSize: 16, fontWeight: "800", color: "#2f5c48" }}>DayCare</Text><Text style={{ fontSize: 10, letterSpacing: 1, color: colors.muted }}>CHĂM SÓC BAN NGÀY</Text></View>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-            {GROUPS.map((g) => (
+            {groups.map((g) => (
               <View key={g.title}>
                 <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: "#2f5c48", paddingTop: 16, paddingBottom: 6, paddingHorizontal: 6 }}>{g.title}</Text>
                 {g.items.filter((it) => !it.needsElder || elder).map((it) => (

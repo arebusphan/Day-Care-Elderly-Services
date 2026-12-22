@@ -18,7 +18,7 @@ export default function ChangePassword() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const { renewAfterPasswordChange, user } = useAuth();
-  const isStaff = !!user?.roles.includes("Staff");
+  const isStaff = false;
 
   const submit = async () => {
     setError("");

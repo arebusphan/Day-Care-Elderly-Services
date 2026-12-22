@@ -115,7 +115,7 @@ export default function Notifications() {
 
   const unread = items?.filter((n) => !n.isRead).length ?? 0;
   const shown = (items ?? []).filter((n) => filter === "all" || groupOf(look(n)[1]) === filter);
-  const isStaff = !!user?.roles.includes("Staff");
+  const isStaff = false;
   return (
     <View style={{ flex: 1 }}>
       {!isStaff && <FamilyTopBar back title="Thông báo" />}

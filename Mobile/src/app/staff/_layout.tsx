@@ -5,7 +5,8 @@ export default function StaffTabs() {
   return (
     <RoleTabs
       role="staff"
-      overlay={<ChatBubble />}
+      hideBar
+      overlay={<ChatBubble bottom={16} />}
       tabs={[
         { name: "elderly", title: "Cụ hôm nay", icon: "people-outline", headerShown: false },
         { name: "medication", title: "Thuốc", icon: "medkit-outline", headerShown: false },

@@ -33,10 +33,7 @@ const fam = (title: string) => ({ headerShown: true, header: () => <FamilyTopBar
 function AppStatusBar() {
   const { user } = useAuth();
   const first = useSegments()[0] as string | undefined;
-  const green = user?.roles.includes("Staff")
-    ? ["staff", "care", "elder", "staff-messages", "notifications"].includes(first ?? "")
-    : !!user && ["family-elderly", "family-messages"].includes(first ?? "");
-  return <StatusBar style={green ? "light" : "dark"} />;
+  return <StatusBar style="dark" />;
 }
 
 /**
@@ -68,17 +65,17 @@ export default function RootLayout() {
         <Stack.Screen name="forgot" options={{ title: "Quên mật khẩu" }} />
         <Stack.Screen name="staff" options={{ headerShown: false }} />
         <Stack.Screen name="family" options={{ headerShown: false }} />
-        <Stack.Screen name="care/[id]" options={{ title: "Chăm sóc" }} />
+        <Stack.Screen name="care/[id]" options={fam("Chăm sóc")} />
         <Stack.Screen name="follow/[id]" options={fam("Theo dõi")} />
         <Stack.Screen name="chat/[id]" options={{ title: "Tin nhắn" }} />
-        <Stack.Screen name="medication/[id]" options={{ title: "Kế hoạch thuốc" }} />
-        <Stack.Screen name="schedule" options={{ title: "Lịch & đơn nghỉ" }} />
-        <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
-        <Stack.Screen name="elder/[id]" options={{ title: "Hồ sơ cụ", ...greenStackHeader }} />
-        <Stack.Screen name="staff-messages" options={{ title: "Tin nhắn", ...greenStackHeader }} />
+        <Stack.Screen name="medication/[id]" options={fam("Kế hoạch thuốc")} />
+        <Stack.Screen name="schedule" options={fam("Lịch & đơn nghỉ")} />
+        <Stack.Screen name="notifications" options={fam("Thông báo")} />
+        <Stack.Screen name="elder/[id]" options={fam("Hồ sơ cụ")} />
+        <Stack.Screen name="staff-messages" options={fam("Tin nhắn")} />
         <Stack.Screen name="family-elderly" options={fam("Người thân của tôi")} />
         <Stack.Screen name="family-messages" options={fam("Tin nhắn")} />
-        <Stack.Screen name="password" options={{ title: "Đổi mật khẩu" }} />
+        <Stack.Screen name="password" options={fam("Đổi mật khẩu")} />
         <Stack.Screen name="profile/[id]" options={fam("Hồ sơ người thân")} />
         <Stack.Screen name="manage/[id]" options={fam("Đón, vắng & điểm danh")} />
         <Stack.Screen name="register" options={fam("Đăng ký gói")} />
@@ -86,7 +83,7 @@ export default function RootLayout() {
         <Stack.Screen name="my-services" options={fam("Dịch vụ của tôi")} />
         <Stack.Screen name="invoices" options={fam("Hóa đơn & chi phí")} />
         <Stack.Screen name="feedback" options={fam("Đánh giá dịch vụ")} />
-        <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
+        <Stack.Screen name="supplies" options={fam("Vật tư y tế")} />
       </Stack>
       <FamilyBottomBar />
       <FamilyDrawer />
