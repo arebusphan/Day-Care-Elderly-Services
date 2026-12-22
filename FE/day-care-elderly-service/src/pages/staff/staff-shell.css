@@ -1,0 +1,36 @@
+/* Bổ sung riêng cho cổng Nhân viên (dùng chung khung fh-* của family-shell.css) */
+.fh-stats.s4 { grid-template-columns: repeat(4, 1fr); }
+.fh-stat.warn { background: #fff7ed; border-color: #fdba74; }
+.fh-stat.warn .fh-lb span { background: #ffedd5; color: #d9822b; }
+.fh-stat.warn b { color: #d9822b; }
+.fh-stat.bad { background: #fef2f2; border-color: #fca5a5; }
+.fh-stat.bad .fh-lb span { background: #fee2e2; color: #dc2626; }
+.fh-stat.bad b { color: #dc2626; }
+.fh-stat b.big { font-size: 26px; }
+
+.fs-alert { display: flex; gap: 12px; align-items: center; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; border-radius: 14px; padding: 12px 16px; margin-bottom: 20px; }
+.fs-alert button { margin-left: auto; color: #991b1b; font-weight: 700; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+
+.fs-table { width: 100%; border-collapse: collapse; }
+.fs-table th { text-align: left; font-size: 12px; color: #64748b; font-weight: 600; padding: 10px 22px; background: #f8fafc; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+.fs-table td { padding: 14px 22px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+.fs-table tr:last-child td { border-bottom: 0; }
+.fs-nm { font-weight: 600; }
+.fs-alg { color: #d9822b; font-size: 12px; display: flex; gap: 4px; align-items: center; margin-top: 3px; }
+.fs-tg { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin: 0 4px 2px 0; }
+.fs-tg.ok { background: #dcfce7; color: #166534; }
+.fs-tg.mu { background: #eef2f6; color: #64748b; }
+.fs-tg.bad { background: #fee2e2; color: #dc2626; }
+.fs-tg.in { background: #e0f2fe; color: #0369a1; }
+.fs-tg.ac { background: rgba(63, 118, 93, 0.1); color: #2f5c48; }
+.fs-go { display: inline-flex; align-items: center; gap: 6px; color: #2f5c48; font-weight: 600; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.fs-empty { padding: 28px 22px; text-align: center; color: #64748b; }
+
+.fs-dose { display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-top: 1px solid #e2e8f0; }
+.fs-dose .tm { background: #eef2f6; border-radius: 8px; padding: 6px 9px; font-weight: 700; font-size: 13px; }
+.fs-dose.late .tm { background: #fee2e2; color: #dc2626; }
+.fs-dose p { font-weight: 600; margin: 0; }
+.fs-dose small { color: #64748b; }
+.fs-dose .fs-tg { margin-left: auto; }
+.fs-side { display: grid; gap: 20px; align-content: start; }
+.fs-side .fh-qm { position: static; }
