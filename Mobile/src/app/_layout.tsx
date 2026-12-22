@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { FONTS } from "@/components/AppText";
 import { colors, Loading } from "@/components/ui";
 import { greenStackHeader } from "@/components/GreenHeader";
+import { FamilyBottomBar } from "@/components/FamilyBottomBar";
 import { FamilyDrawer } from "@/components/FamilyDrawer";
 import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { FamilyMenuProvider } from "@/lib/familyMenu";
@@ -87,6 +88,7 @@ export default function RootLayout() {
         <Stack.Screen name="feedback" options={fam("Đánh giá dịch vụ")} />
         <Stack.Screen name="supplies" options={{ title: "Vật tư y tế" }} />
       </Stack>
+      <FamilyBottomBar />
       <FamilyDrawer />
       </View>
       </FamilyMenuProvider>

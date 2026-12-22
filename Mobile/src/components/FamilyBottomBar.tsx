@@ -1,40 +1,59 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useSegments } from "expo-router";
+import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/AppText";
+import { FAMILY_GREEN } from "@/components/FamilyDrawer";
 import { colors } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { familyApi } from "@/lib/services";
 
-const TABS = [
-  { key: "home", href: "/family", title: "Tổng quan", icon: "home" },
-  { key: "packages", href: "/family/packages", title: "Dịch vụ", icon: "pricetags" },
-  { key: "me", href: "/family/me", title: "Tôi", icon: "person-circle" },
-] as const;
+type Key = "home" | "attendance" | "health" | "services";
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+const TABS: { key: Key; title: string; icon: IconName }[] = [
+  { key: "home", title: "Trang chủ", icon: "home" },
+  { key: "attendance", title: "Điểm danh", icon: "calendar" },
+  { key: "health", title: "Sức khỏe", icon: "pulse" },
+  { key: "services", title: "Dịch vụ", icon: "pricetags" },
+];
 
-/** Màn con của Gia đình → tab được tô sáng (màn chat không có thanh vì còn ô nhập tin) */
-const SCREENS: Record<string, (typeof TABS)[number]["key"]> = {
-  follow: "home", manage: "home", profile: "home", "family-messages": "home",
-  addons: "packages", "my-services": "packages", register: "packages",
-  "family-elderly": "me", invoices: "me", feedback: "me", notifications: "me", password: "me",
+/** Màn của Gia đình → mục được tô sáng (màn chat không có thanh vì còn ô nhập tin) */
+const SCREENS: Record<string, Key | null> = {
+  family: "home", manage: "attendance", follow: "health", addons: "services", "my-services": "services", register: "services",
+  profile: null, "family-elderly": null, "family-messages": null, invoices: null, feedback: null, notifications: null, password: null,
 };
 
-/** Thanh dưới cho màn mở đè lên tab, giống thanh tab của Gia đình */
+/** Thanh tab dưới của Gia đình: Trang chủ, Điểm danh, Sức khỏe, Dịch vụ (các trang còn lại nằm trong menu ☰) */
 export function FamilyBottomBar() {
   const { user } = useAuth();
-  const first = useSegments()[0] as string | undefined;
+  const segments = useSegments() as string[];
+  const first = segments[0];
   const { bottom } = useSafeAreaInsets();
-  const active = first ? SCREENS[first] : undefined;
-  if (!active || !user || user.roles.includes("Staff")) return null;
+  const [elder, setElder] = useState<{ id: string; name: string } | undefined>();
+  const isFamily = !!user && !user.roles.includes("Staff");
+  useEffect(() => {
+    if (!isFamily) return;
+    familyApi.elderly().then((l) => setElder(l[0] ? { id: String(l[0].elderlyId), name: l[0].fullName } : undefined)).catch(() => undefined);
+  }, [isFamily]);
+  if (!isFamily || !first || !(first in SCREENS)) return null;
+  const active: Key | null = first === "family" ? (segments[1] === "packages" ? "services" : segments[1] === "me" ? null : "home") : SCREENS[first];
+  const go = (k: Key) => {
+    if (k === "home") router.dismissTo("/family");
+    else if (k === "services") router.dismissTo("/family/packages");
+    else if (!elder) router.push("/family-elderly");
+    else if (k === "attendance") router.push({ pathname: "/manage/[id]", params: { id: elder.id, name: elder.name } });
+    else router.push({ pathname: "/follow/[id]", params: { id: elder.id, name: elder.name, tab: "vitals" } });
+  };
   return (
-    <View style={{ flexDirection: "row", backgroundColor: "#fff", borderTopWidth: 1, borderColor: colors.line, height: 66 + (Platform.OS === "ios" ? 12 : bottom), paddingTop: 8 }}>
+    <View style={{ flexDirection: "row", backgroundColor: "#fff", borderTopWidth: 1, borderColor: colors.line, height: 62 + (Platform.OS === "ios" ? 12 : bottom), paddingTop: 8 }}>
       {TABS.map((t) => {
         const on = t.key === active;
-        const color = on ? colors.primary : colors.faint;
+        const color = on ? FAMILY_GREEN : colors.faint;
         return (
-          <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.title} accessibilityState={{ selected: on }} onPress={() => router.dismissTo(t.href)} style={{ flex: 1, alignItems: "center" }}>
-            <View style={{ position: "absolute", top: -8, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: on ? colors.primary : "transparent" }} />
-            <Ionicons name={on ? t.icon : `${t.icon}-outline`} color={color} size={23} style={{ marginBottom: 4 }} />
+          <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.title} accessibilityState={{ selected: on }} onPress={() => go(t.key)} style={{ flex: 1, alignItems: "center" }}>
+            <View style={{ position: "absolute", top: -8, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: on ? FAMILY_GREEN : "transparent" }} />
+            <Ionicons name={on ? t.icon : (`${t.icon}-outline` as IconName)} color={color} size={23} style={{ marginBottom: 3 }} />
             <Text style={{ fontSize: 11, fontWeight: "600", color }}>{t.title}</Text>
           </Pressable>
         );
