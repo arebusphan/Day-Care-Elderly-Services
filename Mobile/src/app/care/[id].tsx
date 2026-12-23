@@ -104,6 +104,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   };
 
   const closed = !!day?.isClosed;
+  const readOnly = day?.canWrite === false;
+  const locked = closed || readOnly; // không ghi được care log; liều thuốc vẫn theo quyền riêng
   const vitalsToday = (day?.entries ?? []).filter((e) => e.careType === "VITALS").reverse();
   const journal = (day?.entries ?? []).filter((e) => e.careType !== "ADDON").reverse();
 
@@ -222,7 +224,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
       <View style={{ flex: 1 }}>
         <GreenHeader safe={false} title={`Cụ ${elderName} ›`} onPressTitle={() => router.push({ pathname: "/elder/[id]", params: { id } })}
           sub={[member?.allergies ? `Dị ứng: ${member.allergies}` : null, schedule?.chronicConditions.map((c) => conditionLabels[c] ?? c).join(", "), schedule?.packageId ? `Đã làm ${schedule.doneCount}/${schedule.requiredCount}` : null, closed ? "Đã chốt" : null].filter(Boolean).join(" · ") || "Xem hồ sơ"}
-          right={(
+          right={readOnly ? undefined : (
             <Pressable accessibilityRole="button" accessibilityLabel="Chốt ngày" onPress={() => { setError(""); setNotice(""); setShowClose(true); }}
               style={[s.row, { gap: 5, borderWidth: 1, borderColor: "#fff", borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 }]}>
               <Ionicons name={closed ? "lock-closed" : "lock-open-outline"} size={14} color="#fff" />
@@ -251,13 +253,14 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
         {!!error && <Notice text={error} tone="error" />}
         {!!notice && <Notice text={notice} tone={notice.includes("Cảnh báo") || notice.includes("lỗi") ? "warn" : "ok"} />}
         {closed && tab !== "incidents" && <Notice tone="info" icon="lock-closed-outline" text="Care log hôm nay đã chốt, không ghi thêm được." />}
+        {readOnly && tab !== "incidents" && <Notice tone="info" icon="eye-outline" text="Cụ không thuộc nhóm bạn phụ trách hôm nay — chỉ xem." />}
         {loading ? <Loading /> : (
           <>
             {tab === "schedule" && (!schedule?.packageId ? <Empty text="Cụ chưa có gói dịch vụ còn hiệu lực nên chưa có lịch." /> : schedule.items.length === 0 ? <Empty text="Hôm nay không có hoạt động theo lịch." /> : (
               <>
                 <Text style={[s.muted, { marginBottom: 10 }]}>Gói {schedule.packageName} · đã làm {schedule.doneCount}/{schedule.requiredCount}{schedule.skippedCount ? ` · bỏ qua ${schedule.skippedCount}` : ""}</Text>
                 {schedule.items.map((item) => {
-                  const due = !closed && (item.status === "Pending" || item.status === "Overdue");
+                  const due = !locked && (item.status === "Pending" || item.status === "Overdue");
                   const now = due && item === nextItem;
                   const late = item.status === "Overdue";
                   const sub = item.status === "Done" ? `Đã ghi${item.staffName ? ` · ${item.staffName}` : ""}`
@@ -299,10 +302,10 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
             {tab === "journal" && (
               <>
-                {!closed && <Accordion icon="create-outline" title="Ghi chú & ảnh" sub={`${journal.length} ghi nhận hôm nay`} open={section === "note"} onPress={() => setSection(section === "note" ? null : "note")} />}
+                {!locked && <Accordion icon="create-outline" title="Ghi chú & ảnh" sub={`${journal.length} ghi nhận hôm nay`} open={section === "note"} onPress={() => setSection(section === "note" ? null : "note")} />}
                 {section === "note" && (
                   <>
-                {!closed && (
+                {!locked && (
                   <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Thêm ghi nhận</Text>
                     {link && link.careType !== "VITALS" && (
@@ -355,7 +358,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                 <Accordion icon="heart-outline" title="Chỉ số sức khỏe" sub={vitalsToday.length ? `Đã đo ${vitalsToday.length} lần${outOfRange ? ` · ${outOfRange} vượt ngưỡng` : ""}` : "Chưa đo hôm nay"} open={section === "health"} onPress={() => setSection(section === "health" ? null : "health")} />
                 {section === "health" && (
                   <>
-                {!closed && (
+                {!locked && (
                   <Card style={{ padding: 12, marginBottom: 8 }}>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>Đo chỉ số</Text>
                     <Text style={[s.muted, { marginTop: 2, marginBottom: 8 }]}>Vượt ngưỡng sẽ tự tạo cảnh báo và báo cho gia đình.</Text>
@@ -399,7 +402,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                   </>
                 )}
                 <Accordion icon="receipt-outline" title="Dịch vụ thêm" sub="Đánh dấu đã dùng, thu tiền" open={section === "services"} onPress={() => setSection(section === "services" ? null : "services")} />
-                {section === "services" && <ServicesTab elderlyId={elderlyId} closed={closed} onChanged={() => void load()} />}
+                {section === "services" && <ServicesTab elderlyId={elderlyId} closed={locked} onChanged={() => void load()} />}
                 <Section title="Lịch sử trong ngày" />
                 {journal.length === 0 ? <Empty text="Chưa có ghi nhận." /> : journal.map((entry) =>
                   editing?.id === entry.careLogId ? (
@@ -417,8 +420,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     </Card>
                   ) : (
                     <EntryCard key={entry.careLogId} entry={entry} onOpenPhoto={openPhoto}
-                      onDeleteMedia={!closed && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
-                      action={!closed && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
+                      onDeleteMedia={!locked && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
+                      action={!locked && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
                         ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
                         : undefined} />
                   ))}
@@ -491,7 +494,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                   </>
                 )}
 
-                {closed ? <Notice tone="info" icon="lock-closed-outline" text={`Care log hôm nay đã chốt${day?.closedBy ? ` bởi ${day.closedBy}` : ""}. Gia đình đã nhận nhật ký ngày.`} /> : (
+                {readOnly ? null : closed ? <Notice tone="info" icon="lock-closed-outline" text={`Care log hôm nay đã chốt${day?.closedBy ? ` bởi ${day.closedBy}` : ""}. Gia đình đã nhận nhật ký ngày.`} /> : (
                   <>
                     <View style={{ height: 8 }} />
                     <Notice tone="warn" text="Sau khi chốt, care log hôm nay không ghi thêm được. Gia đình sẽ nhận nhật ký ngày." />

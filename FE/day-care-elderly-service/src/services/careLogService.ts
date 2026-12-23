@@ -44,6 +44,7 @@ export interface CareLogDay {
   isMedicalDone: boolean;
   medicalDoneAt: string | null;
   isClosed: boolean;
+  canWrite?: boolean;
   closedAt: string | null;
   closedBy: string | null;
   entries: CareLogEntry[];
@@ -77,6 +78,7 @@ export interface StaffElderlyToday {
   lastRecordedAt: string | null;
   isMedicalDone: boolean;
   isClosed: boolean;
+  canWrite?: boolean;
 }
 
 export interface CreateCareLogEntry {

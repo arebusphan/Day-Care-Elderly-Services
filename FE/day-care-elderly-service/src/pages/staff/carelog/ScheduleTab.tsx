@@ -30,7 +30,7 @@ export default function ScheduleTab({ c }: { c: CareLogContext }) {
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusClass[item.status]}`}>{STATUS_LABELS[item.status]}</span>
-      {isToday && !selected.isClosed && (item.status === "Pending" || item.status === "Overdue") && <>
+      {isToday && !selected.isClosed && selected.canWrite !== false && (item.status === "Pending" || item.status === "Overdue") && <>
       <button type="button" disabled={saving} onClick={() => startRecording(item)} className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40">Ghi</button>
       <button type="button" disabled={saving} onClick={() => { setResolveNote(""); setDialog({ kind: "skip", item }); }} className="rounded-lg border px-2.5 py-1 text-xs">Bỏ qua</button>
       </>}

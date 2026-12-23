@@ -15,6 +15,14 @@ public static class StaffScope
 
     public static async Task<HashSet<int>> GetAssignedElderlyIdsAsync(AppDbContext context, int staffId, DateOnly date)
     {
+        // Nghỉ (kể cả đột xuất) thì không còn phụ trách cụ nào trong ngày
+        var off = await context.StaffSchedules.AnyAsync(x => x.StaffId == staffId && x.WorkDate == date
+            && (!x.IsWorking || x.Availability == "Off" || x.Availability == "Leave"));
+        if (off)
+        {
+            return new HashSet<int>();
+        }
+
         var planIds = await context.DailySchedulePlans
             .Where(p => p.PlanDate == date && ActivePlanStatuses.Contains(p.Status))
             .Select(p => p.PlanId)

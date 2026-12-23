@@ -43,6 +43,7 @@ const STAFF_GROUPS: { title: string; items: Item[] }[] = [
   { title: "VẬT TƯ & LỊCH", items: [
     { label: "Vật tư y tế", icon: "cube-outline", go: () => router.push("/supplies") },
     { label: "Lịch & đơn nghỉ", icon: "calendar-outline", go: () => router.push("/schedule") },
+    { label: "Nghỉ đột xuất", icon: "person-remove-outline", go: () => router.push("/cover") },
   ] },
   { title: "TÀI KHOẢN", items: [
     { label: "Tài khoản của tôi", icon: "person-circle-outline", go: () => router.navigate("/staff/me") },

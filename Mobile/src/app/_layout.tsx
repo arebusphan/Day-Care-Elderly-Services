@@ -84,6 +84,7 @@ export default function RootLayout() {
         <Stack.Screen name="invoices" options={fam("Hóa đơn & chi phí")} />
         <Stack.Screen name="feedback" options={fam("Đánh giá dịch vụ")} />
         <Stack.Screen name="supplies" options={fam("Vật tư y tế")} />
+        <Stack.Screen name="cover" options={fam("Nghỉ đột xuất")} />
       </Stack>
       <FamilyBottomBar />
       <FamilyDrawer />

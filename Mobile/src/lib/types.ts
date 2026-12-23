@@ -31,6 +31,7 @@ export interface CareLogDay {
   date: string;
   isMedicalDone: boolean;
   isClosed: boolean;
+  canWrite?: boolean;
   closedBy: string | null;
   entries: CareLogEntry[];
 }

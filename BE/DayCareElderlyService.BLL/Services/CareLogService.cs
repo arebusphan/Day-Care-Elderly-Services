@@ -76,6 +76,7 @@ public class CareLogService : ICareLogService
             .Select(c => new { c.ElderlyId, c.CareType, c.RecordedAt })
             .ToListAsync();
 
+        var writable = await GetAssignedElderlyIdsAsync(staff);
         var result = attendances
             .GroupBy(a => a.ElderlyId)
             .Select(g =>
@@ -85,6 +86,7 @@ public class CareLogService : ICareLogService
                 return new StaffElderlyTodayDto
                 {
                     ElderlyId = g.Key,
+                    CanWrite = writable == null || writable.Contains(g.Key),
                     FullName = attendance.Elderly.FullName,
                     DateOfBirth = attendance.Elderly.DateOfBirth,
                     Gender = attendance.Elderly.Gender,
@@ -125,6 +127,8 @@ public class CareLogService : ICareLogService
         }
 
         var day = await CareLogShared.BuildDayAsync(_context, elderly, date ?? VietnamTime.Today, includeInternal: true);
+        var writableForDay = await GetAssignedElderlyIdsAsync(staff);
+        day.CanWrite = writableForDay == null || writableForDay.Contains(elderlyId);
         return ApiResponse<CareLogDayDto>.Ok(day, "Lấy care log thành công.");
     }
 

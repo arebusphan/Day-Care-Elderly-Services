@@ -23,6 +23,7 @@ import CenterOverviewView from "./CenterOverviewView";
 import CenterReportsView from "./CenterReportsView";
 import MessagesView from "../../components/MessagesView";
 import StaffRequestsView from "./StaffRequestsView";
+import StaffCoverView from "../staff/StaffCoverView";
 import CenterRefundsView from "./CenterRefundsView";
 import CenterFinanceReportView from "./CenterFinanceReportView";
 import { LanguageProvider, useLanguage } from "../../i18n/LanguageContext";
@@ -47,6 +48,7 @@ const NAV: NavGroup[] = [
   { vi: "NHÂN SỰ", en: "STAFF", items: [
     { id: "staff-list", icon: UserCheck, vi: "Quản lý nhân viên", en: "Staff management" },
     { id: "staff-requests", icon: FileText, vi: "Duyệt đơn nghỉ / đổi ca", en: "Leave / shift-swap requests" },
+    { id: "staff-cover", icon: FileText, vi: "Nghỉ đột xuất", en: "Sudden absence" },
   ] },
   { vi: "NGƯỜI CAO TUỔI", en: "ELDERLY", items: [
     { id: "elderly-list", icon: Users2, vi: "Danh sách người cao tuổi", en: "Elderly list" },
@@ -129,6 +131,8 @@ const CenterDashboardInner: React.FC = () => {
           <div>
             {activeTab === "overview" ? (
               <CenterOverviewView onNavigate={setActiveTab} />
+            ) : activeTab === "staff-cover" ? (
+              <StaffCoverView />
             ) : activeTab === "staff-requests" ? (
               <StaffRequestsView />
             ) : activeTab === "messages" ? (

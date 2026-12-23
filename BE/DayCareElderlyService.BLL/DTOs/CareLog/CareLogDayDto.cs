@@ -8,6 +8,8 @@ public class CareLogDayDto
     public int ElderlyId { get; set; }
     public string ElderlyName { get; set; } = string.Empty;
     public DateOnly Date { get; set; }
+    /// <summary>Người đang xem được phân công cụ này hôm nay (false = chỉ xem).</summary>
+    public bool CanWrite { get; set; }
     public bool IsMedicalDone { get; set; }
     public DateTime? MedicalDoneAt { get; set; }
     public bool IsClosed { get; set; }

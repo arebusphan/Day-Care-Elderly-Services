@@ -10,7 +10,7 @@ export default function ElderlyHeader({ c }: { c: CareLogContext }) {
   if (!selected) return null;
 
   const conditions = (schedule?.chronicConditions ?? []).map((code) => CONDITION_LABELS[code] ?? code);
-  const canAct = isToday && !selected.isClosed;
+  const canAct = isToday && !selected.isClosed && selected.canWrite !== false;
 
   return (
     <section aria-label="Hồ sơ người cao tuổi" className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
@@ -49,6 +49,8 @@ export default function ElderlyHeader({ c }: { c: CareLogContext }) {
           {conditions.map((text) => <span key={text} className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Bệnh nền: {text}</span>)}
         </div>
       )}
+
+      {selected.canWrite === false && <p className="mt-2 text-xs text-amber-700">Cụ không thuộc nhóm bạn phụ trách hôm nay — chỉ xem.</p>}
 
       {selected.isClosed && isToday
         ? <p className="mt-2 text-xs text-slate-500">Nhật ký hôm nay đã chốt — không ghi thêm được.</p>

@@ -6,7 +6,7 @@ export default function VitalsTab({ c }: { c: CareLogContext }) {
   const { activeSection, linkActivity, setLinkActivity, handleVitals, saving, selectedId, date, vitalsToday } = c;
   return (
     <>
-      <section className={`rounded-xl border border-t-4 border-slate-200 !border-t-pink-500 bg-white p-4 ${activeSection === "health" ? "" : "hidden"}`}>
+      <section className={`rounded-xl border border-t-4 border-slate-200 !border-t-pink-500 bg-white p-4 ${activeSection === "health" && c.selected?.canWrite !== false ? "" : "hidden"}`}>
       <div className="-mx-4 -mt-4 mb-1 rounded-t-lg bg-pink-50 px-4 py-3"><h3 className="font-semibold text-pink-900">Đo chỉ số sức khỏe</h3><p className="mt-1 text-xs text-slate-500">Chỉ số vượt ngưỡng sẽ tự tạo cảnh báo và thông báo cho gia đình.</p></div>
       {linkActivity?.careType === "VITALS" && <p className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">Đang ghi cho hoạt động trong lịch: <b>{linkActivity.startTime} {linkActivity.activityName}</b><button type="button" onClick={() => setLinkActivity(null)} className="underline">Bỏ gắn</button></p>}
       <form onSubmit={handleVitals} className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

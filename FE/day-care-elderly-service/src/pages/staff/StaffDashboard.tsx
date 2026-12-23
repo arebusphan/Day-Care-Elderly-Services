@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import {
   CalendarCheck, CalendarDays, History, House, LayoutDashboard, Maximize, MessageCircle, NotebookPen,
   Package, Pill, Receipt, Siren, Sun, Users,
-  Menu,
+  Menu, UserRoundX,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import NotificationBell from "../../components/NotificationBell";
@@ -17,6 +17,7 @@ import MedicationDoseHistoryView from "./MedicationDoseHistoryView";
 import StaffOverviewView from "./StaffOverviewView";
 import MessagesView from "../../components/MessagesView";
 import MyScheduleView from "./MyScheduleView";
+import StaffCoverView from "./StaffCoverView";
 import IncidentReportsView from "../center/IncidentReportsView";
 import MedicalSuppliesView from "../center/MedicalSuppliesView";
 import { LanguageProvider, useLanguage } from "../../i18n/LanguageContext";
@@ -51,6 +52,7 @@ const NAV: NavGroup[] = [
   ] },
   { vi: "CÁ NHÂN", en: "PERSONAL", items: [
     { id: "my_schedule", icon: CalendarDays, vi: "Lịch & đơn nghỉ", en: "Schedule & leave" },
+    { id: "cover", icon: UserRoundX, vi: "Nghỉ đột xuất", en: "Sudden absence" },
   ] },
 ];
 const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
@@ -121,6 +123,8 @@ const StaffDashboardInner: React.FC = () => {
               <MedicalSuppliesView />
             ) : activeTab === "my_schedule" ? (
               <MyScheduleView />
+            ) : activeTab === "cover" ? (
+              <StaffCoverView />
             ) : activeTab === "messages" ? (
               <MessagesView mode="center" />
             ) : activeTab === "medication" ? (

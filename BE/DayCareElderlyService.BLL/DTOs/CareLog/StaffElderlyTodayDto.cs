@@ -15,6 +15,8 @@ public class StaffElderlyTodayDto
     public DateTime? CheckOutAt { get; set; }
     public int EntryCount { get; set; }
     public DateTime? LastRecordedAt { get; set; }
+    /// <summary>Người đang xem được phân công cụ này hôm nay (false = chỉ xem).</summary>
+    public bool CanWrite { get; set; }
     public bool IsMedicalDone { get; set; }
     public bool IsClosed { get; set; }
 }
