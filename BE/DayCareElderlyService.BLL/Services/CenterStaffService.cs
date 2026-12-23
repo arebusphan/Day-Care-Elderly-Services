@@ -114,6 +114,12 @@ public class CenterStaffService : ICenterStaffService
             return ApiResponse<CenterStaffDto>.Fail("Email đã được sử dụng trong hệ thống.");
         }
 
+        var positionError = await StaffAccess.ValidatePositionAsync(_context, dto.Position, null);
+        if (positionError != null)
+        {
+            return ApiResponse<CenterStaffDto>.Fail(positionError);
+        }
+
         var staffRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleName == "Staff");
         if (staffRole == null)
         {
@@ -214,6 +220,16 @@ public class CenterStaffService : ICenterStaffService
         if (user == null)
         {
             return ApiResponse<bool>.Fail("Không tìm thấy thông tin nhân viên.");
+        }
+
+        if (!user.IsActive)
+        {
+            var position = await _context.StaffProfiles.Where(p => p.UserId == staffUserId).Select(p => p.Position).FirstOrDefaultAsync();
+            if (StaffTitles.IsHead(position))
+            {
+                var positionError = await StaffAccess.ValidatePositionAsync(_context, position, staffUserId);
+                if (positionError != null) return ApiResponse<bool>.Fail(positionError);
+            }
         }
 
         user.IsActive = !user.IsActive;

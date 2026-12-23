@@ -64,7 +64,7 @@ public class CareLogService : ICareLogService
             .ToListAsync();
 
         // BR-33 / SR-39: staff chỉ thấy cụ được phân cho mình trong kế hoạch hôm nay
-        var assigned = await GetAssignedElderlyIdsAsync(staff);
+        var assigned = await GetVisibleElderlyIdsAsync(staff);
         if (assigned != null)
         {
             attendances = attendances.Where(a => assigned.Contains(a.ElderlyId)).ToList();
@@ -118,7 +118,7 @@ public class CareLogService : ICareLogService
             return ApiResponse<CareLogDayDto>.Fail("Không tìm thấy người cao tuổi trong trung tâm của bạn.");
         }
 
-        var assignedForView = await GetAssignedElderlyIdsAsync(staff);
+        var assignedForView = await GetVisibleElderlyIdsAsync(staff);
         if (assignedForView != null && !assignedForView.Contains(elderlyId))
         {
             return ApiResponse<CareLogDayDto>.Fail(NotAssignedMessage);
@@ -446,7 +446,7 @@ public class CareLogService : ICareLogService
             return (null, "Không tìm thấy người cao tuổi trong trung tâm của bạn.");
         }
 
-        var assigned = await GetAssignedElderlyIdsAsync(staff);
+        var assigned = await GetVisibleElderlyIdsAsync(staff);
         return assigned != null && !assigned.Contains(elderlyId) ? (null, NotAssignedMessage) : (elderly, null);
     }
 
@@ -890,7 +890,7 @@ public class CareLogService : ICareLogService
             .Where(r => r.ScheduledAt >= from && r.ScheduledAt < to);
 
         // BR-33: chỉ liều thuốc của các cụ được phân cho staff hôm nay
-        var assignedDoses = await GetAssignedElderlyIdsAsync(staff);
+        var assignedDoses = await GetVisibleElderlyIdsAsync(staff);
         if (assignedDoses != null)
         {
             query = query.Where(r => assignedDoses.Contains(r.MedicationPlan.ElderlyId));
@@ -933,7 +933,7 @@ public class CareLogService : ICareLogService
             return ApiResponse<DoseDto>.Fail("Không tìm thấy liều thuốc.");
         }
 
-        var (staff, elderly, error) = await GetWritableAsync(userId, record.MedicationPlan.ElderlyId);
+        var (staff, elderly, error) = await GetWritableAsync(userId, record.MedicationPlan.ElderlyId, forDose: true);
         if (error != null)
         {
             return ApiResponse<DoseDto>.Fail(error);
@@ -1240,7 +1240,7 @@ public class CareLogService : ICareLogService
     /// <summary>
     /// Kiểm tra trước khi ghi: là staff và cụ đã check-in hôm nay
     /// </summary>
-    private async Task<(User? Staff, ElderlyMember? Elderly, string? Error)> GetWritableAsync(int userId, int elderlyId)
+    private async Task<(User? Staff, ElderlyMember? Elderly, string? Error)> GetWritableAsync(int userId, int elderlyId, bool forDose = false)
     {
         var staff = await GetStaffAsync(userId);
         if (staff == null)
@@ -1263,7 +1263,7 @@ public class CareLogService : ICareLogService
         }
 
         // BR-33 / SR-39 (SDD 3.4): chỉ staff được phân công cụ này hôm nay mới được ghi
-        var assigned = await GetAssignedElderlyIdsAsync(staff);
+        var assigned = forDose ? await GetVisibleElderlyIdsAsync(staff) : await GetAssignedElderlyIdsAsync(staff);
         if (assigned != null && !assigned.Contains(elderlyId))
         {
             return (staff, elderly, NotAssignedMessage);
@@ -1359,6 +1359,12 @@ public class CareLogService : ICareLogService
         "Không tìm thấy người cao tuổi." => ErrorCodes.NotFound,         // → 404
         _ => ErrorCodes.BusinessRule                                     // chưa check-in, đã chốt... → 400
     };
+
+    /// <summary>Phạm vi XEM và ghi thuốc: Admin, Điều dưỡng trưởng, Bác sĩ trưởng không giới hạn.</summary>
+    private async Task<HashSet<int>?> GetVisibleElderlyIdsAsync(User staff) =>
+        (await StaffAccess.LoadAsync(_context, staff.UserId)).SeesAllElderly
+            ? null
+            : await GetAssignedElderlyIdsAsync(staff);
 
     /// <summary>
     /// BR-33: id các cụ được phân cho staff trong kế hoạch HÔM NAY đã công bố/xác nhận

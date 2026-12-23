@@ -65,6 +65,7 @@ import IncidentDefinitionsPanel from "./IncidentDefinitionsPanel";
 import EmergencyTransferSlipModal from "./EmergencyTransferSlipModal";
 import { StatCard } from "../../components/StatCard";
 import { formatDateTimeVN } from "../../lib/date";
+import { useStaffPermissions } from "../../services/useStaffPermissions";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
@@ -148,6 +149,8 @@ export function IncidentReportsView() {
   const [saving, setSaving] = useState(false);
 
   const [toDelete, setToDelete] = useState<IncidentReport | null>(null);
+  // Staff thường và Bác sĩ trưởng không được xóa; Quản lý (không có permissions) vẫn được
+  const canDelete = useStaffPermissions()?.canDeleteIncident ?? true;
 
   const loadDefinitions = useCallback(async () => {
     try {
@@ -638,15 +641,17 @@ export function IncidentReportsView() {
                             <Button variant="ghost" size="icon" title="Chi tiết, quyết định Y tế & vật tư" onClick={() => openDetail(i)}>
                               <Eye />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={i.isSupplyConfirmed ? "Đã xác nhận vật tư — không thể xóa" : "Xóa"}
-                              disabled={i.isSupplyConfirmed}
-                              onClick={() => setToDelete(i)}
-                            >
-                              <Trash2 className="text-destructive" />
-                            </Button>
+                            {canDelete && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title={i.isSupplyConfirmed ? "Đã xác nhận vật tư — không thể xóa" : "Xóa"}
+                                disabled={i.isSupplyConfirmed}
+                                onClick={() => setToDelete(i)}
+                              >
+                                <Trash2 className="text-destructive" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>

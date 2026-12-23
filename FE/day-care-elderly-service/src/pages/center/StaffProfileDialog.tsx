@@ -1,3 +1,4 @@
+import { STAFF_POSITIONS } from "../../lib/staffPositions";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, UserCog } from "lucide-react";
@@ -95,17 +96,17 @@ export function StaffProfileDialog({ userId, onClose, onSaved }: Props) {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sp-position">Chức vụ</Label>
-                <Input
+                <select
                   id="sp-position"
-                  list="staff-position-presets"
-                  placeholder="Bác sĩ, Điều dưỡng, Hộ lý..."
-                  value={form.position}
+                  value={STAFF_POSITIONS.includes(form.position) ? form.position : ""}
                   onChange={(e) => setForm({ ...form, position: e.target.value })}
-                />
-                <datalist id="staff-position-presets">
-                  <option value="Điều dưỡng" />
-                  <option value="Bác sĩ" />
-                </datalist>
+                  className="h-9 w-full rounded-md border bg-white px-3 text-sm"
+                >
+                  <option value="">Chưa chọn</option>
+                  {STAFF_POSITIONS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sp-start">Ngày vào làm</Label>

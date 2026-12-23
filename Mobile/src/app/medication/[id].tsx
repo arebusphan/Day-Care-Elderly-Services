@@ -4,6 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
+import { api } from "@/lib/api";
 import { staffMoreApi } from "@/lib/services2";
 import type { MedicationPlan } from "@/lib/types2";
 
@@ -21,6 +22,12 @@ export default function MedicationPlans() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => {
+    api.get<{ canManageMedicationPlans: boolean }>("/api/staff/permissions")
+      .then((p) => setCanManage(p.canManageMedicationPlans))
+      .catch(() => setCanManage(false));
+  }, []);
 
   const load = useCallback(async () => {
     try { setPlans(await staffMoreApi.plans(elderlyId)); setError(""); }
@@ -88,12 +95,12 @@ export default function MedicationPlans() {
               <Ionicons name="calendar-outline" size={13} color={colors.muted} />
               <Text style={[s.muted, { fontSize: 12.5 }]}>{p.startDate} · {p.pendingDoseCount} liều chờ</Text>
             </View>
-            <View style={[s.row, { marginTop: 12, gap: 8 }]}>
+            {canManage && <View style={[s.row, { marginTop: 12, gap: 8 }]}>
               <Button small variant="outline" icon="create-outline" style={{ flex: 1 }} title="Sửa" onPress={() => { setNotice(""); setForm({ id: p.medicationPlanId, name: p.medicationName, dosage: p.dosage, instructions: p.instructions ?? "", times: p.scheduleTimes.join(", ") }); }} />
-            </View>
+            </View>}
           </Card>
         ))}
-        {form?.id === null ? formCard(form) : (
+        {!canManage ? <Text style={[s.muted, { textAlign: "center", marginTop: 8 }]}>Bác sĩ trưởng là người lập và sửa kế hoạch thuốc.</Text> : form?.id === null ? formCard(form) : (
           <Pressable onPress={() => { setNotice(""); setForm(emptyForm()); }}>
             <View style={[s.card, s.row, { justifyContent: "center", gap: 6, borderStyle: "dashed", borderWidth: 1.5, borderColor: "#5eead4", backgroundColor: colors.primaryTint, paddingVertical: 16 }]}>
               <Ionicons name="add" size={20} color={colors.primaryDark} />

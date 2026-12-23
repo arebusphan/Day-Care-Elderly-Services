@@ -221,10 +221,26 @@ public class StaffCareLogController : ApiControllerBase
     public Task<IActionResult> CreateIncident([FromBody] CreateIncidentDto dto) =>
         RunAsync(userId => _careLogService.CreateIncidentAsync(userId, dto), "báo sự cố");
 
+    /// <summary>Quyền theo chức vụ của người đang đăng nhập (để giao diện ẩn/hiện nút).</summary>
+    [HttpGet("permissions")]
+    public async Task<IActionResult> GetPermissions([FromServices] DayCareElderlyService.Models.Data.AppDbContext db)
+    {
+        int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId);
+        var access = await StaffAccess.LoadAsync(db, userId);
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            access.IsHeadDoctor,
+            access.IsHeadNurse,
+            access.CanManageMedicationPlans,
+            access.CanDeleteIncident
+        }, "Lấy quyền thành công."));
+    }
+
     /// <summary>
     /// Nhận xử lý (InProgress) hoặc đóng (Resolved + resolutionNotes) sự cố
     /// </summary>
     [HttpPatch("incidents/{incidentId:int}")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<IncidentDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentDto>), StatusCodes.Status400BadRequest)]
     public Task<IActionResult> UpdateIncident(int incidentId, [FromBody] UpdateIncidentDto dto) =>

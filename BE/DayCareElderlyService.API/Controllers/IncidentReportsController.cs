@@ -131,6 +131,7 @@ public class IncidentReportsController : ControllerBase
     /// Cập nhật thông tin sự cố (không cho phép sửa IsSupplyConfirmed tại đây)
     /// </summary>
     [HttpPut("{id:int}")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status404NotFound)]
@@ -161,6 +162,7 @@ public class IncidentReportsController : ControllerBase
     /// Cập nhật trạng thái xử lý sự cố (Open, InProgress, Resolved)
     /// </summary>
     [HttpPatch("{id:int}/status")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status404NotFound)]
@@ -194,6 +196,7 @@ public class IncidentReportsController : ControllerBase
     /// Bác sĩ / Nhân viên Y tế / Quản lý trung tâm ghi nhận quyết định xử lý chuyên môn cho sự cố
     /// </summary>
     [HttpPatch("{id:int}/medical-decision")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status404NotFound)]
@@ -228,6 +231,7 @@ public class IncidentReportsController : ControllerBase
     /// Xác nhận hoặc hủy xác nhận vật tư cho sự cố
     /// </summary>
     [HttpPatch("{id:int}/supply-confirmation")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<IncidentReportDto>), StatusCodes.Status404NotFound)]
@@ -258,6 +262,7 @@ public class IncidentReportsController : ControllerBase
     /// Xóa sự cố chưa xác nhận vật tư (Trả về 409 Conflict nếu đã xác nhận vật tư)
     /// </summary>
     [HttpDelete("{id:int}")]
+    [IncidentAccess(ForDelete = true)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status409Conflict)]

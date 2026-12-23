@@ -30,6 +30,7 @@ public class IncidentOperationsController : ControllerBase
 
     /// <summary>Ghi vật tư đã dùng: trừ kho, cộng phí riêng, báo gia đình</summary>
     [HttpPost("{id:int}/supplies")]
+    [IncidentAccess]
     [ProducesResponseType(typeof(ApiResponse<List<IncidentSupplyUsageDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<List<IncidentSupplyUsageDto>>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RecordSupplies(int id, [FromBody] RecordIncidentSuppliesDto dto)
@@ -41,6 +42,7 @@ public class IncidentOperationsController : ControllerBase
 
     /// <summary>Tải ảnh sự cố (jpg/png/webp, tối đa 5MB/ảnh, 10 ảnh/sự cố)</summary>
     [HttpPost("{id:int}/photos")]
+    [IncidentAccess]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(60 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<List<string>>), StatusCodes.Status200OK)]

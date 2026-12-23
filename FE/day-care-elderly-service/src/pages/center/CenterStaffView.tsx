@@ -1,3 +1,4 @@
+import { STAFF_POSITIONS } from "../../lib/staffPositions";
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../../context/AuthContext";
 import centerStaffService from "../../services/centerStaffService";
@@ -552,8 +553,9 @@ export const CenterStaffView: React.FC = () => {
                     onChange={(e) => setAddFormData({ ...addFormData, position: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
                   >
-                    <option value="Điều dưỡng">Nhân viên / Điều dưỡng</option>
-                    <option value="Bác sĩ">Bác sĩ (Duyệt chuyển viện)</option>
+                    {STAFF_POSITIONS.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
                   </select>
                 </div>
               </div>

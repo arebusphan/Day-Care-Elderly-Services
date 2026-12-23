@@ -91,7 +91,7 @@ export function IncidentHandleSheet({ incident, onClose, onSaved }: { incident: 
             })}
             {decision === "TransferHospital" && (
               <>
-                <Text style={s.label}>Bác sĩ duyệt chuyển viện</Text>
+                <Text style={s.label}>Bác sĩ trưởng duyệt chuyển viện</Text>
                 <Chips value={doctor} onChange={setDoctor} options={doctors.map((d) => ({ value: String(d.userId), label: d.fullName }))} />
                 <Field label="Tên bệnh viện" value={hospital} onChangeText={setHospital} />
               </>

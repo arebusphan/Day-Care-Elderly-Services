@@ -73,6 +73,9 @@ public class CenterProfilesController : ControllerBase
             .FirstOrDefaultAsync(u => u.UserId == id && u.Roles.Any(r => r.RoleName == "Staff"));
         if (user == null) return NotFound(ApiResponse<StaffProfileDto>.Fail("Không tìm thấy nhân viên."));
 
+        var positionError = await StaffAccess.ValidatePositionAsync(_context, dto.Position, id);
+        if (positionError != null) return BadRequest(ApiResponse<StaffProfileDto>.Fail(positionError));
+
         user.FullName = dto.FullName.Trim();
         user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
         user.UpdatedAt = DateTime.UtcNow;

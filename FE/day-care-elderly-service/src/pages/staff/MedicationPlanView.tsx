@@ -22,6 +22,7 @@ import type { StaffElderlyToday } from "../../services/careLogService";
 import medicationService from "../../services/medicationService";
 import type { MedicationPlan } from "../../services/medicationService";
 import { formatDateVN } from "../../lib/date";
+import { useStaffPermissions } from "../../services/useStaffPermissions";
 
 const errMsg = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
@@ -41,6 +42,7 @@ const emptyForm = (): PlanForm => ({
 });
 
 export function MedicationPlanView() {
+  const canManage = useStaffPermissions()?.canManageMedicationPlans ?? false;
   const [elderly, setElderly] = useState<StaffElderlyToday[]>([]);
   const [elderlyId, setElderlyId] = useState<string | null>(null);
   const [plans, setPlans] = useState<MedicationPlan[]>([]);
@@ -266,7 +268,9 @@ export function MedicationPlanView() {
             <Pill className="size-4 text-emerald-600" /> Kế hoạch dùng thuốc
           </CardTitle>
           <CardDescription>
-            Tạo liều thuốc cho hôm nay (tên, liều, giờ uống, ảnh tùy chọn). Kế hoạch cũ của NCT vẫn hiện trong danh sách.
+            {canManage
+              ? "Tạo liều thuốc cho hôm nay (tên, liều, giờ uống, ảnh tùy chọn). Kế hoạch cũ của NCT vẫn hiện trong danh sách."
+              : "Danh sách kế hoạch thuốc (chỉ xem). Bác sĩ trưởng là người lập và sửa."}
           </CardDescription>
           <CardAction className="flex items-center gap-2">
             <Select items={elderlyItems} value={elderlyId} onValueChange={(v) => setElderlyId(v as string | null)}>
@@ -284,9 +288,11 @@ export function MedicationPlanView() {
             <Button variant="outline" size="icon" title="Tải lại" onClick={loadPlans} disabled={!elderlyId}>
               <RefreshCw />
             </Button>
-            <Button onClick={openCreate} disabled={!elderlyId}>
-              <Plus /> Thêm kế hoạch
-            </Button>
+            {canManage && (
+              <Button onClick={openCreate} disabled={!elderlyId}>
+                <Plus /> Thêm kế hoạch
+              </Button>
+            )}
           </CardAction>
         </CardHeader>
         <CardContent>
@@ -353,9 +359,11 @@ export function MedicationPlanView() {
                       <TableCell className="text-xs whitespace-nowrap">{formatDateVN(p.startDate)}</TableCell>
                       <TableCell className="text-center">{p.pendingDoseCount}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" title="Sửa" onClick={() => openEdit(p)}>
-                          <Pencil />
-                        </Button>
+                        {canManage && (
+                          <Button variant="ghost" size="icon" title="Sửa" onClick={() => openEdit(p)}>
+                            <Pencil />
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

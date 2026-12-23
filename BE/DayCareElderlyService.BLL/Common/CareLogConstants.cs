@@ -152,9 +152,23 @@ public static class StaffTitles
 {
     public static readonly string[] StandardPositions =
     {
-        "Nhân viên / Điều dưỡng",
-        "Bác sĩ"
+        HeadDoctor,
+        HeadNurse,
+        "Điều dưỡng",
+        "Hộ lý",
+        "Kỹ thuật viên vật lý trị liệu"
     };
+
+    public const string HeadDoctor = "Bác sĩ trưởng";
+    public const string HeadNurse = "Điều dưỡng trưởng";
+
+    public static bool IsHeadDoctor(string? jobTitle) =>
+        string.Equals(jobTitle?.Trim(), HeadDoctor, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsHeadNurse(string? jobTitle) =>
+        string.Equals(jobTitle?.Trim(), HeadNurse, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsHead(string? jobTitle) => IsHeadDoctor(jobTitle) || IsHeadNurse(jobTitle);
 
     public static bool IsDoctor(string? jobTitle) =>
         Has(jobTitle, "Bác sĩ") || Has(jobTitle, "Bac si") || Has(jobTitle, "Doctor") || Has(jobTitle, "BS.");
@@ -162,7 +176,7 @@ public static class StaffTitles
     public static bool IsNurse(string? jobTitle) =>
         Has(jobTitle, "Điều dưỡng") || Has(jobTitle, "Dieu duong") || Has(jobTitle, "Nurse") || Has(jobTitle, "Y tá") || Has(jobTitle, "Y tế");
 
-    public static bool IsMedicalDecisionMaker(string? jobTitle) => IsDoctor(jobTitle);
+    public static bool IsMedicalDecisionMaker(string? jobTitle) => IsHeadDoctor(jobTitle);
 
     public static bool IsCaregiver(string? jobTitle) =>
         Has(jobTitle, "Hộ lý") || Has(jobTitle, "Caregiver") || Has(jobTitle, "Nhân viên chăm sóc");

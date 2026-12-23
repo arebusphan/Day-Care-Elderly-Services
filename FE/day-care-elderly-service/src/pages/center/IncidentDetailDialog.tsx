@@ -173,7 +173,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
 
   const decisionStaffOptions = useMemo<SearchableSelectOption[]>(() => {
     const doctors = medicalStaff.filter((m) => m.isDoctor);
-    const source = doctors.length > 0 ? doctors : medicalStaff;
+    const source = doctors;
     return source.map((m) => ({
       value: String(m.userId),
       label: m.fullName,
@@ -210,7 +210,7 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
 
   const saveDecision = async () => {
     if (medicalDecision === "TransferHospital" && !decisionBy) {
-      return toast.error("Vui lòng chọn Bác sĩ đồng ý duyệt chuyển viện.");
+      return toast.error("Vui lòng chọn Bác sĩ trưởng duyệt chuyển viện.");
     }
     setSavingDecision(true);
     try {

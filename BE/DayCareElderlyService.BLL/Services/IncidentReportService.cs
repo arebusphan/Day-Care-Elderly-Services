@@ -561,6 +561,11 @@ public class IncidentReportService : IIncidentReportService
                     return ApiResponse<IncidentReportDto>.Fail("Bác sĩ được chọn không tồn tại hoặc đã ngừng hoạt động.");
                 }
 
+                if (!StaffTitles.IsHeadDoctor(selectedDoctor.StaffProfile?.Position))
+                {
+                    return ApiResponse<IncidentReportDto>.Fail("Chỉ Bác sĩ trưởng được duyệt chuyển viện.");
+                }
+
                 decisionMaker = selectedDoctor;
                 incident.DecisionBy = selectedDoctor.UserId;
                 incident.DecisionAt = VietnamTime.Now;
@@ -673,7 +678,7 @@ public class IncidentReportService : IIncidentReportService
         {
             var isManager = u.Roles.Any(r => r.RoleName == "Center" || r.RoleName == "CenterManager" || r.RoleName == "Admin");
             var pos = u.StaffProfile?.Position;
-            var isDoctor = StaffTitles.IsDoctor(pos);
+            var isDoctor = StaffTitles.IsHeadDoctor(pos);
             var isMedicalDecisionMaker = isDoctor;
             var roleLabel = !string.IsNullOrWhiteSpace(pos)
                 ? pos

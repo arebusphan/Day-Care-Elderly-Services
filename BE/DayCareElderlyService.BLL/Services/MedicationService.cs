@@ -32,7 +32,7 @@ public class MedicationService : IMedicationService
 
     public async Task<ApiResponse<MedicationPlanDto>> CreatePlanAsync(int userId, int elderlyId, CreateMedicationPlanDto dto)
     {
-        var (_, elderly, error) = await GetStaffElderlyAsync(userId, elderlyId);
+        var (_, elderly, error) = await GetStaffElderlyAsync(userId, elderlyId, write: true);
         if (error != null)
         {
             return ApiResponse<MedicationPlanDto>.Fail(error);
@@ -118,7 +118,7 @@ public class MedicationService : IMedicationService
             return ApiResponse<MedicationPlanDto>.Fail("Không tìm thấy kế hoạch thuốc.");
         }
 
-        var (staff, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        var (staff, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId, write: true);
         if (error != null)
         {
             return ApiResponse<MedicationPlanDto>.Fail(error);
@@ -170,7 +170,7 @@ public class MedicationService : IMedicationService
             return ApiResponse<GenerateDosesResultDto>.Fail("Không tìm thấy kế hoạch thuốc.");
         }
 
-        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId, write: true);
         if (error != null)
         {
             return ApiResponse<GenerateDosesResultDto>.Fail(error);
@@ -244,7 +244,7 @@ public class MedicationService : IMedicationService
             return ApiResponse<MedicationPlanDto>.Fail("Không tìm thấy kế hoạch thuốc.");
         }
 
-        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId, write: true);
         if (error != null)
         {
             return ApiResponse<MedicationPlanDto>.Fail(error);
@@ -296,7 +296,7 @@ public class MedicationService : IMedicationService
             return ApiResponse<MedicationPlanDto>.Fail("Không tìm thấy kế hoạch thuốc.");
         }
 
-        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId);
+        var (_, _, error) = await GetStaffElderlyAsync(userId, plan.ElderlyId, write: true);
         if (error != null)
         {
             return ApiResponse<MedicationPlanDto>.Fail(error);
@@ -413,6 +413,13 @@ public class MedicationService : IMedicationService
         var query = CareLogShared.DoseQuery(_context)
             .Where(r => r.ScheduledAt >= rangeFrom && r.ScheduledAt < rangeTo);
 
+        var access = await StaffAccess.LoadAsync(_context, userId);
+        if (!access.SeesAllElderly)
+        {
+            var assigned = await StaffScope.GetAssignedElderlyIdsAsync(_context, userId, VietnamTime.Today);
+            query = query.Where(r => assigned.Contains(r.MedicationPlan.ElderlyId));
+        }
+
         if (filter.ElderlyId is int elderlyId)
         {
             query = query.Where(r => r.MedicationPlan.ElderlyId == elderlyId);
@@ -470,7 +477,7 @@ public class MedicationService : IMedicationService
         return stale.Count;
     }
 
-    private async Task<(User? Staff, ElderlyMember? Elderly, string? Error)> GetStaffElderlyAsync(int userId, int elderlyId)
+    private async Task<(User? Staff, ElderlyMember? Elderly, string? Error)> GetStaffElderlyAsync(int userId, int elderlyId, bool write = false)
     {
         await CareLogSchema.EnsureColumnsAsync(_context);
 
@@ -487,6 +494,17 @@ public class MedicationService : IMedicationService
         if (elderly == null)
         {
             return (staff, null, "Không tìm thấy người cao tuổi.");
+        }
+
+        var access = await StaffAccess.LoadAsync(_context, userId);
+        if (write && !access.CanManageMedicationPlans)
+        {
+            return (staff, elderly, "Chỉ Bác sĩ trưởng được lập hoặc sửa kế hoạch thuốc.");
+        }
+        if (!write && !access.SeesAllElderly
+            && !(await StaffScope.GetAssignedElderlyIdsAsync(_context, userId, VietnamTime.Today)).Contains(elderlyId))
+        {
+            return (staff, elderly, "Người cao tuổi này không thuộc nhóm bạn phụ trách hôm nay.");
         }
 
         return (staff, elderly, null);
