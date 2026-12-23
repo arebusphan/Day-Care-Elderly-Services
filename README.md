@@ -56,22 +56,69 @@ App dành cho **gia đình** và **nhân viên**. iOS chưa có bản cài.
 
 ## Chạy trên máy (Windows)
 
-Cần: .NET 8 SDK, Node.js, SQL Server.
+### 1. Cài trước
 
-1. Tạo database `DayCareElderlyDB` theo [database/README.md](database/README.md).
-2. Cài thư viện cho web và app:
-   ```
-   cd FE/day-care-elderly-service && npm install
-   cd ../../Mobile && npm install
-   ```
-3. Nếu SQL Server không phải `localhost`, tạo file `dev.local.cmd` ở thư mục gốc với dòng `set DB_SERVER=.\SQLEXPRESS`.
-4. Chạy tại thư mục gốc:
-   ```
-   npm run dev
-   ```
+- [Git](https://git-scm.com/downloads)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [Node.js](https://nodejs.org) bản LTS
+- [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads) và `sqlcmd`
+
+### 2. Clone code
+
+```
+git clone https://github.com/arebusphan/Day-Care-Elderly-Services.git
+cd Day-Care-Elderly-Services
+```
+
+### 3. Tạo database
+
+Ví dụ dùng SQL Server Express (`.\SQLEXPRESS`):
+
+```
+sqlcmd -S .\SQLEXPRESS -E -C -Q "CREATE DATABASE DayCareElderlyDB"
+sqlcmd -S .\SQLEXPRESS -E -C -b -f 65001 -d DayCareElderlyDB -i database/schema-full.sql,database/seed-reference-data.sql
+```
+
+Dữ liệu gốc có sẵn một tài khoản admin, xem [database/README.md](database/README.md). Đổi mật khẩu ngay sau lần đăng nhập đầu.
+
+Nếu SQL Server của bạn không phải `localhost`, tạo file `dev.local.cmd` ở thư mục gốc:
+
+```
+set "DB_SERVER=.\SQLEXPRESS"
+```
+
+### 4. Cài thư viện
+
+```
+cd FE/day-care-elderly-service
+npm install
+cd ../../Mobile
+npm install
+cd ..
+```
+
+### 5. Chạy
+
+```
+npm run dev
+```
+
+Lệnh này mở 3 cửa sổ: Backend, Web và Mobile.
 
 | Phần | Địa chỉ |
 |---|---|
 | Backend | http://localhost:5075 |
 | Web | http://localhost:5174 |
-| App | Quét mã QR trong cửa sổ Mobile bằng Expo Go (cổng 8082) |
+| App | Cài **Expo Go** trên điện thoại rồi quét mã QR trong cửa sổ Mobile (cổng 8082) |
+
+Điện thoại phải cùng Wi-Fi với máy tính. Nếu app không kết nối được, chép `Mobile/.env.example` thành `Mobile/.env` và điền IP máy (xem bằng `ipconfig`).
+
+### Chạy riêng từng phần
+
+```
+cd BE/DayCareElderlyService.API && dotnet run --launch-profile http
+cd FE/day-care-elderly-service && npm run dev
+cd Mobile && npx expo start
+```
+
+> Gửi ảnh và gửi email cần thêm khóa Cloudinary, SMTP của bạn (đặt bằng `dotnet user-secrets` hoặc biến môi trường).
