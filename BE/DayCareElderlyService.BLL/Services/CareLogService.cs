@@ -459,17 +459,19 @@ public class CareLogService : ICareLogService
         if (!CareLogTypes.Manual.Contains(careType) && !isSkip)
         {
             return ApiResponse<CareLogEntryDto>.Fail(
-                $"Loại mục không hợp lệ. Chọn một trong: {string.Join(", ", CareLogTypes.Manual)}.");
+                $"Loại mục không hợp lệ. Chọn một trong: {string.Join(", ", CareLogTypes.Manual)}.",
+                ErrorCodes.Validation);
         }
         if (isSkip && dto.PackageActivityId == null)
         {
-            return ApiResponse<CareLogEntryDto>.Fail("Bỏ qua hoạt động cần chọn hoạt động trong lịch.");
+            return ApiResponse<CareLogEntryDto>.Fail(
+                "Bỏ qua hoạt động cần chọn hoạt động trong lịch.", ErrorCodes.Validation);
         }
 
         var (staff, elderly, error) = await GetWritableAsync(userId, elderlyId);
         if (error != null)
         {
-            return ApiResponse<CareLogEntryDto>.Fail(error);
+            return ApiResponse<CareLogEntryDto>.Fail(error, ErrorCodeOf(error));
         }
 
         if (dto.PackageActivityId != null)
@@ -477,7 +479,7 @@ public class CareLogService : ICareLogService
             var linkError = await CareLogSchedule.ValidateLinkAsync(_context, elderly!, dto.PackageActivityId.Value, careType);
             if (linkError != null)
             {
-                return ApiResponse<CareLogEntryDto>.Fail(linkError);
+                return ApiResponse<CareLogEntryDto>.Fail(linkError, ErrorCodes.BusinessRule);
             }
         }
 
@@ -1322,13 +1324,13 @@ public class CareLogService : ICareLogService
         var (staff, elderly, error) = await GetWritableAsync(userId, elderlyId);
         if (error != null)
         {
-            return ApiResponse<CareLogEntryDto>.Fail(error);
+            return ApiResponse<CareLogEntryDto>.Fail(error, ErrorCodeOf(error));
         }
 
         // CL-06: chốt sau khi phần y tế đã xác nhận (MEDICAL_DONE)
         if (!await HasTodayAsync(elderlyId, CareLogTypes.MedicalDone))
         {
-            return ApiResponse<CareLogEntryDto>.Fail("Cần xác nhận phần y tế (chỉ số, thuốc) trước khi chốt care log.");
+            return ApiResponse<CareLogEntryDto>.Fail("Cần xác nhận phần y tế (chỉ số, thuốc) trước khi chốt care log.", ErrorCodes.BusinessRule);
         }
 
         return await AddDayMarkerAsync(staff!, elderly!.ElderlyId, CareLogTypes.Close,
@@ -1349,6 +1351,14 @@ public class CareLogService : ICareLogService
     }
 
     private const string NotAssignedMessage = "Người cao tuổi này không thuộc nhóm bạn phụ trách hôm nay.";
+
+    /// <summary>Đổi câu lỗi của GetWritableAsync thành mã lỗi để controller chọn mã HTTP.</summary>
+    private static string ErrorCodeOf(string error) => error switch
+    {
+        NotAssignedMessage => ErrorCodes.AccessDenied,                   // BR-33 → 403
+        "Không tìm thấy người cao tuổi." => ErrorCodes.NotFound,         // → 404
+        _ => ErrorCodes.BusinessRule                                     // chưa check-in, đã chốt... → 400
+    };
 
     /// <summary>
     /// BR-33: id các cụ được phân cho staff trong kế hoạch HÔM NAY đã công bố/xác nhận

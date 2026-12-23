@@ -1,4 +1,5 @@
 using System.Text;
+using DayCareElderlyService.API;
 using DayCareElderlyService.API.Background;
 using DayCareElderlyService.API.Data;
 using DayCareElderlyService.BLL.Common;
@@ -61,14 +62,34 @@ builder.Services.AddAuthentication(options =>
             if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
                 context.Token = token;
             return Task.CompletedTask;
+        },
+        // 401: chưa đăng nhập, token sai hoặc hết hạn → cùng dạng ApiResponse (trước đây body rỗng)
+        OnChallenge = async context =>
+        {
+            context.HandleResponse();
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail(
+                "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", ErrorCodes.Unauthorized));
+        },
+        // 403: đã đăng nhập nhưng sai role ([Authorize(Roles = ...)])
+        OnForbidden = async context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail(
+                "Bạn không có quyền thực hiện thao tác này.", ErrorCodes.AccessDenied));
         }
     };
 });
+
+// Bắt mọi lỗi chưa xử lý ở một chỗ (xem GlobalExceptionHandler)
+builder.Services.AddExceptionHandler<DayCareElderlyService.API.Controllers.GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 // Chat thời gian thực (SignalR)
 builder.Services.AddSignalR();
 
 builder.Services.AddAuthorization();
+builder.Services.AddApiRateLimiting(builder.Configuration);
 
 // 3. Dependency Injection (DAL & BLL)
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -193,8 +214,10 @@ builder.Services.AddControllers()
                 .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
                 .Distinct()
                 .ToList();
+            // message = lỗi đầu tiên (người dùng đọc được ngay), errors = toàn bộ danh sách
             return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(
-                DayCareElderlyService.BLL.Common.ApiResponse<object>.Fail("Dữ liệu không hợp lệ.", errors));
+                DayCareElderlyService.BLL.Common.ApiResponse<object>.Fail(
+                    errors.FirstOrDefault() ?? "Dữ liệu không hợp lệ.", ErrorCodes.Validation, errors));
         };
     });
 builder.Services.AddEndpointsApiExplorer();
@@ -269,11 +292,15 @@ app.UseSwaggerUI(c =>
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "Day Care Elderly Service API v1");
 });
 
+app.UseApiForwardedHeaders();
+app.UseExceptionHandler();
+
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

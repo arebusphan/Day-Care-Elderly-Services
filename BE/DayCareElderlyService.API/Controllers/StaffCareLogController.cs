@@ -14,20 +14,13 @@ namespace DayCareElderlyService.API.Controllers;
 [ApiController]
 [Route("api/staff")]
 [Authorize(Roles = "Staff,Admin")]
-public class StaffCareLogController : ControllerBase
+public class StaffCareLogController : ApiControllerBase
 {
     private readonly ICareLogService _careLogService;
-    private readonly ILogger<StaffCareLogController> _logger;
-    private readonly IHostEnvironment _environment;
 
-    public StaffCareLogController(
-        ICareLogService careLogService,
-        ILogger<StaffCareLogController> logger,
-        IHostEnvironment environment)
+    public StaffCareLogController(ICareLogService careLogService)
     {
         _careLogService = careLogService;
-        _logger = logger;
-        _environment = environment;
     }
 
     /// <summary>
@@ -78,10 +71,10 @@ public class StaffCareLogController : ControllerBase
     /// Ghi 1 mục care log: MEAL, HYGIENE, NAP, MOOD, ACTIVITY, NOTE
     /// </summary>
     [HttpPost("care-logs/{elderlyId:int}")]
-    [ProducesResponseType(typeof(ApiResponse<CareLogEntryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<CareLogEntryDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<CareLogEntryDto>), StatusCodes.Status400BadRequest)]
     public Task<IActionResult> AddEntry(int elderlyId, [FromBody] CreateCareLogEntryDto dto) =>
-        RunAsync(userId => _careLogService.AddEntryAsync(userId, elderlyId, dto), "ghi care log");
+        RunAsync(userId => _careLogService.AddEntryAsync(userId, elderlyId, dto), "ghi care log", created: true);
 
     /// <summary>
     /// Sửa nội dung mục nhật ký do chính mình ghi hôm nay (trước khi chốt ngày); không đổi loại mục
@@ -98,7 +91,7 @@ public class StaffCareLogController : ControllerBase
     [HttpPost("care-logs/entries/{careLogId:int}/photos")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(30 * 1024 * 1024)]
-    [ProducesResponseType(typeof(ApiResponse<List<CareLogPhotoDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<List<CareLogPhotoDto>>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<List<CareLogPhotoDto>>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UploadPhotos(int careLogId, [FromForm] List<IFormFile> files)
     {
@@ -112,7 +105,7 @@ public class StaffCareLogController : ControllerBase
 
         try
         {
-            return await RunAsync(userId => _careLogService.AddPhotosAsync(userId, careLogId, uploads), "tải ảnh");
+            return await RunAsync(userId => _careLogService.AddPhotosAsync(userId, careLogId, uploads), "tải ảnh", created: true);
         }
         finally
         {
@@ -131,7 +124,7 @@ public class StaffCareLogController : ControllerBase
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(55 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 55 * 1024 * 1024)]
-    [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UploadVideo(int careLogId, IFormFile? file)
     {
@@ -150,7 +143,7 @@ public class StaffCareLogController : ControllerBase
 
         try
         {
-            return await RunAsync(userId => _careLogService.AddVideoAsync(userId, careLogId, upload), "tải video");
+            return await RunAsync(userId => _careLogService.AddVideoAsync(userId, careLogId, upload), "tải video", created: true);
         }
         finally
         {
@@ -251,31 +244,20 @@ public class StaffCareLogController : ControllerBase
         return null;
     }
 
-    private async Task<IActionResult> RunAsync<T>(Func<int, Task<ApiResponse<T>>> action, string actionName)
+    /// <summary>
+    /// Lấy userId từ token, gọi service, đổi kết quả thành mã HTTP (ToResult).
+    /// Không còn try/catch: lỗi bất ngờ do GlobalExceptionHandler bắt (500 / 503).
+    /// </summary>
+    private async Task<IActionResult> RunAsync<T>(Func<int, Task<ApiResponse<T>>> action, string actionName, bool created = false)
     {
-        try
+        var userId = GetCurrentUserId();
+        if (userId == null)
         {
-            var userId = GetCurrentUserId();
-            if (userId == null)
-            {
-                return Unauthorized(ApiResponse<T>.Fail("Không xác thực được người dùng. Vui lòng đăng nhập lại."));
-            }
-
-            var result = await action(userId.Value);
-            if (!result.Success)
-            {
-                return BadRequest(result);
-            }
-
-            return Ok(result);
+            return Unauthorized(ApiResponse<T>.Fail(
+                "Không xác thực được người dùng. Vui lòng đăng nhập lại.", ErrorCodes.Unauthorized));
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Lỗi khi {Action}: {Message}", actionName, ex.Message);
-            var message = _environment.IsDevelopment()
-                ? $"Lỗi máy chủ khi {actionName}: {ex.GetBaseException().Message}"
-                : $"Lỗi máy chủ khi {actionName}.";
-            return StatusCode(500, ApiResponse<T>.Fail(message));
-        }
+
+        var result = await action(userId.Value);
+        return created ? ToCreated(result) : ToResult(result);
     }
 }
