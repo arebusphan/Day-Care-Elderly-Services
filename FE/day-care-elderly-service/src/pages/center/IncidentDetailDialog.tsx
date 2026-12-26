@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BookOpenCheck, Camera, Loader2, Package, Plus, Printer, Stethoscope, Trash2 } from "lucide-react";
+import { BookOpenCheck, Camera, CheckCircle2, Loader2, Package, Plus, Printer, Stethoscope, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -208,25 +208,37 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
 
   if (!incident) return null;
 
+  const isResolved = status === "Resolved" && incident.status === "Resolved";
+  const showTransferFields =
+    medicalDecision === "TransferHospital" ||
+    incident.medicalDecision === "TransferHospital" ||
+    Boolean(hospital.trim() || escort.trim() || hospitalAt);
+
+  const buildDecisionPayload = (decision: MedicalDecision, approverId?: number) => ({
+    medicalDecision: decision,
+    decisionBy: approverId,
+    decisionNotes: decisionNotes.trim() || undefined,
+    severity: decisionSeverity !== incident.severity ? decisionSeverity : undefined,
+    handlingActions: actions.trim() || undefined,
+    hospitalName: hospital.trim() || undefined,
+    hospitalEscort: escort.trim() || undefined,
+    hospitalTransferAt: hospitalAt || undefined,
+  });
+
   const saveDecision = async () => {
     if (medicalDecision === "TransferHospital" && !decisionBy) {
       return toast.error("Vui lòng chọn Bác sĩ trưởng duyệt chuyển viện.");
     }
     setSavingDecision(true);
     try {
-      const res = await incidentReportService.recordMedicalDecision(incident.incidentId, {
-        medicalDecision,
-        decisionBy:
-          medicalDecision === "TransferHospital"
-            ? Number(decisionBy)
-            : user?.userId,
-        decisionNotes: decisionNotes.trim() || undefined,
-        severity: decisionSeverity !== incident.severity ? decisionSeverity : undefined,
-        handlingActions: actions.trim() || undefined,
-        hospitalName: hospital.trim() || undefined,
-        hospitalEscort: escort.trim() || undefined,
-        hospitalTransferAt: hospitalAt || undefined,
-      });
+      const approverId =
+        medicalDecision === "TransferHospital"
+          ? Number(decisionBy)
+          : user?.userId;
+      const res = await incidentReportService.recordMedicalDecision(
+        incident.incidentId,
+        buildDecisionPayload(medicalDecision, approverId)
+      );
       if (!res.success || !res.data) throw new Error(res.message);
       setStatus(res.data.status);
       onChanged(res.data);
@@ -238,15 +250,36 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
     }
   };
 
-  const saveHandling = async () => {
+  const persistHandling = async (targetStatus?: IncidentStatus) => {
+    const nextStatus: IncidentStatus =
+      targetStatus ?? (incident.status === "Open" && status === "Open" ? "InProgress" : status);
+    const requiresDoctor =
+      medicalDecision === "TransferHospital" ||
+      incident.medicalDecision === "TransferHospital" ||
+      Boolean(hospital.trim());
+
+    if (nextStatus === "Resolved" && requiresDoctor && !incident.decisionBy && !decisionBy) {
+      return toast.error("Vui lòng chọn Bác sĩ duyệt chuyển viện trước khi hoàn tất sự cố.");
+    }
+
     setSaving(true);
     try {
       let current = incident;
+
+      if (nextStatus === "Resolved" && medicalDecision === "TransferHospital" && !incident.decisionBy && decisionBy) {
+        const decRes = await incidentReportService.recordMedicalDecision(
+          incident.incidentId,
+          buildDecisionPayload("TransferHospital", Number(decisionBy))
+        );
+        if (!decRes.success || !decRes.data) throw new Error(decRes.message);
+        current = decRes.data;
+      }
+
       const detailRes = await incidentReportService.update(incident.incidentId, {
-        incidentType: incident.incidentType,
-        severity: incident.severity,
-        incidentDefinitionId: incident.incidentDefinitionId ?? undefined,
-        description: incident.description,
+        incidentType: current.incidentType,
+        severity: current.severity,
+        incidentDefinitionId: current.incidentDefinitionId ?? undefined,
+        description: current.description,
         handledBy: handledBy ? Number(handledBy) : undefined,
         handlingActions: actions,
         hospitalName: hospital,
@@ -255,19 +288,31 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
       });
       if (!detailRes.success || !detailRes.data) throw new Error(detailRes.message);
       current = detailRes.data;
-      if (status !== incident.status || resolution !== (incident.resolutionNotes ?? "")) {
-        const st = await incidentReportService.updateStatus(incident.incidentId, status, resolution.trim() || undefined);
+
+      if (nextStatus !== current.status || resolution.trim() !== (current.resolutionNotes ?? "").trim()) {
+        const st = await incidentReportService.updateStatus(incident.incidentId, nextStatus, resolution.trim() || undefined);
         if (!st.success || !st.data) throw new Error(st.message);
-        current = { ...detailRes.data, ...st.data, status: st.data.status, resolutionNotes: st.data.resolutionNotes, resolvedAt: st.data.resolvedAt };
+        current = {
+          ...detailRes.data,
+          ...st.data,
+          status: st.data.status,
+          resolutionNotes: st.data.resolutionNotes,
+          resolvedAt: st.data.resolvedAt,
+        };
       }
+
+      setStatus(current.status);
       onChanged(current);
-      toast.success("Đã lưu thông tin xử lý sự cố.");
+      toast.success(nextStatus === "Resolved" ? "Đã hoàn tất xử lý sự cố." : "Đã lưu thông tin xử lý sự cố.");
     } catch (err) {
       toast.error(errMsg(err, (err as Error)?.message || "Không lưu được thông tin xử lý."));
     } finally {
       setSaving(false);
     }
   };
+
+  const saveHandling = () => persistHandling();
+  const resolveIncident = () => persistHandling("Resolved");
 
   const addPending = () => {
     const qty = Number(pickQty);
@@ -310,7 +355,15 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
       setUsage(res.data ?? []);
       setPending([]);
       const refreshed = await incidentReportService.get(incident.incidentId);
-      if (refreshed.data) onChanged(refreshed.data);
+      let latest = refreshed.data;
+      if (latest && latest.status === "Open") {
+        const st = await incidentReportService.updateStatus(incident.incidentId, "InProgress");
+        if (st.success && st.data) latest = st.data;
+      }
+      if (latest) {
+        setStatus(latest.status);
+        onChanged(latest);
+      }
       const sup = await incidentReportService.getSupplyOptions();
       setSupplyOptions(sup.data ?? []);
       toast.success("Đã ghi vật tư và trừ kho. Gia đình đã được thông báo.");
@@ -507,78 +560,117 @@ export function IncidentDetailDialog({ incident, onClose, onChanged, onEdit, def
               </div>
             </div>
 
-            {/* PHÂN CÔNG XỬ LÝ & CHUYỂN VIỆN */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Trạng thái hồ sơ</Label>
-                <Select items={statusItems} value={status} onValueChange={(v) => setStatus(v as IncidentStatus)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusItems.map((it) => (
-                      <SelectItem key={it.value} value={it.value}>
-                        {it.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            {/* PHÂN CÔNG & DIỄN BIẾN XỬ LÝ */}
+            <div className="rounded-lg border border-border bg-card p-3.5 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Nhân viên trực tiếp xử lý</Label>
+                  <SearchableSelect
+                    options={handlerStaffOptions}
+                    value={handledBy}
+                    onValueChange={setHandledBy}
+                    placeholder="Chọn nhân viên xử lý..."
+                    searchPlaceholder="Tìm tên hoặc chức vụ nhân viên..."
+                    allowClear
+                    clearLabel="Chưa phân công"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Trạng thái hồ sơ</Label>
+                  <Select items={statusItems} value={status} onValueChange={(v) => setStatus(v as IncidentStatus)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusItems.map((it) => (
+                        <SelectItem key={it.value} value={it.value}>
+                          {it.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {showTransferFields && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inc-hospital">Chuyển viện tới</Label>
+                      <Input id="inc-hospital" placeholder="Tên bệnh viện tiếp nhận" value={hospital} onChange={(e) => setHospital(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inc-hospital-at">Thời điểm chuyển viện</Label>
+                      <Input id="inc-hospital-at" type="datetime-local" value={hospitalAt} onChange={(e) => setHospitalAt(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="inc-escort">Nhân viên đi cùng</Label>
+                      <Input id="inc-escort" placeholder="Họ tên & chức vụ nhân viên áp tải..." value={escort} onChange={(e) => setEscort(e.target.value)} />
+                    </div>
+                  </>
+                )}
               </div>
+
               <div className="space-y-1.5">
-                <Label>Nhân viên trực tiếp xử lý</Label>
-                <SearchableSelect
-                  options={handlerStaffOptions}
-                  value={handledBy}
-                  onValueChange={setHandledBy}
-                  placeholder="Chọn nhân viên xử lý..."
-                  searchPlaceholder="Tìm tên hoặc chức vụ nhân viên..."
-                  allowClear
-                  clearLabel="Chưa phân công"
+                <Label htmlFor="inc-actions">Các bước đã xử lý / sơ cứu</Label>
+                <Textarea
+                  id="inc-actions"
+                  rows={2}
+                  placeholder="Ghi lại các bước sơ cứu hoặc theo dõi đã thực hiện..."
+                  value={actions}
+                  onChange={(e) => setActions(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="inc-hospital">Chuyển viện tới</Label>
-                <Input id="inc-hospital" placeholder="Tên bệnh viện (nếu có)" value={hospital} onChange={(e) => setHospital(e.target.value)} />
+                <Label htmlFor="inc-resolution">Kết quả xử lý</Label>
+                <Textarea
+                  id="inc-resolution"
+                  rows={2}
+                  placeholder="Tình trạng của người cao tuổi sau xử lý hoặc kết quả bàn giao..."
+                  value={resolution}
+                  onChange={(e) => setResolution(e.target.value)}
+                />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="inc-hospital-at">Thời điểm chuyển viện</Label>
-                <Input id="inc-hospital-at" type="datetime-local" value={hospitalAt} onChange={(e) => setHospitalAt(e.target.value)} />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="inc-escort">Nhân viên đi cùng</Label>
-                <Input id="inc-escort" placeholder="Họ tên & chức vụ nhân viên áp tải..." value={escort} onChange={(e) => setEscort(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="inc-actions">Các bước đã xử lý / sơ cứu</Label>
-              <Textarea id="inc-actions" rows={2} value={actions} onChange={(e) => setActions(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inc-resolution">Kết quả xử lý</Label>
-              <Textarea id="inc-resolution" rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} />
             </div>
             </fieldset>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSlipOpen(true)}
-                className="gap-1.5 text-sky-700 hover:text-sky-800 dark:text-sky-400"
-              >
-                <Printer className="size-4" /> In phiếu chuyển viện
-              </Button>
-              <div className={`flex gap-2 ${readOnly ? "hidden" : ""}`}>
-                {onEdit && (
-                  <Button variant="outline" onClick={() => onEdit(incident)}>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {showTransferFields && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSlipOpen(true)}
+                    className="gap-1.5 text-sky-700 hover:text-sky-800 dark:text-sky-400"
+                  >
+                    <Printer className="size-4" /> In phiếu chuyển viện
+                  </Button>
+                )}
+                {!readOnly && onEdit && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => onEdit(incident)}>
                     Sửa thông tin chung
                   </Button>
                 )}
-                <Button onClick={saveHandling} disabled={saving}>
+              </div>
+              <div className={`flex flex-wrap items-center gap-2 ${readOnly ? "hidden" : ""}`}>
+                <Button
+                  type="button"
+                  variant={isResolved ? "default" : "outline"}
+                  onClick={saveHandling}
+                  disabled={saving}
+                >
                   {saving && <Loader2 className="animate-spin" />}
-                  Lưu xử lý
+                  Lưu cập nhật
                 </Button>
+                {!isResolved && (
+                  <Button
+                    type="button"
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    onClick={resolveIncident}
+                    disabled={saving}
+                  >
+                    {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 className="size-4" />}
+                    Hoàn tất sự cố
+                  </Button>
+                )}
               </div>
             </div>
           </TabsContent>

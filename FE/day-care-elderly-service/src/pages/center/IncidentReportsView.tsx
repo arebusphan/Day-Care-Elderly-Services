@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   BookOpenCheck,
   Eye,
   FileText,
@@ -338,8 +339,7 @@ export function IncidentReportsView() {
     });
   };
 
-  const saveForm = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitForm = async (openDetailAfterCreate: boolean) => {
     if (!form) return;
     if (!editingId && !form.elderlyId) return toast.error("Vui lòng chọn người cao tuổi.");
     if (!form.incidentType.trim() || !form.description.trim()) return toast.error("Vui lòng chọn loại sự cố và nhập mô tả.");
@@ -365,6 +365,9 @@ export function IncidentReportsView() {
       if (res.success) {
         toast.success(editingId ? "Đã cập nhật sự cố." : "Đã ghi nhận sự cố.");
         setFormOpen(false);
+        if (!editingId && openDetailAfterCreate && res.data) {
+          setDetail(res.data);
+        }
         load();
       } else toast.error(res.message || "Không lưu được sự cố.");
     } catch (err) {
@@ -372,6 +375,11 @@ export function IncidentReportsView() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const saveForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitForm(!editingId);
   };
 
   const confirmDelete = async () => {
@@ -814,13 +822,27 @@ export function IncidentReportsView() {
               )}
             </form>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
               Hủy
             </Button>
+            {!editingId && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void submitForm(false)}
+              >
+                Chỉ lưu
+              </Button>
+            )}
             <Button type="submit" form="incident-form" disabled={saving}>
               {saving && <Loader2 className="animate-spin" />}
-              Lưu
+              {editingId ? "Lưu" : (
+                <>
+                  Lưu &amp; Xử lý ngay <ArrowRight className="size-4" />
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
