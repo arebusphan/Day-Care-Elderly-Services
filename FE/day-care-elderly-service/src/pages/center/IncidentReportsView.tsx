@@ -62,6 +62,7 @@ import type { PagedResult } from "../../types/common";
 import TablePagination from "../../components/TablePagination";
 import IncidentDetailDialog from "./IncidentDetailDialog";
 import IncidentDefinitionsPanel from "./IncidentDefinitionsPanel";
+import { useAuth } from "../../context/AuthContext";
 import EmergencyTransferSlipModal from "./EmergencyTransferSlipModal";
 import { StatCard } from "../../components/StatCard";
 import { formatDateTimeVN } from "../../lib/date";
@@ -124,6 +125,9 @@ interface EditForm {
 }
 
 export function IncidentReportsView() {
+  const { user } = useAuth();
+  // Nhân viên chỉ xem danh mục; thêm/sửa dành cho quản lý trung tâm và admin
+  const canManageDefinitions = !!user?.roles?.some((r) => ["center", "centermanager", "admin"].includes(r.toLowerCase()));
   const [data, setData] = useState<PagedResult<IncidentReport> | null>(null);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -672,7 +676,7 @@ export function IncidentReportsView() {
         </TabsContent>
 
         <TabsContent value="definitions">
-          <IncidentDefinitionsPanel canManage={true} onDefinitionsChanged={loadDefinitions} />
+          <IncidentDefinitionsPanel canManage={canManageDefinitions} onDefinitionsChanged={loadDefinitions} />
         </TabsContent>
       </Tabs>
 

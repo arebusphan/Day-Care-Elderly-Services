@@ -1055,7 +1055,6 @@ public class CareLogService : ICareLogService
         if (dto.IncidentDefinitionId.HasValue)
         {
             definition = await _context.IncidentDefinitions
-                .AsNoTracking()
                 .FirstOrDefaultAsync(d => d.DefinitionId == dto.IncidentDefinitionId.Value);
             if (definition == null)
             {
@@ -1065,7 +1064,6 @@ public class CareLogService : ICareLogService
         else if (!string.IsNullOrWhiteSpace(rawType))
         {
             definition = await _context.IncidentDefinitions
-                .AsNoTracking()
                 .FirstOrDefaultAsync(d => d.IsActive && (d.Code == upperType || d.Name == rawType));
         }
 

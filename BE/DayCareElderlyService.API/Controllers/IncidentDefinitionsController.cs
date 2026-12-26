@@ -31,6 +31,7 @@ public class IncidentDefinitionsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
     [ProducesResponseType(typeof(ApiResponse<IncidentDefinitionDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<IncidentDefinitionDto>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] SaveIncidentDefinitionDto dto)
@@ -50,6 +51,7 @@ public class IncidentDefinitionsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
     [ProducesResponseType(typeof(ApiResponse<IncidentDefinitionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IncidentDefinitionDto>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Update(int id, [FromBody] SaveIncidentDefinitionDto dto)
@@ -74,6 +76,7 @@ public class IncidentDefinitionsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/toggle-status")]
+    [Authorize(Roles = "Center,CenterManager,Admin")]
     [ProducesResponseType(typeof(ApiResponse<IncidentDefinitionDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ToggleStatus(int id)
     {

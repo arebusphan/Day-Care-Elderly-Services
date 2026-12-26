@@ -1,12 +1,12 @@
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { ColorFilter } from "@/components/ColorFilter";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Badge, Button, Card, colors, Empty, Field, Loading, Notice, s } from "@/components/ui";
+import { Avatar, Badge, Button, Card, colors, Empty, Loading, Notice, s } from "@/components/ui";
 import { FamilyTopBar } from "@/components/FamilyTopBar";
 import { HeroBand } from "@/components/HeroBand";
 import { dmLabel, timeLabel } from "@/lib/api";
@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { staffMoreApi } from "@/lib/services2";
 import { staffApi } from "@/lib/services";
 import { staffExtraApi } from "@/lib/services3";
-import type { Attendance, ElderlyInGroup, MyGroup, PickupPerson } from "@/lib/types";
+import type { Attendance, ElderlyInGroup, MyGroup } from "@/lib/types";
 import { coversDirection, handoverDirectionLabels, handoverStatus, type HandoverDirection, type HomeHandover, type ShuttleToday } from "@/lib/types3";
 
 /** Staff: các cụ được phân công hôm nay + điểm danh. Bấm vào cụ đã check-in để ghi care log. */
@@ -26,7 +26,6 @@ export default function StaffHome() {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [checkout, setCheckout] = useState<ElderlyInGroup | null>(null);
   const [shuttle, setShuttle] = useState<Map<number, ShuttleToday>>(new Map());
   const [handovers, setHandovers] = useState<HomeHandover[]>([]);
   const [presentCount, setPresentCount] = useState<number | null>(null);
@@ -83,6 +82,21 @@ export default function StaffHome() {
   const hereCount = presentCount ?? people.filter((p) => !!byId.get(p.elderlyId)?.checkInAt && !byId.get(p.elderlyId)?.checkOutAt).length;
   const usesShuttle = (id: number, d: HandoverDirection) => { const x = shuttle.get(id); return !!x && coversDirection(x.direction, d); };
   const handoverOf = (id: number, d: HandoverDirection) => handovers.find((h) => h.elderlyId === id && h.direction === d);
+  const checkOut = async (person: ElderlyInGroup) => {
+    setBusy(person.elderlyId); setError(""); setNotice("");
+    try {
+      if (usesShuttle(person.elderlyId, "Dropoff")) {
+        await staffExtraApi.checkOutToShuttle(person.elderlyId);
+        setNotice(`Đã giao ${person.fullName} cho xe đưa đón. Khi trả cụ tới nhà, bấm "Đã trả về nhà".`);
+      } else {
+        await staffApi.checkOut({ elderlyId: person.elderlyId });
+        setNotice(`Đã check-out ${person.fullName}.`);
+      }
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Không check-out được."); }
+    finally { setBusy(null); }
+  };
+
   const markHandover = async (notes: string) => {
     if (!handover) return;
     const { person, direction } = handover;
@@ -136,7 +150,7 @@ export default function StaffHome() {
                   </View>
                   {!checkedIn
                     ? <Button small title="Điểm danh" onPress={() => void checkIn(p)} loading={busy === p.elderlyId} />
-                    : here ? <Button small variant="outline" title="Trả cụ" onPress={() => setCheckout(p)} />
+                    : here ? <Button small variant="outline" title="Trả cụ" loading={busy === p.elderlyId} onPress={() => void checkOut(p)} />
                     : <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
                 </View>
                 {!!bus && !checkedIn && <Text style={[s.muted, { fontSize: 12, marginTop: 6 }]} numberOfLines={2}>Đón tại: {bus.pickupAddress}{bus.contactPhone ? ` · ${bus.contactName ?? "Liên hệ"} ${bus.contactPhone}` : ""}</Text>}
@@ -157,86 +171,10 @@ export default function StaffHome() {
           );
         })}
       </ScrollView>
-      <CheckoutModal person={checkout} toShuttleDefault={!!checkout && usesShuttle(checkout.elderlyId, "Dropoff")} onClose={() => setCheckout(null)} onDone={(msg) => { setCheckout(null); setNotice(msg); void load(); }} />
       <Sheet visible={!!handover}
         title={handover?.direction === "Pickup" ? `Đã đón cụ ${handover.person.fullName} tại nhà?` : `Đã trả cụ ${handover?.person.fullName ?? ""} về nhà?`}
         message="Gia đình sẽ nhận thông báo để xác nhận. Quá hạn, hệ thống tự xác nhận."
         onCancel={() => setHandover(null)} onConfirm={() => markHandover("")} />
     </>
-  );
-}
-
-/** BR-30: giao cụ cho người đón trong danh sách ủy quyền (đối chiếu 4 số cuối CCCD), hoặc ngoại lệ có lý do */
-function CheckoutModal({ person, toShuttleDefault, onClose, onDone }: { person: ElderlyInGroup | null; toShuttleDefault: boolean; onClose: () => void; onDone: (msg: string) => void }) {
-  const [persons, setPersons] = useState<PickupPerson[] | null>(null);
-  const [pickId, setPickId] = useState<string>("");
-  const [last4, setLast4] = useState("");
-  const [reason, setReason] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const onShow = async () => {
-    setPersons(null); setPickId(toShuttleDefault ? "shuttle" : ""); setLast4(""); setReason(""); setError("");
-    if (!person) return;
-    try { setPersons(await staffApi.pickupPersons(person.elderlyId)); } catch { setPersons([]); }
-  };
-
-  const submit = async () => {
-    if (!person) return;
-    if (pickId === "shuttle") {
-      setSaving(true); setError("");
-      try { await staffExtraApi.checkOutToShuttle(person.elderlyId); onDone(`Đã giao ${person.fullName} cho xe đưa đón. Khi trả cụ tới nhà, bấm "Đã trả về nhà".`); }
-      catch (err) { setError(err instanceof Error ? err.message : "Không check-out được."); }
-      finally { setSaving(false); }
-      return;
-    }
-    const override = pickId === "other";
-    if (!override && pickId && !/^\d{4}$/.test(last4)) { setError("Nhập đúng 4 số cuối CCCD người đón."); return; }
-    if (override && !reason.trim()) { setError("Nhập lý do giao cho người ngoài danh sách."); return; }
-    setSaving(true); setError("");
-    try {
-      await staffApi.checkOut({ elderlyId: person.elderlyId, pickupPersonId: pickId && !override ? Number(pickId) : undefined, idCardLast4: !override && last4 ? last4 : undefined, overrideReason: override ? reason.trim() : undefined });
-      onDone(`Đã check-out ${person.fullName}.`);
-    } catch (err) { setError(err instanceof Error ? err.message : "Không check-out được."); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <Modal visible={!!person} transparent animationType="slide" onShow={() => void onShow()} onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.4)" }}>
-        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingTop: 10 }}>
-          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#cbd5e1", marginBottom: 12 }} />
-          <View style={[s.row, { justifyContent: "space-between", marginBottom: 12 }]}>
-            <Text style={{ fontSize: 18, fontWeight: "800", color: colors.text, flex: 1 }} numberOfLines={1}>Trả cụ {person?.fullName}</Text>
-            <Pressable onPress={onClose} hitSlop={8}><Ionicons name="close" size={22} color={colors.muted} /></Pressable>
-          </View>
-          <Text style={s.label}>Chọn người đón</Text>
-          {!!error && <Notice text={error} tone="error" />}
-          {persons === null ? <Loading /> : [
-            ...(toShuttleDefault ? [{ id: "shuttle", name: "Xe đưa đón của trung tâm", sub: "Cụ đăng ký trả về nhà bằng xe" }] : []),
-            ...persons.map((p) => ({ id: String(p.pickupPersonId), name: p.fullName, sub: p.relationship ?? p.phoneNumber })),
-            { id: "other", name: "Người khác (ngoài danh sách)", sub: "Cần ghi lý do" },
-          ].map((o) => {
-            const on = pickId === o.id;
-            return (
-              <Pressable key={o.id} onPress={() => setPickId(o.id)} style={[s.row, { gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : "#fff", marginBottom: 8 }]}>
-                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? colors.primary : "#cbd5e1", alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}</View>
-                {o.id === "shuttle" ? <Ionicons name="bus-outline" size={24} color={colors.primary} /> : o.id !== "other" && <Avatar name={o.name} size={34} />}
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>{o.name}</Text>
-                  <Text style={[s.muted, { fontSize: 12.5 }]}>{o.sub}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
-          {!!pickId && pickId !== "other" && pickId !== "shuttle" && <Field label="4 số cuối CCCD người đón" value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />}
-          {pickId === "other" && <Field label="Lý do (gia đình và quản lý sẽ được báo)" value={reason} onChangeText={setReason} multiline />}
-          <View style={[s.row, { marginTop: 8 }]}>
-            <Button title="Hủy" variant="outline" onPress={onClose} style={{ flex: 1 }} />
-            <Button title="Xác nhận trả cụ" onPress={() => void submit()} loading={saving} disabled={!pickId && (persons?.length ?? 0) > 0} style={{ flex: 2 }} />
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 }
