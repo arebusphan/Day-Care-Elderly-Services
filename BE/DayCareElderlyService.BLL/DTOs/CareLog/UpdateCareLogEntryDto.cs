@@ -16,4 +16,8 @@ public class UpdateCareLogEntryDto
 
     /// <summary>true = mục nội bộ, gia đình không xem được</summary>
     public bool IsInternal { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập lý do chỉnh sửa.")]
+    [StringLength(500, ErrorMessage = "Lý do tối đa 500 ký tự.")]
+    public string Reason { get; set; } = string.Empty;
 }

@@ -65,7 +65,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [sheet, setSheet] = useState<null | { kind: "skip"; item: ScheduleItem } | { kind: "medical" } | { kind: "close" } | { kind: "resolve"; incident: Incident } | { kind: "dose"; dose: Dose; status: "Refused" | "Missed" } | { kind: "media"; photoId: number; video: boolean }>(null);
+  const [sheet, setSheet] = useState<null | { kind: "skip"; item: ScheduleItem } | { kind: "medical" } | { kind: "close" } | { kind: "resolve"; incident: Incident } | { kind: "dose"; dose: Dose; status: "Refused" | "Missed" }>(null);
   const [week, setWeek] = useState<ScheduleWeek | null>(null);
   const [video, setVideo] = useState<Picked | null>(null);
 
@@ -77,7 +77,7 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
   const [internal, setInternal] = useState(false);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<{ id: number; description: string; notes: string; internal: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; description: string; notes: string; internal: boolean; reason: string; removeIds: number[] } | null>(null);
   // Form chỉ số
   const [vitals, setVitals] = useState<Record<string, string>>({});
   const [vitalNotes, setVitalNotes] = useState("");
@@ -171,7 +171,10 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
   const saveEdit = () => run(async () => {
     if (!editing?.description.trim()) throw new Error("Nội dung không được để trống.");
-    await staffApi.updateEntry(editing.id, { description: editing.description.trim(), notes: editing.notes.trim() || undefined, isInternal: editing.internal });
+    if (!editing.reason.trim()) throw new Error("Vui lòng nhập lý do chỉnh sửa.");
+    const reason = editing.reason.trim();
+    await staffApi.updateEntry(editing.id, { description: editing.description.trim(), notes: editing.notes.trim() || undefined, isInternal: editing.internal, reason });
+    for (const photoId of editing.removeIds) await staffExtraApi.deleteMedia(photoId, reason);
     setEditing(null);
     return "Đã cập nhật mục nhật ký.";
   });
@@ -413,6 +416,22 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                         <Text style={{ color: colors.text }}>Ghi chú nội bộ</Text>
                         <Switch value={editing.internal} onValueChange={(v) => setEditing({ ...editing, internal: v })} trackColor={{ true: colors.primary, false: "#cbd5e1" }} thumbColor="#fff" />
                       </View>
+                      {(entry.photos?.length ?? 0) > 0 && (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                          {entry.photos.filter((p) => !editing.removeIds.includes(p.photoId)).map((p) => (
+                            <View key={p.photoId}>
+                              {p.mediaType === "Video"
+                                ? <View style={{ width: 72, height: 72, borderRadius: 10, backgroundColor: "#0f172a", alignItems: "center", justifyContent: "center" }}><Ionicons name="play-circle" size={30} color="#fff" /></View>
+                                : <Image source={{ uri: p.url }} style={{ width: 72, height: 72, borderRadius: 10 }} />}
+                              <Pressable accessibilityLabel="Xoá" onPress={() => setEditing({ ...editing, removeIds: [...editing.removeIds, p.photoId] })} style={{ position: "absolute", top: -6, right: -6, backgroundColor: colors.danger, borderRadius: 999, width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
+                                <Ionicons name="close" size={14} color="#fff" />
+                              </Pressable>
+                            </View>
+                          ))}
+                          {editing.removeIds.length > 0 && <Text style={{ color: colors.danger, fontSize: 12, alignSelf: "center" }}>Sẽ xoá {editing.removeIds.length} tệp khi lưu</Text>}
+                        </View>
+                      )}
+                      <Field label="Lý do chỉnh sửa (bắt buộc)" value={editing.reason} onChangeText={(v) => setEditing({ ...editing, reason: v })} placeholder="VD: ghi nhầm khẩu phần" />
                       <View style={[s.row, { gap: 8 }]}>
                         <Button title="Hủy" variant="outline" onPress={() => setEditing(null)} style={{ flex: 1 }} />
                         <Button title="Lưu sửa" onPress={() => void saveEdit()} loading={saving} style={{ flex: 2 }} />
@@ -420,9 +439,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
                     </Card>
                   ) : (
                     <EntryCard key={entry.careLogId} entry={entry} onOpenPhoto={openPhoto}
-                      onDeleteMedia={!locked && entry.staffId === user?.userId ? (p) => setSheet({ kind: "media", photoId: p.photoId, video: p.mediaType === "Video" }) : undefined}
                       action={!locked && entry.staffId === user?.userId && EDITABLE_TYPES.includes(entry.careType)
-                        ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
+                        ? <Pressable onPress={() => setEditing({ id: entry.careLogId, description: entry.description, notes: entry.notes ?? "", internal: entry.isInternal, reason: "", removeIds: [] })} hitSlop={6}><Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 13 }}>Sửa</Text></Pressable>
                         : undefined} />
                   ))}
               </>
@@ -510,11 +528,11 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
 
       <Sheet
         visible={!!sheet}
-        title={sheet?.kind === "skip" ? "Bỏ qua hoạt động" : sheet?.kind === "medical" ? "Xác nhận y tế xong?" : sheet?.kind === "close" ? "Chốt care log hôm nay?" : sheet?.kind === "resolve" ? "Đóng sự cố" : sheet?.kind === "dose" ? (sheet.status === "Refused" ? "Cụ từ chối uống" : "Thiếu thuốc") : sheet?.kind === "media" ? (sheet.video ? "Xoá video này?" : "Xoá ảnh này?") : ""}
+        title={sheet?.kind === "skip" ? "Bỏ qua hoạt động" : sheet?.kind === "medical" ? "Xác nhận y tế xong?" : sheet?.kind === "close" ? "Chốt care log hôm nay?" : sheet?.kind === "resolve" ? "Đóng sự cố" : sheet?.kind === "dose" ? (sheet.status === "Refused" ? "Cụ từ chối uống" : "Thiếu thuốc") : ""}
         message={sheet?.kind === "skip" ? `${sheet.item.startTime} · ${sheet.item.activityName}` : sheet?.kind === "medical" ? "Xác nhận đã đo chỉ số và xử lý hết liều thuốc tới giờ." : sheet?.kind === "close" ? "Sau khi chốt sẽ không ghi thêm được trong ngày." : sheet?.kind === "dose" ? `${sheet.dose.medicationName} · ${sheet.dose.dosage}` : undefined}
         inputLabel={sheet?.kind === "skip" ? "Lý do (gia đình xem được)" : sheet?.kind === "resolve" ? "Kết quả xử lý" : sheet?.kind === "dose" ? "Lý do" : undefined}
-        confirmText={sheet?.kind === "close" ? "Chốt care log" : sheet?.kind === "skip" ? "Bỏ qua" : sheet?.kind === "media" ? "Xoá" : "Xác nhận"}
-        danger={sheet?.kind === "close" || sheet?.kind === "media"}
+        confirmText={sheet?.kind === "close" ? "Chốt care log" : sheet?.kind === "skip" ? "Bỏ qua" : "Xác nhận"}
+        danger={sheet?.kind === "close"}
         onCancel={() => setSheet(null)}
         onConfirm={async (text) => {
           const current = sheet;
@@ -524,9 +542,8 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
           if (current.kind === "close") await staffApi.closeDay(elderlyId);
           if (current.kind === "resolve") await staffApi.updateIncident(current.incident.incidentId, "Resolved", text);
           if (current.kind === "dose") await staffApi.updateDose(current.dose.medicationRecordId, current.status, text);
-          if (current.kind === "media") await staffExtraApi.deleteMedia(current.photoId);
           setSheet(null);
-          setNotice(current.kind === "skip" ? `Đã bỏ qua "${current.item.activityName}".` : current.kind === "medical" ? "Đã xác nhận phần y tế." : current.kind === "close" ? "Đã chốt care log hôm nay." : current.kind === "resolve" ? "Đã đóng sự cố." : current.kind === "media" ? (current.video ? "Đã xoá video." : "Đã xoá ảnh.") : "Đã cập nhật liều thuốc.");
+          setNotice(current.kind === "skip" ? `Đã bỏ qua "${current.item.activityName}".` : current.kind === "medical" ? "Đã xác nhận phần y tế." : current.kind === "close" ? "Đã chốt care log hôm nay." : current.kind === "resolve" ? "Đã đóng sự cố." : "Đã cập nhật liều thuốc.");
           await load();
         }}
       />

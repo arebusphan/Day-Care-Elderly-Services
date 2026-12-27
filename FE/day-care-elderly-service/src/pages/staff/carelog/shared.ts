@@ -53,3 +53,21 @@ export const errorMessage = (error: any, fallback: string) => {
   if (typeof message === "string" && message.trim()) return message;
   return error?.response?.status ? `${fallback} (HTTP ${error.response.status})` : fallback;
 };
+
+/** Mục nhật ký đang sửa tại chỗ; ảnh / video chỉ đổi thật khi bấm Lưu sửa */
+export interface EditingEntry {
+  id: number;
+  description: string;
+  notes: string;
+  internal: boolean;
+  reason: string;
+  removeIds: number[];
+  newPhotos: File[];
+  newVideo: File | null;
+}
+
+/** Yêu cầu mở form đo chỉ số của 1 cụ, gắn sẵn hoạt động trong lịch */
+export interface VitalsRequest {
+  elderlyId: number;
+  item: import("../../../services/scheduleService").ScheduleItem;
+}

@@ -9,13 +9,14 @@ import { useAuth } from "../../../context/AuthContext";
 import incidentReportService from "../../../services/incidentReportService";
 import type { IncidentReport } from "../../../services/incidentReportService";
 import { localDate, filterValidImageFiles, MAX_PHOTOS, errorMessage, MANUAL_TYPES, normalizeText } from "./shared";
-import type { CareSection, PeopleFilter, PendingDialog } from "./shared";
+import type { CareSection, EditingEntry, PeopleFilter, PendingDialog, VitalsRequest } from "./shared";
 
 /** Toàn bộ state, dữ liệu và thao tác của trang care log staff (dùng chung cho các tab) */
-export function useCareLog() {
+export function useCareLog(vitalsRequest?: VitalsRequest | null) {
+  const initialVitals = React.useRef(vitalsRequest ?? null);
   const [date, setDate] = useState(localDate);
   const [elderly, setElderly] = useState<StaffElderlyToday[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(vitalsRequest?.elderlyId ?? null);
   const [day, setDay] = useState<CareLogDay | null>(null);
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [loadingDay, setLoadingDay] = useState(false);
@@ -30,7 +31,7 @@ export function useCareLog() {
   const [incidents, setIncidents] = useState<StaffIncident[]>([]);
   const [doseNotes, setDoseNotes] = useState<Record<number, string>>({});
   const [activeIncidentDetail, setActiveIncidentDetail] = useState<{ report: IncidentReport; tab: "handling" | "supplies" | "photos" } | null>(null);
-  const [activeSection, setActiveSection] = useState<CareSection>("schedule");
+  const [activeSection, setActiveSection] = useState<CareSection>(vitalsRequest ? "health" : "schedule");
   const [search, setSearch] = useState("");
   const [peopleFilter, setPeopleFilter] = useState<PeopleFilter>("all");
   const [dialog, setDialog] = useState<PendingDialog>(null);
@@ -61,7 +62,7 @@ export function useCareLog() {
     apply(file);
   };
   /** Mục nhật ký đang sửa tại chỗ */
-  const [editing, setEditing] = useState<{ id: number; description: string; notes: string; internal: boolean } | null>(null);
+  const [editing, setEditing] = useState<EditingEntry | null>(null);
 
   const addPendingPhotos = (files: FileList | null) => {
     if (!files?.length) return;
@@ -71,16 +72,26 @@ export function useCareLog() {
   };
 
   const saveEdit = async () => {
-    if (!editing || !editing.description.trim()) return;
+    if (!editing || !editing.description.trim() || !editing.reason.trim()) return;
+    const { id, removeIds, newPhotos, newVideo } = editing;
+    const reason = editing.reason.trim();
     setSaving(true); setError(""); setNotice("");
     try {
-      const updated = await careLogService.updateEntry(editing.id, { description: editing.description.trim(), notes: editing.notes.trim() || undefined, isInternal: editing.internal });
-      setDay((current) => current ? { ...current, entries: current.entries.map((e) => e.careLogId === updated.careLogId ? { ...e, ...updated } : e) } : current);
+      await careLogService.updateEntry(id, { description: editing.description.trim(), notes: editing.notes.trim() || undefined, isInternal: editing.internal, reason });
+      for (const photoId of removeIds) await careLogService.deletePhoto(photoId, reason);
+      if (newPhotos.length) await careLogService.uploadPhotos(id, newPhotos, reason);
+      if (newVideo) { setVideoProgress(0); await careLogService.uploadVideo(id, newVideo, setVideoProgress, reason); }
       setEditing(null);
       setNotice("Đã cập nhật mục nhật ký.");
-      await loadSchedule(selectedId);
-    } catch (err: any) { setError(errorMessage(err, "Không sửa được mục nhật ký.")); }
-    finally { setSaving(false); }
+    } catch (err: any) {
+      // Một phần có thể đã lưu: đóng form để tải lại đúng trạng thái trên máy chủ
+      setEditing(null);
+      setError(errorMessage(err, "Không sửa được mục nhật ký."));
+    } finally {
+      setVideoProgress(null);
+      await refreshDay().catch(() => undefined);
+      setSaving(false);
+    }
   };
 
   const refreshExtras = async () => {
@@ -141,7 +152,8 @@ export function useCareLog() {
     finally { setConfirmingAddonPayment(null); }
   };
 
-  useLiveRefresh(["health", "incidents", "attendance"], () => refreshDay().catch(() => undefined));
+  // Tải lại cả danh sách cụ: trạng thái "đã chốt" nằm ở đó, nếu không nút Sửa / Ghi vẫn còn sau khi chốt ở máy khác
+  useLiveRefresh(["health", "incidents", "attendance"], () => Promise.all([careLogService.getTodayElderly().then(setElderly), refreshDay()]).catch(() => undefined));
 
   /** Bấm "Ghi" trên 1 hoạt động: mở đúng form (Chỉ số hoặc Nhật ký) đã điền sẵn loại và tên hoạt động. */
   const startRecording = (item: ScheduleItem) => {
@@ -209,7 +221,10 @@ export function useCareLog() {
 
   useEffect(() => { void loadAdditionalServices(selectedId, date); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setLinkActivity(null); setEditing(null); setPendingPhotos([]); setPendingVideo(null); void loadSchedule(selectedId); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const request = initialVitals.current;
+    if (request && selectedId !== request.elderlyId) initialVitals.current = null;
+    setLinkActivity(initialVitals.current?.item ?? null); setEditing(null); setPendingPhotos([]); setPendingVideo(null); void loadSchedule(selectedId); }, [selectedId, date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = useMemo(() => elderly.find((person) => person.elderlyId === selectedId) ?? null, [elderly, selectedId]);
   /** Cảnh báo (sự cố chưa xử lý xong) và thuốc chờ uống theo từng cụ, dùng cho huy hiệu + bộ lọc */
@@ -299,8 +314,8 @@ export function useCareLog() {
           photoNote = ` kèm ${photos.length} ảnh`;
           setPendingPhotos([]);
         } catch (err: any) {
-          // Mục đã lưu; ảnh lỗi thì giữ lại để staff thử "+ Thêm ảnh" ở mục đó
-          setError(errorMessage(err, "Đã lưu ghi nhận nhưng tải ảnh lỗi, hãy thử lại bằng nút \"+ Thêm ảnh\"."));
+          // Mục đã lưu; ảnh lỗi thì staff thêm lại bằng "Sửa" ở mục đó
+          setError(errorMessage(err, "Đã lưu ghi nhận nhưng tải ảnh lỗi, hãy thử lại bằng nút \"Sửa\" ở mục đó."));
           setPendingPhotos([]);
         }
       }
@@ -311,8 +326,8 @@ export function useCareLog() {
           entry = { ...entry, photos: [...entry.photos, video] };
           photoNote += " kèm video";
         } catch (err: any) {
-          // Mục đã lưu; video lỗi thì staff thử lại bằng "+ Thêm video" ở mục đó
-          setError(errorMessage(err, "Đã lưu ghi nhận nhưng tải video lỗi, hãy thử lại bằng nút \"+ Thêm video\"."));
+          // Mục đã lưu; video lỗi thì staff thêm lại bằng "Sửa" ở mục đó
+          setError(errorMessage(err, "Đã lưu ghi nhận nhưng tải video lỗi, hãy thử lại bằng nút \"Sửa\" ở mục đó."));
         } finally {
           setPendingVideo(null);
           setVideoProgress(null);
@@ -365,29 +380,7 @@ export function useCareLog() {
     }
   };
 
-  const uploadEntryPhotos = async (entry: CareLogEntry, files: FileList | null) => {
-    if (!files?.length) return;
-    setSaving(true); setError(""); setNotice("");
-    try { await careLogService.uploadPhotos(entry.careLogId, Array.from(files)); await refreshDay(); setNotice("Đã tải ảnh lên."); }
-    catch (err: any) { setError(err?.response?.data?.message || "Không tải được ảnh."); }
-    finally { setSaving(false); }
-  };
-
-  const removePhoto = async (photoId: number) => {
-    setSaving(true); setError("");
-    try { await careLogService.deletePhoto(photoId); await refreshDay(); setNotice("Đã xóa."); }
-    catch (err: any) { setError(err?.response?.data?.message || "Không xóa được."); }
-    finally { setSaving(false); }
-  };
-
-  const uploadEntryVideo = async (entry: CareLogEntry, file: File) => {
-    setSaving(true); setError(""); setNotice(""); setVideoProgress(0);
-    try { await careLogService.uploadVideo(entry.careLogId, file, setVideoProgress); await refreshDay(); setNotice("Đã tải video lên, gia đình xem được trong nhật ký chăm sóc."); }
-    catch (err: any) { setError(err?.response?.data?.message || "Không tải được video."); }
-    finally { setSaving(false); setVideoProgress(null); }
-  };
-
-  return { date, setDate, elderly, setElderly, selectedId, setSelectedId, day, setDay, loadingPeople, setLoadingPeople, loadingDay, setLoadingDay, saving, setSaving, error, setError, notice, setNotice, careType, setCareType, description, setDescription, notes, setNotes, internal, setInternal, doses, setDoses, incidents, setIncidents, doseNotes, setDoseNotes, activeIncidentDetail, setActiveIncidentDetail, activeSection, setActiveSection, search, setSearch, peopleFilter, setPeopleFilter, dialog, setDialog, resolveNote, setResolveNote, schedule, setSchedule, week, setWeek, additionalServices, setAdditionalServices, additionalServiceNotes, setAdditionalServiceNotes, confirmingAddonPayment, setConfirmingAddonPayment, linkActivity, setLinkActivity, user, pendingPhotos, setPendingPhotos, photoPreviews, pendingVideo, setPendingVideo, videoPreview, videoProgress, setVideoProgress, pickVideo, editing, setEditing, addPendingPhotos, saveEdit, refreshExtras, loadSchedule, refreshDay, loadAdditionalServices, recordAdditionalService, confirmAddonPayment, startRecording, skipActivity, selected, personStats, peopleCounts, visibleElderly, searchRef, runDayAction, isToday, vitalsToday, journalEntries, submit, handleVitals, openIncidentDetail, uploadEntryPhotos, removePhoto, uploadEntryVideo };
+  return { date, setDate, elderly, setElderly, selectedId, setSelectedId, day, setDay, loadingPeople, setLoadingPeople, loadingDay, setLoadingDay, saving, setSaving, error, setError, notice, setNotice, careType, setCareType, description, setDescription, notes, setNotes, internal, setInternal, doses, setDoses, incidents, setIncidents, doseNotes, setDoseNotes, activeIncidentDetail, setActiveIncidentDetail, activeSection, setActiveSection, search, setSearch, peopleFilter, setPeopleFilter, dialog, setDialog, resolveNote, setResolveNote, schedule, setSchedule, week, setWeek, additionalServices, setAdditionalServices, additionalServiceNotes, setAdditionalServiceNotes, confirmingAddonPayment, setConfirmingAddonPayment, linkActivity, setLinkActivity, user, pendingPhotos, setPendingPhotos, photoPreviews, pendingVideo, setPendingVideo, videoPreview, videoProgress, setVideoProgress, pickVideo, editing, setEditing, addPendingPhotos, saveEdit, refreshExtras, loadSchedule, refreshDay, loadAdditionalServices, recordAdditionalService, confirmAddonPayment, startRecording, skipActivity, selected, personStats, peopleCounts, visibleElderly, searchRef, runDayAction, isToday, vitalsToday, journalEntries, submit, handleVitals, openIncidentDetail };
 }
 
 export type CareLogContext = ReturnType<typeof useCareLog>;

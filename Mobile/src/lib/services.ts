@@ -25,7 +25,7 @@ export const staffApi = {
   schedule: (elderlyId: number) => api.get<ScheduleDay>(`/api/staff/care-logs/${elderlyId}/schedule`, { date: today() }),
   addEntry: (elderlyId: number, body: { careType: string; description: string; notes?: string; isInternal: boolean; packageActivityId?: number }) =>
     api.post<CareLogEntry>(`/api/staff/care-logs/${elderlyId}`, body),
-  updateEntry: (careLogId: number, body: { description: string; notes?: string; isInternal: boolean }) =>
+  updateEntry: (careLogId: number, body: { description: string; notes?: string; isInternal: boolean; reason: string }) =>
     api.put<CareLogEntry>(`/api/staff/care-logs/entries/${careLogId}`, body),
   uploadPhotos: (careLogId: number, photos: PickedPhoto[]) => api.upload<Photo[]>(`/api/staff/care-logs/entries/${careLogId}/photos`, "files", photos),
   recordVitals: (elderlyId: number, body: Record<string, number | string | undefined>) =>

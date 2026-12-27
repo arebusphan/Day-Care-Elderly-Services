@@ -50,3 +50,7 @@
 .fs-main-col { display: grid; gap: 20px; align-content: start; }
 
 .fs-soon { margin-left: auto; font-size: 10px; background: #eef2f6; color: #64748b; padding: 1px 7px; border-radius: 99px; font-style: normal; }
+
+/* Nhật ký + Ghi nhanh: cỡ chữ theo trang Tổng quan (tiêu đề thẻ 17px đậm, chữ phụ 13px, nhãn tròn giữ 12px) */
+.fh-type h2, .fh-type h3 { font-size: 17px; line-height: 1.5; font-weight: 700; }
+.fh-type .text-xs:not(.rounded-full) { font-size: 13px; line-height: 1.45; }

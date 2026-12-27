@@ -20,6 +20,9 @@ export interface CareLogEntry {
   data: Record<string, unknown> | null;
   isInternal: boolean;
   packageActivityId?: number | null;
+  /** Lần sửa gần nhất (chỉ staff nhận được) */
+  editedAt?: string | null;
+  editReason?: string | null;
   recordedAt: string;
   staffId: number;
   staffName: string;

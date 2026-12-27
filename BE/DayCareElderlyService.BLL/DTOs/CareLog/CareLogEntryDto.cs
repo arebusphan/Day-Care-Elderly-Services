@@ -20,4 +20,8 @@ public class CareLogEntryDto
     public string StaffName { get; set; } = string.Empty;
     public string JobTitle { get; set; } = string.Empty;
     public List<CareLogPhotoDto> Photos { get; set; } = new();
+
+    /// <summary>Lần sửa gần nhất (chỉ trả cho staff, gia đình không nhận)</summary>
+    public DateTime? EditedAt { get; set; }
+    public string? EditReason { get; set; }
 }

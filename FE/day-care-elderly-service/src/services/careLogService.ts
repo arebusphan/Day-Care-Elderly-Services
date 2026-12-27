@@ -35,6 +35,28 @@ export interface CareLogEntry {
   staffName: string;
   jobTitle: string;
   photos: CareLogPhoto[];
+  /** Lần sửa gần nhất (chỉ staff nhận được) */
+  editedAt?: string | null;
+  editReason?: string | null;
+}
+
+/** 1 hoạt động trong lịch hôm nay và các cụ cần ghi */
+export interface TodayActivity {
+  startTime: string;
+  endTime: string;
+  activityName: string;
+  careType: string;
+  elderly: {
+    elderlyId: number;
+    fullName: string;
+    allergies: string | null;
+    packageActivityId: number;
+    status: "Pending" | "Overdue" | "Done" | "Skipped";
+    checkedIn: boolean;
+    isClosed: boolean;
+    recordedAt: string | null;
+    note: string | null;
+  }[];
 }
 
 export interface CareLogDay {
@@ -168,6 +190,10 @@ const careLogService = {
     const response = await api.get<ApiResponse<StaffElderlyToday[]>>("/api/staff/elderly/today");
     return response.data.data ?? (response.data as unknown as StaffElderlyToday[]);
   },
+  async getTodayActivities(): Promise<TodayActivity[]> {
+    const response = await api.get<ApiResponse<TodayActivity[]>>("/api/staff/care-logs/today-activities");
+    return response.data.data ?? [];
+  },
   async getDay(elderlyId: number, date: string): Promise<CareLogDay> {
     const response = await api.get<ApiResponse<CareLogDay>>(`/api/staff/care-logs/${elderlyId}`, { params: { date } });
     return response.data.data;
@@ -189,20 +215,22 @@ const careLogService = {
     return response.data.data;
   },
   /** Sửa nội dung mục nhật ký do chính mình ghi hôm nay (trước khi chốt ngày) */
-  async updateEntry(careLogId: number, input: { description: string; notes?: string; isInternal: boolean }): Promise<CareLogEntry> {
+  async updateEntry(careLogId: number, input: { description: string; notes?: string; isInternal: boolean; reason: string }): Promise<CareLogEntry> {
     const response = await api.put<ApiResponse<CareLogEntry>>(`/api/staff/care-logs/entries/${careLogId}`, input);
     return response.data.data;
   },
-  async uploadPhotos(careLogId: number, files: File[]): Promise<CareLogPhoto[]> {
+  async uploadPhotos(careLogId: number, files: File[], reason?: string): Promise<CareLogPhoto[]> {
     const form = new FormData();
     files.forEach((file) => form.append("files", file));
+    if (reason) form.append("reason", reason);
     const response = await api.post<ApiResponse<CareLogPhoto[]>>(`/api/staff/care-logs/entries/${careLogId}/photos`, form, { headers: { "Content-Type": "multipart/form-data" } });
     return response.data.data ?? [];
   },
   /** Tải 1 video ngắn cho mục care log (≤ 60 giây, ≤ 50MB); onProgress nhận % đã tải */
-  async uploadVideo(careLogId: number, file: File, onProgress?: (percent: number) => void): Promise<CareLogPhoto> {
+  async uploadVideo(careLogId: number, file: File, onProgress?: (percent: number) => void, reason?: string): Promise<CareLogPhoto> {
     const form = new FormData();
     form.append("file", file);
+    if (reason) form.append("reason", reason);
     const response = await api.post<ApiResponse<CareLogPhoto>>(`/api/staff/care-logs/entries/${careLogId}/videos`, form, {
       headers: { "Content-Type": "multipart/form-data" },
       timeout: 5 * 60 * 1000,
@@ -211,8 +239,8 @@ const careLogService = {
     return response.data.data;
   },
   /** Xoá ảnh hoặc video của mục care log */
-  async deletePhoto(photoId: number): Promise<void> {
-    await api.delete(`/api/staff/care-logs/photos/${photoId}`);
+  async deletePhoto(photoId: number, reason: string): Promise<void> {
+    await api.delete(`/api/staff/care-logs/photos/${photoId}`, { params: { reason } });
   },
   async recordVitals(elderlyId: number, input: RecordVitalsInput): Promise<VitalsResult> {
     const response = await api.post<ApiResponse<VitalsResult>>(`/api/staff/care-logs/${elderlyId}/vitals`, input);

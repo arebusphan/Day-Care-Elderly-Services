@@ -407,6 +407,68 @@ public class CareLogService : ICareLogService
         return result.Values.OrderBy(service => service.ServiceName).ToList();
     }
 
+    // ===== Việc làm hôm nay: hoạt động trong lịch -> các cụ mình phụ trách =====
+
+    public async Task<ApiResponse<List<TodayActivityDto>>> GetTodayActivitiesAsync(int userId)
+    {
+        var staff = await GetStaffAsync(userId);
+        if (staff == null)
+        {
+            return ApiResponse<List<TodayActivityDto>>.Fail("Tài khoản chưa có hồ sơ nhân viên.");
+        }
+
+        var today = VietnamTime.Today;
+        var checkedIn = (await _context.AttendanceRecords.AsNoTracking()
+            .Where(a => a.AttendanceDate == today && a.CheckInAt != null)
+            .Select(a => a.ElderlyId)
+            .ToListAsync()).ToHashSet();
+        // Chỉ cụ được GHI (phân công hôm nay); Admin không giới hạn thì lấy cụ đã check-in
+        var ids = (await GetAssignedElderlyIdsAsync(staff) ?? checkedIn).ToList();
+
+        var elderlyList = await _context.ElderlyMembers.AsNoTracking()
+            .Where(e => ids.Contains(e.ElderlyId) && e.IsActive)
+            .OrderBy(e => e.FullName)
+            .ToListAsync();
+        var (from, to) = VietnamTime.DayRange(today);
+        var closed = (await _context.CareLogs.AsNoTracking()
+            .Where(c => ids.Contains(c.ElderlyId) && c.CareType == CareLogTypes.Close && c.RecordedAt >= from && c.RecordedAt < to)
+            .Select(c => c.ElderlyId)
+            .ToListAsync()).ToHashSet();
+
+        var rows = new List<(ScheduleItemDto Item, ElderlyMember Elderly)>();
+        foreach (var elderly in elderlyList)
+        {
+            var day = await CareLogSchedule.BuildDayAsync(_context, elderly, today, includeInternal: true);
+            rows.AddRange(day.Items.Select(item => (item, elderly)));
+        }
+
+        var result = rows
+            .GroupBy(r => (r.Item.StartTime, r.Item.EndTime, r.Item.ActivityName, r.Item.CareType))
+            .OrderBy(g => g.Key.StartTime).ThenBy(g => g.Key.ActivityName)
+            .Select(g => new TodayActivityDto
+            {
+                StartTime = g.Key.StartTime,
+                EndTime = g.Key.EndTime,
+                ActivityName = g.Key.ActivityName,
+                CareType = g.Key.CareType,
+                Elderly = g.Select(r => new TodayActivityElderlyDto
+                {
+                    ElderlyId = r.Elderly.ElderlyId,
+                    FullName = r.Elderly.FullName,
+                    Allergies = r.Elderly.Allergies,
+                    PackageActivityId = r.Item.PackageActivityId,
+                    Status = r.Item.Status,
+                    CheckedIn = checkedIn.Contains(r.Elderly.ElderlyId),
+                    IsClosed = closed.Contains(r.Elderly.ElderlyId),
+                    RecordedAt = r.Item.RecordedAt,
+                    Note = r.Item.Note
+                }).ToList()
+            })
+            .ToList();
+
+        return ApiResponse<List<TodayActivityDto>>.Ok(result, "Lấy việc làm hôm nay thành công.");
+    }
+
     // ===== Lịch hoạt động theo gói =====
 
     public async Task<ApiResponse<ScheduleDayDto>> GetScheduleAsync(int userId, int elderlyId, DateOnly? date)
@@ -527,7 +589,13 @@ public class CareLogService : ICareLogService
             return ApiResponse<CareLogEntryDto>.Fail("Chỉ sửa được mục nhật ký do chính bạn ghi.");
         }
 
-        if (!CareLogTypes.Manual.Contains(log.CareType) && log.CareType != CareLogTypes.Skip)
+        var reasonError = CareLogEditRules.CheckReason(dto.Reason);
+        if (reasonError != null)
+        {
+            return ApiResponse<CareLogEntryDto>.Fail(reasonError);
+        }
+
+        if (!CareLogEditRules.IsEditableType(log.CareType))
         {
             return ApiResponse<CareLogEntryDto>.Fail("Không sửa được mục chỉ số, thuốc hoặc xác nhận / chốt ngày.");
         }
@@ -548,20 +616,27 @@ public class CareLogService : ICareLogService
         log.Description = dto.Description.Trim();
         log.Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
         log.IsInternal = dto.IsInternal;
+        var editedAt = VietnamTime.Now;
+        var reason = dto.Reason.Trim();
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "UPDATE_CARE_LOG", nameof(CareLog), log.CareLogId.ToString(), new
         {
             log.ElderlyId,
             Before = before,
-            After = new { log.Description, log.Notes, log.IsInternal }
+            After = new { log.Description, log.Notes, log.IsInternal },
+            Reason = reason,
+            EditedAt = editedAt
         });
 
-        return ApiResponse<CareLogEntryDto>.Ok(CareLogShared.ToEntryDto(log), "Đã cập nhật mục nhật ký.");
+        var result = CareLogShared.ToEntryDto(log);
+        result.EditedAt = editedAt;
+        result.EditReason = reason;
+        return ApiResponse<CareLogEntryDto>.Ok(result, "Đã cập nhật mục nhật ký.");
     }
 
     // ===== Ảnh =====
 
-    public async Task<ApiResponse<List<CareLogPhotoDto>>> AddPhotosAsync(int userId, int careLogId, List<PhotoUploadFile> files)
+    public async Task<ApiResponse<List<CareLogPhotoDto>>> AddPhotosAsync(int userId, int careLogId, List<PhotoUploadFile> files, string? reason = null)
     {
         if (files.Count == 0)
         {
@@ -601,6 +676,7 @@ public class CareLogService : ICareLogService
         }
 
         var (_, _, error) = await GetWritableAsync(userId, log.ElderlyId);
+        error ??= CareLogEditRules.CheckAttach(userId, log.StaffId, log.CareType, log.RecordedAt, VietnamTime.Now, reason);
         if (error != null)
         {
             return ApiResponse<List<CareLogPhotoDto>>.Fail(error);
@@ -649,13 +725,14 @@ public class CareLogService : ICareLogService
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "UPLOAD_CARE_LOG_PHOTOS", nameof(CareLog), log.CareLogId.ToString(), new
         {
-            PhotoCount = photos.Count
+            PhotoCount = photos.Count,
+            Reason = reason?.Trim()
         });
 
         return ApiResponse<List<CareLogPhotoDto>>.Ok(photos.Select(CareLogShared.ToPhotoDto).ToList(), "Tải ảnh thành công.");
     }
 
-    public async Task<ApiResponse<bool>> DeletePhotoAsync(int userId, int photoId)
+    public async Task<ApiResponse<bool>> DeletePhotoAsync(int userId, int photoId, string? reason = null)
     {
         await CareLogSchema.EnsureColumnsAsync(_context);
         var photo = await _context.CareLogPhotos
@@ -672,6 +749,7 @@ public class CareLogService : ICareLogService
         }
 
         var (_, _, error) = await GetWritableAsync(userId, photo.CareLog.ElderlyId);
+        error ??= CareLogEditRules.CheckRemove(userId, photo.CareLog.StaffId, photo.CareLog.CareType, reason);
         if (error != null)
         {
             return ApiResponse<bool>.Fail(error);
@@ -681,7 +759,8 @@ public class CareLogService : ICareLogService
         await _context.SaveChangesAsync();
         await AuditLogWriter.WriteAsync(_context, userId, "DELETE_CARE_LOG_PHOTO", nameof(CareLogPhoto), photoId.ToString(), new
         {
-            CareLogId = photo.CareLogId
+            CareLogId = photo.CareLogId,
+            Reason = reason?.Trim()
         });
         // Ảnh cũ chưa lưu PublicId thì giữ cách tính cũ
         var publicId = photo.PublicId ?? _imageStorage.CareLogPhotoPublicId(photo.CareLogPhotoId);
@@ -695,7 +774,7 @@ public class CareLogService : ICareLogService
 
     // ===== Video =====
 
-    public async Task<ApiResponse<CareLogPhotoDto>> AddVideoAsync(int userId, int careLogId, PhotoUploadFile file)
+    public async Task<ApiResponse<CareLogPhotoDto>> AddVideoAsync(int userId, int careLogId, PhotoUploadFile file, string? reason = null)
     {
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!VideoExtensions.Contains(extension) || !VideoContentTypes.Contains(file.ContentType.ToLowerInvariant()))
@@ -727,6 +806,7 @@ public class CareLogService : ICareLogService
         }
 
         var (_, _, error) = await GetWritableAsync(userId, log.ElderlyId);
+        error ??= CareLogEditRules.CheckAttach(userId, log.StaffId, log.CareType, log.RecordedAt, VietnamTime.Now, reason);
         if (error != null)
         {
             return ApiResponse<CareLogPhotoDto>.Fail(error);
@@ -775,7 +855,8 @@ public class CareLogService : ICareLogService
         await AuditLogWriter.WriteAsync(_context, userId, "UPLOAD_CARE_LOG_VIDEO", nameof(CareLog), log.CareLogId.ToString(), new
         {
             video.CareLogPhotoId,
-            video.DurationSec
+            video.DurationSec,
+            Reason = reason?.Trim()
         });
 
         return ApiResponse<CareLogPhotoDto>.Ok(CareLogShared.ToPhotoDto(video), "Tải video thành công.");

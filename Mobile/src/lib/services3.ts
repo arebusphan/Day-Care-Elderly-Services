@@ -25,7 +25,7 @@ export const staffExtraApi = {
   /** 1 video ngắn cho mục care log (≤ 60 giây, ≤ 50MB) */
   uploadVideo: (careLogId: number, video: PickedFile) => api.upload<unknown>(`/api/staff/care-logs/entries/${careLogId}/videos`, "file", [video]),
   /** Xoá ảnh hoặc video của mục care log */
-  deleteMedia: (photoId: number) => api.del<unknown>(`/api/staff/care-logs/photos/${photoId}`),
+  deleteMedia: (photoId: number, reason: string) => api.del<unknown>(`/api/staff/care-logs/photos/${photoId}?reason=${encodeURIComponent(reason)}`),
 
   supplies: (params: { search?: string; isLowStock?: boolean; pageNumber?: number; pageSize?: number }) =>
     api.get<PagedResult<MedicalSupply>>("/api/medical-supplies", { isActive: true, pageSize: 50, ...params }),

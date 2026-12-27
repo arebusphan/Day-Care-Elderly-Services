@@ -58,8 +58,35 @@ public static class CareLogShared
             IsClosed = closed != null,
             ClosedAt = closed?.RecordedAt,
             ClosedBy = closed?.Staff?.FullName,
-            Entries = logs.Select(ToEntryDto).ToList()
+            Entries = await ToEntryDtosAsync(context, logs, withEditInfo: includeInternal)
         };
+    }
+
+    /// <summary>Kèm "đã sửa lúc / lý do" lấy từ nhật ký kiểm toán (chỉ cho staff).</summary>
+    private static async Task<List<CareLogEntryDto>> ToEntryDtosAsync(AppDbContext context, List<CareLog> logs, bool withEditInfo)
+    {
+        var entries = logs.Select(ToEntryDto).ToList();
+        if (!withEditInfo || entries.Count == 0) return entries;
+
+        var ids = entries.Select(e => e.CareLogId.ToString()).ToList();
+        var edits = await context.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityName == nameof(CareLog) && a.Action == "UPDATE_CARE_LOG" && ids.Contains(a.EntityId!))
+            .OrderBy(a => a.AuditLogId)
+            .Select(a => new { a.EntityId, a.Details })
+            .ToListAsync();
+
+        foreach (var entry in entries)
+        {
+            var last = edits.LastOrDefault(a => a.EntityId == entry.CareLogId.ToString());
+            if (last == null || ParseJson(last.Details) is not { ValueKind: JsonValueKind.Object } details) continue;
+            // Thời điểm lấy theo giờ Việt Nam ghi trong Details, không theo AuditLog.CreatedAt
+            if (details.TryGetProperty("Reason", out var reason) && details.TryGetProperty("EditedAt", out var at))
+            {
+                entry.EditReason = reason.GetString();
+                entry.EditedAt = at.GetDateTime();
+            }
+        }
+        return entries;
     }
 
     public static CareLogEntryDto ToEntryDto(CareLog log) => new()

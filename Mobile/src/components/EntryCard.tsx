@@ -57,6 +57,7 @@ export function EntryCard({ entry, action, onOpenPhoto, onDeleteMedia }: { entry
         </View>
       )}
       <Text style={[s.muted, { marginTop: 6, fontSize: 12 }]}>Ghi bởi {entry.staffName || "Nhân viên"}</Text>
+      {!!entry.editedAt && <Text style={{ marginTop: 2, fontSize: 12, color: "#b45309" }}>Đã sửa lúc {timeLabel(entry.editedAt)} · Lý do: {entry.editReason}</Text>}
     </View>
   );
 }

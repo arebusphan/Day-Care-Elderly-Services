@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CalendarCheck, CalendarDays, History, House, LayoutDashboard, Maximize, MessageCircle, NotebookPen,
+  CalendarCheck, CalendarDays, History, House, LayoutDashboard, Maximize, MessageCircle, NotebookPen, ListChecks,
   Package, Pill, Receipt, Siren, Sun, Users,
   Menu, UserRoundX,
 } from "lucide-react";
@@ -10,6 +10,8 @@ import NotificationBell from "../../components/NotificationBell";
 import AccountMenu from "../../components/AccountMenu";
 import AssignedElderlyView from "./AssignedElderlyView";
 import CareLogView from "./CareLogView";
+import QuickLogView from "./QuickLogView";
+import type { VitalsRequest } from "./carelog/shared";
 import AdditionalServicesView from "./AdditionalServicesView";
 import AttendanceView from "./AttendanceView";
 import MedicationPlanView from "./MedicationPlanView";
@@ -38,6 +40,7 @@ const NAV: NavGroup[] = [
     { id: "attendance", icon: CalendarCheck, vi: "Điểm danh", en: "Attendance" },
   ] },
   { vi: "CHĂM SÓC HẰNG NGÀY", en: "DAILY CARE", items: [
+    { id: "quick_log", icon: ListChecks, vi: "Ghi nhanh hôm nay", en: "Quick log" },
     { id: "carelog", icon: NotebookPen, vi: "Nhật ký chăm sóc", en: "Care log" },
     { id: "medication", icon: Pill, vi: "Kế hoạch thuốc", en: "Medication plan" },
     { id: "dose_history", icon: History, vi: "Lịch sử cho uống", en: "Dose history" },
@@ -61,6 +64,8 @@ const StaffDashboardInner: React.FC = () => {
   const { tr, lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Bấm "Đo" ở Ghi nhanh: mở Nhật ký đúng cụ, đúng form chỉ số */
+  const [vitalsRequest, setVitalsRequest] = useState<VitalsRequest | null>(null);
 
   const activeItem = ALL_ITEMS.find((item) => item.id === activeTab) || ALL_ITEMS[0];
   const toggleFullscreen = () => {
@@ -83,7 +88,7 @@ const StaffDashboardInner: React.FC = () => {
               {g.items.map((n) => {
                 const Icon = n.icon;
                 return (
-                  <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => { setActiveTab(n.id); setMenuOpen(false); }}>
+                  <button key={n.id} className={`fh-it${activeTab === n.id ? " on" : ""}`} onClick={() => { setVitalsRequest(null); setActiveTab(n.id); setMenuOpen(false); }}>
                     <span className="fh-t"><Icon size={16} /></span><b>{lang === "en" ? n.en : n.vi}</b>
                   </button>
                 );
@@ -114,7 +119,9 @@ const StaffDashboardInner: React.FC = () => {
             ) : activeTab === "assigned_elderly" ? (
               <AssignedElderlyView />
             ) : activeTab === "carelog" ? (
-              <CareLogView onNavigate={setActiveTab} />
+              <CareLogView onNavigate={setActiveTab} vitalsRequest={vitalsRequest} />
+            ) : activeTab === "quick_log" ? (
+              <QuickLogView onVitals={(request) => { setVitalsRequest(request); setActiveTab("carelog"); }} />
             ) : activeTab === "additional_services" ? (
               <AdditionalServicesView />
             ) : activeTab === "incidents" ? (

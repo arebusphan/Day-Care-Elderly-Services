@@ -32,6 +32,13 @@ public class StaffCareLogController : ApiControllerBase
         RunAsync(userId => _careLogService.GetTodayElderlyAsync(userId), "lấy danh sách người cao tuổi hôm nay");
 
     /// <summary>
+    /// Việc làm hôm nay: hoạt động trong lịch và các cụ cần ghi care log cho từng hoạt động
+    /// </summary>
+    [HttpGet("care-logs/today-activities")]
+    public Task<IActionResult> GetTodayActivities() =>
+        RunAsync(userId => _careLogService.GetTodayActivitiesAsync(userId), "lấy việc làm hôm nay");
+
+    /// <summary>
     /// Lịch hoạt động theo gói của cụ trong ngày (mặc định hôm nay) + trạng thái từng hoạt động
     /// </summary>
     [HttpGet("care-logs/{elderlyId:int}/schedule")]
@@ -93,7 +100,7 @@ public class StaffCareLogController : ApiControllerBase
     [RequestSizeLimit(30 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<List<CareLogPhotoDto>>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<List<CareLogPhotoDto>>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> UploadPhotos(int careLogId, [FromForm] List<IFormFile> files)
+    public async Task<IActionResult> UploadPhotos(int careLogId, [FromForm] List<IFormFile> files, [FromForm] string? reason)
     {
         var uploads = files.Select(f => new PhotoUploadFile
         {
@@ -105,7 +112,7 @@ public class StaffCareLogController : ApiControllerBase
 
         try
         {
-            return await RunAsync(userId => _careLogService.AddPhotosAsync(userId, careLogId, uploads), "tải ảnh", created: true);
+            return await RunAsync(userId => _careLogService.AddPhotosAsync(userId, careLogId, uploads, reason), "tải ảnh", created: true);
         }
         finally
         {
@@ -126,7 +133,7 @@ public class StaffCareLogController : ApiControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = 55 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<CareLogPhotoDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> UploadVideo(int careLogId, IFormFile? file)
+    public async Task<IActionResult> UploadVideo(int careLogId, IFormFile? file, [FromForm] string? reason)
     {
         if (file == null)
         {
@@ -143,7 +150,7 @@ public class StaffCareLogController : ApiControllerBase
 
         try
         {
-            return await RunAsync(userId => _careLogService.AddVideoAsync(userId, careLogId, upload), "tải video", created: true);
+            return await RunAsync(userId => _careLogService.AddVideoAsync(userId, careLogId, upload, reason), "tải video", created: true);
         }
         finally
         {
@@ -157,8 +164,8 @@ public class StaffCareLogController : ApiControllerBase
     [HttpDelete("care-logs/photos/{photoId:int}")]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status400BadRequest)]
-    public Task<IActionResult> DeletePhoto(int photoId) =>
-        RunAsync(userId => _careLogService.DeletePhotoAsync(userId, photoId), "xoá ảnh");
+    public Task<IActionResult> DeletePhoto(int photoId, [FromQuery] string? reason) =>
+        RunAsync(userId => _careLogService.DeletePhotoAsync(userId, photoId, reason), "xoá ảnh");
 
     /// <summary>
     /// Đo chỉ số (điều dưỡng). Vượt ngưỡng thì tạo sự cố VITALS_ALERT và báo gia đình.
