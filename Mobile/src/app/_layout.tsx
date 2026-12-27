@@ -66,6 +66,7 @@ export default function RootLayout() {
         <Stack.Screen name="staff" options={{ headerShown: false }} />
         <Stack.Screen name="family" options={{ headerShown: false }} />
         <Stack.Screen name="care/[id]" options={fam("Chăm sóc")} />
+        <Stack.Screen name="quick-log" options={fam("Ghi nhanh hôm nay")} />
         <Stack.Screen name="follow/[id]" options={fam("Theo dõi")} />
         <Stack.Screen name="chat/[id]" options={{ title: "Tin nhắn" }} />
         <Stack.Screen name="medication/[id]" options={fam("Kế hoạch thuốc")} />

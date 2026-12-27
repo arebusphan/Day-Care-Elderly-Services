@@ -11,6 +11,16 @@ export const MANUAL_TYPES = ["MEAL", "HYGIENE", "NAP", "MOOD", "ACTIVITY", "NOTE
 /** Loại staff sửa được (mục của chính mình, hôm nay) */
 export const EDITABLE_TYPES = [...MANUAL_TYPES, "SKIP"];
 
+/** Nội dung ghi nhanh một chạm, giống web */
+export const QUICK_NOTES: Record<string, string[]> = {
+  MEAL: ["Ăn hết khẩu phần", "Ăn được một nửa", "Ăn ít"],
+  NAP: ["Ngủ ngon", "Ngủ ít", "Không ngủ"],
+  HYGIENE: ["Đã vệ sinh sạch sẽ", "Cần hỗ trợ"],
+  MOOD: ["Vui vẻ", "Bình thường", "Buồn, ít nói"],
+  ACTIVITY: ["Tham gia tích cực", "Tham gia một phần", "Không tham gia"],
+  NOTE: ["Ổn định, không có gì bất thường"],
+};
+
 export const statusLabels: Record<ScheduleStatus, string> = { Done: "Đã làm", Skipped: "Bỏ qua", Overdue: "Trễ", Pending: "Chưa làm" };
 export const roleLabels: Record<string, string> = { Nurse: "Điều dưỡng", Caregiver: "Hộ lý", Any: "Bất kỳ" };
 export const conditionLabels: Record<string, string> = { DIABETES: "Tiểu đường", HYPERTENSION: "Tăng huyết áp", HEART: "Tim mạch" };

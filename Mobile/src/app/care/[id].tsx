@@ -1,7 +1,7 @@
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image, Linking, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
@@ -47,11 +47,11 @@ const TABS = [
 
 /** Staff: care log 1 cụ hôm nay. key = id để đổi cụ thì form được làm mới, tránh ghi nhầm cụ */
 export default function StaffElderlyScreen() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-  return <StaffElderly key={id} id={id} name={name} />;
+  const { id, name, vitals } = useLocalSearchParams<{ id: string; name?: string; vitals?: string }>();
+  return <StaffElderly key={`${id}-${vitals ?? ""}`} id={id} name={name} vitalsActivity={vitals} />;
 }
 
-function StaffElderly({ id, name }: { id: string; name?: string }) {
+function StaffElderly({ id, name, vitalsActivity }: { id: string; name?: string; vitalsActivity?: string }) {
   const elderlyId = Number(id);
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("schedule");
@@ -117,6 +117,13 @@ function StaffElderly({ id, name }: { id: string; name?: string }) {
     setDescription(`${item.activityName}: `);
     setSection("note"); setTab("journal");
   };
+
+  // Đến từ "Ghi nhanh" (hoạt động đo chỉ số): mở thẳng form đo, gắn sẵn hoạt động
+  const openedVitals = useRef(false);
+  useEffect(() => {
+    const item = vitalsActivity ? schedule?.items.find((i) => i.packageActivityId === Number(vitalsActivity)) : undefined;
+    if (item && !openedVitals.current) { openedVitals.current = true; startRecording(item); }
+  }, [schedule, vitalsActivity]);
 
   // ── Ảnh ──
   const addPhotos = async (camera: boolean) => {

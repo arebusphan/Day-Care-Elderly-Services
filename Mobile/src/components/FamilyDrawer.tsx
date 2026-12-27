@@ -38,6 +38,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
 const STAFF_GROUPS: { title: string; items: Item[] }[] = [
   { title: "CÔNG VIỆC HÔM NAY", items: [
     { label: "Cụ hôm nay", icon: "people-outline", go: () => router.navigate("/staff/elderly") },
+    { label: "Ghi nhanh hôm nay", icon: "checkbox-outline", go: () => router.push("/quick-log") },
     { label: "Thuốc hôm nay", icon: "medkit-outline", go: () => router.navigate("/staff/medication") },
   ] },
   { title: "VẬT TƯ & LỊCH", items: [

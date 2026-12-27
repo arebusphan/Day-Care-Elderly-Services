@@ -9,7 +9,7 @@ import { colors } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { familyApi } from "@/lib/services";
 
-type Key = "home" | "attendance" | "health" | "services" | "elders" | "meds" | "supplies" | "schedule";
+type Key = "home" | "attendance" | "health" | "services" | "elders" | "meds" | "supplies" | "schedule" | "quick";
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const TABS: { key: Key; title: string; icon: IconName }[] = [
   { key: "home", title: "Trang chủ", icon: "home" },
@@ -20,12 +20,13 @@ const TABS: { key: Key; title: string; icon: IconName }[] = [
 
 const STAFF_TABS: { key: Key; title: string; icon: IconName }[] = [
   { key: "elders", title: "Cụ hôm nay", icon: "people" },
+  { key: "quick", title: "Ghi nhanh", icon: "checkbox" },
   { key: "meds", title: "Thuốc", icon: "medkit" },
   { key: "supplies", title: "Vật tư", icon: "cube" },
   { key: "schedule", title: "Lịch", icon: "calendar" },
 ];
 const STAFF_SCREENS: Record<string, Key | null> = {
-  staff: null, care: "elders", elder: "elders", medication: "meds", supplies: "supplies", schedule: "schedule", "staff-messages": null, notifications: null, password: null,
+  staff: null, care: "elders", elder: "elders", medication: "meds", "quick-log": "quick", supplies: "supplies", schedule: "schedule", "staff-messages": null, notifications: null, password: null,
 };
 
 /** Màn của Gia đình → mục được tô sáng (màn chat không có thanh vì còn ô nhập tin) */
@@ -53,6 +54,7 @@ export function FamilyBottomBar() {
   const go = (k: Key) => {
     if (k === "elders") router.dismissTo("/staff/elderly");
     else if (k === "meds") router.dismissTo("/staff/medication");
+    else if (k === "quick") router.navigate("/quick-log");
     else if (k === "supplies") router.navigate("/supplies");
     else if (k === "schedule") router.navigate("/schedule");
     else if (k === "home") router.dismissTo("/family");

@@ -129,3 +129,10 @@ export interface VitalsResult { entry: CareLogEntry; warnings: string[] }
 
 export interface FamilyElderly { elderlyId: number; fullName: string; dateOfBirth?: string; age?: number; relationship: string }
 export interface HealthHistory { vitals: CareLogEntry[]; doses: Dose[] }
+
+/** "Ghi nhanh hôm nay": 1 hoạt động trong lịch hôm nay và các cụ cần ghi */
+export type TodayActivityElderly = {
+  elderlyId: number; fullName: string; allergies: string | null; packageActivityId: number;
+  status: ScheduleStatus; checkedIn: boolean; isClosed: boolean; recordedAt: string | null; note: string | null;
+};
+export type TodayActivity = { startTime: string; endTime: string; activityName: string; careType: string; elderly: TodayActivityElderly[] };

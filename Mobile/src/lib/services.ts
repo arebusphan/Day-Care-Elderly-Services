@@ -2,7 +2,7 @@
 import { api, today } from "./api";
 import type {
   Attendance, AuthResult, CareLogDay, CareLogEntry, Dose, FamilyElderly, HealthHistory, Incident,
-  MyGroup, Photo, PickupPerson, ScheduleDay, VitalsResult, AddonCharge, IncidentSupply } from "./types";
+  MyGroup, Photo, PickupPerson, TodayActivity, ScheduleDay, VitalsResult, AddonCharge, IncidentSupply } from "./types";
 
 type PickedPhoto = { uri: string; fileName?: string | null; mimeType?: string | null; file?: File };
 
@@ -21,6 +21,7 @@ export const staffApi = {
   checkOut: (body: { elderlyId: number; pickupPersonId?: number; idCardLast4?: string; overrideReason?: string }) =>
     api.post<unknown>("/api/attendance/check-out", body),
 
+  todayActivities: () => api.get<TodayActivity[]>("/api/staff/care-logs/today-activities"),
   day: (elderlyId: number) => api.get<CareLogDay>(`/api/staff/care-logs/${elderlyId}`, { date: today() }),
   schedule: (elderlyId: number) => api.get<ScheduleDay>(`/api/staff/care-logs/${elderlyId}/schedule`, { date: today() }),
   addEntry: (elderlyId: number, body: { careType: string; description: string; notes?: string; isInternal: boolean; packageActivityId?: number }) =>
