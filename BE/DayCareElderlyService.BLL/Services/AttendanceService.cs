@@ -18,6 +18,8 @@ public class AttendanceService : IAttendanceService
     private const string NotScheduledMessage =
         "Bạn không được phân lịch làm việc hôm nay nên không thể điểm danh.";
 
+    private const string PhonePickupNotesPrefix = "Xác nhận qua điện thoại:";
+
     private readonly AppDbContext _context;
 
     public AttendanceService(AppDbContext context)
@@ -92,6 +94,7 @@ public class AttendanceService : IAttendanceService
             record.CheckOutAt = null;
             record.CheckOutTime = null;
             record.CheckedOutBy = null;
+            record.PickupPersonId = null;
             record.IsCheckOutConfirmed = false;
             record.IsDropoffConfirmationRequired = false;
             record.DropoffConfirmStatus = null;
@@ -192,6 +195,65 @@ public class AttendanceService : IAttendanceService
         if (record.CheckOutAt != null)
             return FailCheckOut(409, "Người cao tuổi đã được check-out trong ngày hôm nay.");
 
+        // Staff confirms a manual comparison; legacy clients may still submit ID digits.
+        var hasPickupId = request.PickupPersonId.HasValue;
+        var hasIdDigits = !string.IsNullOrEmpty(request.IdCardLast4);
+        if ((!hasPickupId && (hasIdDigits || request.ConfirmedPickupInPerson)) ||
+            (hasPickupId && !hasIdDigits && !request.ConfirmedPickupInPerson))
+            return FailCheckOut(400, "Vui lòng chọn người đón và xác nhận đã đối chiếu thông tin thực tế.");
+
+        if ((request.ToShuttle || request.ConfirmedByPhone) && hasPickupId)
+            return FailCheckOut(400, "Chỉ được chọn một cách xác nhận bàn giao.");
+
+        var hasPhoneDetails = !string.IsNullOrWhiteSpace(request.PhoneConfirmedPickupName)
+            || !string.IsNullOrWhiteSpace(request.PhoneConfirmedContactPhone);
+        if (!request.ConfirmedByPhone && hasPhoneDetails)
+            return FailCheckOut(400, "Cần xác nhận đã gọi điện cho gia đình.");
+
+        string? phonePickupNote = null;
+        if (request.ConfirmedByPhone)
+        {
+            if (request.ToShuttle || record.Status == "Absent" || record.CheckInAt == null)
+                return FailCheckOut(400, "Không thể xác nhận người đón qua điện thoại cho lượt checkout này.");
+
+            var pickupName = request.PhoneConfirmedPickupName?.Trim();
+            if (string.IsNullOrWhiteSpace(pickupName) || pickupName.Length > 150)
+                return FailCheckOut(400, "Vui lòng nhập họ tên người thực tế đến đón.");
+
+            var contact = await _context.ElderlyMembers.AsNoTracking()
+                .Where(e => e.ElderlyId == request.ElderlyId)
+                .Select(e => new { e.EmergencyContactName, e.EmergencyContactPhone })
+                .FirstOrDefaultAsync();
+            var savedPhone = contact?.EmergencyContactPhone?.Trim();
+            if (string.IsNullOrWhiteSpace(savedPhone))
+                return FailCheckOut(400, "Hồ sơ chưa có số liên hệ gia đình. Chưa được bàn giao.");
+            if (!string.Equals(savedPhone, request.PhoneConfirmedContactPhone?.Trim(), StringComparison.Ordinal))
+                return FailCheckOut(400, "Số liên hệ đã thay đổi. Tải lại thông tin và gọi xác nhận theo số trong hồ sơ.");
+
+            var contactName = string.IsNullOrWhiteSpace(contact?.EmergencyContactName)
+                ? "Liên hệ gia đình" : contact.EmergencyContactName.Trim();
+            phonePickupNote = $"{PhonePickupNotesPrefix} {contactName} ({savedPhone}), lúc {now:HH:mm dd/MM/yyyy}, đồng ý cho {pickupName} đón.";
+        }
+
+        AuthorizedPickupPerson? pickupPerson = null;
+        if (request.PickupPersonId.HasValue)
+        {
+            if (record.Status == "Absent" || record.CheckInAt == null)
+                return FailCheckOut(400, "Người cao tuổi chưa được ghi nhận có mặt. Không thể giao cho người đón hộ.");
+            if (hasIdDigits && !System.Text.RegularExpressions.Regex.IsMatch(request.IdCardLast4!, @"^\d{4}$"))
+                return FailCheckOut(400, "Vui lòng nhập đúng 4 số cuối CCCD.");
+
+            pickupPerson = await _context.AuthorizedPickupPersons.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.PickupPersonId == request.PickupPersonId.Value
+                    && p.ElderlyId == request.ElderlyId && p.IsActive);
+            if (pickupPerson == null)
+                return FailCheckOut(400, "Người đón không còn trong danh sách được phép đón của cụ.");
+            if (request.ConfirmedPickupInPerson && !System.Text.RegularExpressions.Regex.IsMatch(pickupPerson.IdCardLast4, @"^[0-9]{4}$"))
+                return FailCheckOut(400, "Hồ sơ người đón thiếu 4 số cuối CCCD hợp lệ. Hãy liên hệ gia đình.");
+            if (hasIdDigits && !string.Equals(pickupPerson.IdCardLast4, request.IdCardLast4, StringComparison.Ordinal))
+                return FailCheckOut(400, "4 số cuối CCCD không khớp. Chưa được bàn giao.");
+        }
+
         // Vắng vẫn cho checkout (tới muộn / về sau): nếu chưa có giờ vào thì lấy giờ checkout.
         if (record.CheckInAt == null)
         {
@@ -205,12 +267,14 @@ public class AttendanceService : IAttendanceService
 
         var hasShuttle = await HasApprovedShuttleAsync(record.ElderlyId);
         // Staff: NCT có SHUTTLE → nút "Đã lên xe" (ToShuttle=true). Không SHUTTLE → checkout thường.
-        if (hasShuttle && !request.ToShuttle)
+        if (hasShuttle && !request.ToShuttle && pickupPerson == null && phonePickupNote == null)
             return FailCheckOut(400, "Người cao tuổi dùng xe đưa đón: hãy bấm \"Đã lên xe\".");
         if (!hasShuttle && request.ToShuttle)
             return FailCheckOut(400, "Người cao tuổi chưa có đăng ký xe đưa đón (SHUTTLE) đã duyệt.");
 
-        if (hasShuttle)
+        record.PickupPersonId = pickupPerson?.PickupPersonId;
+
+        if (request.ToShuttle)
         {
             var deadline = record.AttendanceDate.ToDateTime(new TimeOnly(21, 0));
             record.Notes = "Staff ghi nhận đã lên xe đưa đón.";
@@ -222,7 +286,7 @@ public class AttendanceService : IAttendanceService
         }
         else
         {
-            record.Notes = null;
+            record.Notes = phonePickupNote;
             record.IsDropoffConfirmationRequired = false;
             record.DropoffConfirmStatus = null;
             record.DropoffConfirmDeadline = null;
@@ -241,12 +305,16 @@ public class AttendanceService : IAttendanceService
         {
             record.ElderlyId,
             record.AttendanceDate,
-            ToShuttle = hasShuttle,
+            ToShuttle = request.ToShuttle,
+            record.PickupPersonId,
+            ConfirmedPickupInPerson = request.ConfirmedPickupInPerson,
+            ConfirmedByPhone = request.ConfirmedByPhone,
+            PhoneConfirmation = phonePickupNote,
             record.IsDropoffConfirmationRequired
         });
         await _context.SaveChangesAsync();
 
-        var draftMsg = hasShuttle
+        var draftMsg = request.ToShuttle
             ? "Đã ghi nhận lên xe (chưa gửi thông báo). Nhấn \"Chốt sổ checkout\" khi hoàn tất."
             : "Đã ghi nhận check-out (chưa gửi thông báo). Nhấn \"Chốt sổ checkout\" khi hoàn tất.";
 
@@ -414,6 +482,7 @@ public class AttendanceService : IAttendanceService
             record.CheckOutAt = null;
             record.CheckOutTime = null;
             record.CheckedOutBy = null;
+            record.PickupPersonId = null;
             record.Status = record.CheckInAt == null ? "Absent" : "Present";
             record.IsDropoffConfirmationRequired = false;
             record.DropoffConfirmStatus = null;
@@ -771,6 +840,7 @@ public class AttendanceService : IAttendanceService
             record.CheckOutAt = null;
             record.CheckOutTime = null;
             record.CheckedOutBy = null;
+            record.PickupPersonId = null;
             record.IsCheckOutConfirmed = false;
             record.Status = "Present";
             record.IsDropoffConfirmationRequired = false;
@@ -914,6 +984,7 @@ public class AttendanceService : IAttendanceService
                 UpdatedAt = a.UpdatedAt,
                 UpdatedBy = a.UpdatedBy,
                 CorrectionReason = a.CorrectionReason,
+                PickupVerificationNote = a.Notes != null && a.Notes.StartsWith(PhonePickupNotesPrefix) ? a.Notes : null,
                 IsCheckInConfirmed = a.IsCheckInConfirmed,
                 IsCheckOutConfirmed = a.IsCheckOutConfirmed,
                 IsDropoffConfirmationRequired = a.IsDropoffConfirmationRequired,
@@ -981,6 +1052,8 @@ public class AttendanceService : IAttendanceService
             record.CheckOutAt = null;
             record.CheckOutTime = null;
             record.CheckedOutBy = null;
+            record.PickupPersonId = null;
+            if (IsPhonePickupNote(record.Notes)) record.Notes = null;
             record.IsCheckInConfirmed = true;
             record.IsCheckOutConfirmed = false;
             record.IsDropoffConfirmationRequired = false;
@@ -1024,6 +1097,8 @@ public class AttendanceService : IAttendanceService
             if (newCheckOut == null)
             {
                 record.CheckedOutBy = null;
+                record.PickupPersonId = null;
+                if (IsPhonePickupNote(record.Notes)) record.Notes = null;
                 record.IsCheckOutConfirmed = false;
                 record.IsDropoffConfirmationRequired = false;
                 record.DropoffConfirmStatus = null;
@@ -1037,7 +1112,8 @@ public class AttendanceService : IAttendanceService
                 record.IsCheckOutConfirmed = true;
                 // Giữ confirm xe nếu trước đó là checkout xe / hoặc vẫn còn SHUTTLE
                 shuttleConfirmFamilyUserIds = await GetApprovedShuttleFamilyUserIdsAsync(record.ElderlyId);
-                var keepShuttle = record.IsDropoffConfirmationRequired || shuttleConfirmFamilyUserIds.Count > 0;
+                var keepShuttle = record.PickupPersonId == null && !IsPhonePickupNote(record.Notes)
+                    && (record.IsDropoffConfirmationRequired || shuttleConfirmFamilyUserIds.Count > 0);
                 record.IsDropoffConfirmationRequired = keepShuttle && shuttleConfirmFamilyUserIds.Count > 0;
                 record.DropoffConfirmStatus = null;
                 record.DropoffConfirmDeadline = null;
@@ -1432,9 +1508,17 @@ public class AttendanceService : IAttendanceService
     private static bool HasRole(User user, params string[] roleNames) =>
         user.Roles?.Any(r => roleNames.Contains(r.RoleName)) == true;
 
-    /// <summary>
-    /// Chỉ staff được phân lịch hôm đó và phụ trách nhóm chứa cụ mới được check-in/out/sửa.
-    /// </summary>
+    /// <summary>Only the staff assigned to the elder today may view their pickup identity details.</summary>
+    public async Task<bool> CanViewPickupIdentityAsync(int userId, int elderlyId)
+    {
+        var user = await _context.Users.AsNoTracking().Include(u => u.Roles)
+            .FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null || !user.IsActive || !HasRole(user, "Staff")) return false;
+        var today = VietnamTime.Today;
+        return await EnsureStaffCanAttendAsync(user, elderlyId, today) == null
+            && await IsStaffAssignedToElderlyAsync(userId, elderlyId, today);
+    }
+
     private async Task<string?> EnsureStaffCanAttendAsync(User staff, int elderlyId, DateOnly date)
     {
         if (HasRole(staff, "Admin"))
@@ -1495,6 +1579,9 @@ public class AttendanceService : IAttendanceService
     private Task<bool> IsFamilyLinkedAsync(int userId, int elderlyId) =>
         _context.ElderlyFamilyRelationships.AnyAsync(r =>
             r.FamilyMember.UserId == userId && r.ElderlyId == elderlyId);
+
+    private static bool IsPhonePickupNote(string? notes) =>
+        notes?.StartsWith(PhonePickupNotesPrefix, StringComparison.Ordinal) == true;
 
     private Task<bool> HasApprovedShuttleAsync(int elderlyId) =>
         _context.AddServiceRegistrations.AsNoTracking().AnyAsync(r =>
@@ -1663,6 +1750,7 @@ public class AttendanceService : IAttendanceService
         UpdatedAt = record.UpdatedAt,
         UpdatedBy = record.UpdatedBy,
         CorrectionReason = record.CorrectionReason,
+        PickupVerificationNote = IsPhonePickupNote(record.Notes) ? record.Notes : null,
         IsCheckInConfirmed = record.IsCheckInConfirmed,
         IsCheckOutConfirmed = record.IsCheckOutConfirmed,
         IsDropoffConfirmationRequired = record.IsDropoffConfirmationRequired,

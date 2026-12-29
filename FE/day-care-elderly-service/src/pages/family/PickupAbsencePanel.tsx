@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CalendarX, Loader2, Pencil, Plus, Trash2, UserCheck } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +35,9 @@ export function PickupAbsencePanel({ elderly }: Props) {
   const [editing, setEditing] = useState<PickupPerson | "new" | null>(null);
   const [form, setForm] = useState<SavePickupPersonDto>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [pickupLoading, setPickupLoading] = useState(true);
+  const [pickupLoadError, setPickupLoadError] = useState(false);
+  const requestVersion = useRef(0);
 
   const [absDate, setAbsDate] = useState(nextWorkingDay());
   const [absReason, setAbsReason] = useState("");
@@ -46,12 +49,20 @@ export function PickupAbsencePanel({ elderly }: Props) {
 
   const load = useCallback(async () => {
     if (!elderlyId) return;
+    const version = ++requestVersion.current;
+    setPickupLoadError(false);
+    setPickupLoading(true);
     try {
       const [p, a] = await Promise.all([pickupAbsenceService.listPickup(Number(elderlyId)), pickupAbsenceService.listAbsences()]);
+      if (version !== requestVersion.current) return;
       setPickups(p.data ?? []);
       setAbsences((a.data ?? []).filter((x) => x.elderlyId === Number(elderlyId)));
     } catch (err) {
+      if (version !== requestVersion.current) return;
+      setPickupLoadError(true);
       toast.error(errMsg(err, tr("Không tải được dữ liệu.", "Could not load data.")));
+    } finally {
+      if (version === requestVersion.current) setPickupLoading(false);
     }
   }, [elderlyId]);
 
@@ -69,9 +80,13 @@ export function PickupAbsencePanel({ elderly }: Props) {
   const savePickup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!elderlyId || !editing) return;
+    const dto = { ...form, fullName: form.fullName.trim(), phoneNumber: form.phoneNumber.trim(), relationship: form.relationship?.trim() || null };
+    if (!dto.fullName || !/^(0|\+84)\d{9,10}$/.test(dto.phoneNumber) || !/^\d{4}$/.test(dto.idCardLast4)) {
+      toast.error(tr("Nhập họ tên, số điện thoại hợp lệ và đúng 4 số cuối CCCD.", "Enter a name, valid phone number and exactly four ID digits."));
+      return;
+    }
     setSaving(true);
     try {
-      const dto = { ...form, relationship: form.relationship?.trim() || null };
       const res = editing === "new"
         ? await pickupAbsenceService.addPickup(Number(elderlyId), dto)
         : await pickupAbsenceService.updatePickup(editing.pickupPersonId, dto);
@@ -128,7 +143,7 @@ export function PickupAbsencePanel({ elderly }: Props) {
   return (
     <div className="space-y-4">
       {items.length > 1 && (
-        <Select items={items} value={elderlyId} onValueChange={(v) => setElderlyId(v as string | null)}>
+        <Select items={items} value={elderlyId} onValueChange={(v) => { if (v !== elderlyId) { requestVersion.current++; setPickups([]); setAbsences([]); setPickupLoading(true); setEditing(null); setElderlyId(v as string | null); } }}>
           <SelectTrigger className="w-64"><SelectValue placeholder={tr("Chọn người thân", "Select a relative")} /></SelectTrigger>
           <SelectContent>
             {items.map((it) => <SelectItem key={it.value} value={it.value}>{it.label}</SelectItem>)}
@@ -139,14 +154,17 @@ export function PickupAbsencePanel({ elderly }: Props) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card size="sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><UserCheck className="size-4 text-emerald-600" /> {tr("Người được đón", "Authorized pickup people")}</CardTitle>
-            <CardDescription>{tr("Trung tâm chỉ giao cụ cho người trong danh sách, đối chiếu 4 số cuối CCCD.", "The center only releases your relative to people on this list, verified by the last 4 digits of their ID.")}</CardDescription>
-            <CardAction>
-              <Button size="sm" onClick={() => openEdit("new")} disabled={pickups.length >= 5}><Plus /> {tr("Thêm", "Add")}</Button>
-            </CardAction>
+            <CardTitle className="flex items-center gap-2 text-sm"><UserCheck className="size-4 text-emerald-600" /> {tr("Người được phép đón", "Authorized pickup people")}</CardTitle>
+            <CardDescription>{tr("Đăng ký người đón hộ bằng họ tên, SĐT và 4 số cuối CCCD. Đăng ký không tự hết hạn, hãy xóa khi không còn nhu cầu.", "Register a pickup person with their name, phone and last four ID digits. The registration does not expire automatically; remove it when no longer needed.")}</CardDescription>
           </CardHeader>
-          <CardContent>
-            {pickups.length === 0 ? (
+          <CardContent className="space-y-3">
+            <Button size="sm" className="w-full sm:w-auto" onClick={() => openEdit("new")} disabled={pickupLoading || pickupLoadError || pickups.length >= 5}><Plus /> {tr("Thêm người đón", "Add pickup person")}</Button>
+            {pickups.length >= 5 && <p className="text-xs text-muted-foreground">{tr("Đã đủ tối đa 5 người được đón. Xóa người không còn cần thiết để thêm mới.", "The maximum of 5 pickup people has been reached. Remove someone to add another.")}</p>}
+            {pickupLoading ? (
+              <p className="text-xs text-muted-foreground">{tr("Đang tải danh sách...", "Loading...")}</p>
+            ) : pickupLoadError ? (
+              <Button variant="outline" size="sm" onClick={() => void load()}>{tr("Thử tải lại", "Retry")}</Button>
+            ) : pickups.length === 0 ? (
               <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-800">{tr("Chưa có người được đón. Hãy thêm ít nhất một người trước ngày đầu tiên đến trung tâm.", "No pickup person yet. Please add at least one before the first day at the center.")}</p>
             ) : (
               <ul className="divide-y rounded-lg border text-sm">
@@ -154,7 +172,7 @@ export function PickupAbsencePanel({ elderly }: Props) {
                   <li key={p.pickupPersonId} className="flex items-center justify-between px-3 py-2">
                     <span>
                       <span className="font-medium">{p.fullName}</span>
-                      <span className="block text-xs text-muted-foreground">{p.relationship ?? tr("Người thân", "Relative")} · {p.phoneNumber} · {tr("CCCD", "ID")} ••••{p.idCardLast4}</span>
+                      <span className="block text-xs text-muted-foreground">{p.relationship ?? tr("Người đón hộ", "Pickup person")} · {p.phoneNumber} · {tr("CCCD", "ID")} ••••{p.idCardLast4}</span>
                     </span>
                     <span className="flex gap-1">
                       <Button variant="ghost" size="icon-sm" onClick={() => openEdit(p)}><Pencil /></Button>
@@ -203,34 +221,28 @@ export function PickupAbsencePanel({ elderly }: Props) {
         </Card>
       </div>
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && !saving && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editing === "new" ? tr("Thêm người được đón", "Add pickup person") : tr("Sửa người được đón", "Edit pickup person")}</DialogTitle>
-            <DialogDescription>{tr("Nhân viên sẽ hỏi 4 số cuối CCCD khi giao cụ.", "Staff will ask for the last 4 digits of the ID when releasing your relative.")}</DialogDescription>
+            <DialogTitle>{editing === "new" ? tr("Thêm người đón", "Add pickup person") : tr("Sửa người được đón", "Edit pickup person")}</DialogTitle>
+            <DialogDescription>{tr("Nhân viên sẽ đối chiếu họ tên, SĐT và 4 số cuối CCCD trước khi giao cụ.", "Staff will compare the name, phone number and last 4 ID digits before handover.")}</DialogDescription>
           </DialogHeader>
           <form id="pickup-form" onSubmit={savePickup} className="grid gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="pk-name">{tr("Họ tên *", "Full name *")}</Label>
-              <Input id="pk-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+              <Input id="pk-name" required maxLength={150} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="pk-rel">{tr("Quan hệ", "Relationship")}</Label>
-                <Input id="pk-rel" placeholder={tr("Con, cháu...", "Son, grandchild...")} value={form.relationship ?? ""} onChange={(e) => setForm({ ...form, relationship: e.target.value })} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="pk-phone">{tr("Số điện thoại *", "Phone number *")}</Label>
-                <Input id="pk-phone" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pk-phone">{tr("Số điện thoại *", "Phone number *")}</Label>
+              <Input id="pk-phone" type="tel" required value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pk-last4">{tr("4 số cuối CCCD *", "Last 4 digits of ID *")}</Label>
-              <Input id="pk-last4" inputMode="numeric" maxLength={4} className="w-28" value={form.idCardLast4} onChange={(e) => setForm({ ...form, idCardLast4: e.target.value.replace(/\D/g, "") })} />
+              <Input id="pk-last4" required pattern="[0-9]{4}" inputMode="numeric" maxLength={4} className="w-28" value={form.idCardLast4} onChange={(e) => setForm({ ...form, idCardLast4: e.target.value.replace(/\D/g, "") })} />
             </div>
           </form>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>{tr("Hủy", "Cancel")}</Button>
+            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>{tr("Hủy", "Cancel")}</Button>
             <Button type="submit" form="pickup-form" disabled={saving}>{saving && <Loader2 className="animate-spin" />}{tr("Lưu", "Save")}</Button>
           </DialogFooter>
         </DialogContent>

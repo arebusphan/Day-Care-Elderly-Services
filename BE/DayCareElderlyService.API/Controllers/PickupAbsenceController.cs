@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using DayCareElderlyService.BLL.Common;
 using DayCareElderlyService.BLL.Services;
+using DayCareElderlyService.BLL.Services.Interfaces;
 using DayCareElderlyService.Models.Data;
 using DayCareElderlyService.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -19,10 +20,12 @@ namespace DayCareElderlyService.API.Controllers;
 public class PickupAbsenceController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly IAttendanceService _attendanceService;
 
-    public PickupAbsenceController(AppDbContext context)
+    public PickupAbsenceController(AppDbContext context, IAttendanceService attendanceService)
     {
         _context = context;
+        _attendanceService = attendanceService;
     }
 
     public class PickupPersonDto
@@ -135,9 +138,17 @@ public class PickupAbsenceController : ControllerBase
     [Authorize(Roles = "Staff,Center,CenterManager,Admin")]
     public async Task<IActionResult> GetPickupPersonsForCheckout(int elderlyId)
     {
+        // Only the staff responsible for this elder today can see the real last four digits.
+        var isStaff = User.IsInRole("Staff");
+        var canViewIdentity = isStaff && CurrentUserId() is int userId
+            && await _attendanceService.CanViewPickupIdentityAsync(userId, elderlyId);
+        if (isStaff && !canViewIdentity)
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<List<PickupPersonDto>>.Fail(
+                "Chỉ nhân viên phụ trách cụ hôm nay mới được xem thông tin người đón."));
+
         var list = await LoadPickupAsync(elderlyId);
-        // Nhân viên đối chiếu bằng cách nhập 4 số cuối người đón đưa ra → không trả về số thật
-        list.ForEach(p => p.IdCardLast4 = "••••");
+        if (!canViewIdentity)
+            list.ForEach(p => p.IdCardLast4 = "••••");
         return Ok(ApiResponse<List<PickupPersonDto>>.Ok(list, "Lấy danh sách người được đón thành công."));
     }
 

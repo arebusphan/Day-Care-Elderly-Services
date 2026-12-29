@@ -17,7 +17,7 @@ export interface AttendanceItem {
   dropoffConfirmedAt: string | null;
 }
 
-export type AttendanceDetail = AttendanceItem;
+export type AttendanceDetail = AttendanceItem & { pickupVerificationNote?: string | null };
 
 export interface PickupPerson {
   pickupPersonId: number;
@@ -76,8 +76,8 @@ const attendanceService = {
     return response.data;
   },
   /** Checkout thường hoặc checkout xe đưa đón (toShuttle). */
-  async checkOut(elderlyId: number, toShuttle = false) {
-    const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, toShuttle });
+  async checkOut(elderlyId: number, toShuttle = false, pickup?: { pickupPersonId: number; confirmedPickupInPerson: true } | { pickupPersonId: number; idCardLast4: string } | { confirmedByPhone: true; phoneConfirmedPickupName: string; phoneConfirmedContactPhone: string }) {
+    const response = await api.post<ApiResponse<unknown>>("/api/attendance/check-out", { elderlyId, toShuttle, ...pickup });
     return response.data;
   },
   async confirmCheckOut() {

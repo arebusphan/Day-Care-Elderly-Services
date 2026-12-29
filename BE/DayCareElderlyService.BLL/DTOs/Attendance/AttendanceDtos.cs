@@ -42,6 +42,24 @@ public class CheckOutRequestDto
 
     /// <summary>Checkout bằng xe đưa đón (chỉ khi NCT có SHUTTLE approved).</summary>
     public bool ToShuttle { get; set; }
+
+    // Registered pickup: staff may confirm direct comparison; legacy clients may submit ID digits.
+    [Range(1, int.MaxValue)]
+    public int? PickupPersonId { get; set; }
+
+    public bool ConfirmedPickupInPerson { get; set; }
+
+    [RegularExpression(@"^\d{4}$")]
+    public string? IdCardLast4 { get; set; }
+
+    // Staff attestation after calling the family contact saved in the elder's profile.
+    public bool ConfirmedByPhone { get; set; }
+
+    [StringLength(150)]
+    public string? PhoneConfirmedPickupName { get; set; }
+
+    [StringLength(30)]
+    public string? PhoneConfirmedContactPhone { get; set; }
 }
 
 public class CheckOutResponseDto
@@ -108,6 +126,7 @@ public class AttendanceDetailDto
     public DateTime? UpdatedAt { get; set; }
     public int? UpdatedBy { get; set; }
     public string? CorrectionReason { get; set; }
+    public string? PickupVerificationNote { get; set; }
 
     public bool IsCheckInConfirmed { get; set; }
     public bool IsCheckOutConfirmed { get; set; }

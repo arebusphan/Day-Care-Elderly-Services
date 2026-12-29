@@ -5,6 +5,7 @@ import { DROPOFF_STATUS } from "../../services/attendanceService";
 import type { AttendanceDetail, AttendanceItem } from "../../services/attendanceService";
 import staffAssignmentService from "../../services/staffAssignmentService";
 import type { ElderlyInGroup } from "../../services/staffAssignmentService";
+import CheckoutDialog from "./CheckoutDialog";
 type TabKey = "checkin" | "checkout";
 
 const localDate = () => {
@@ -19,7 +20,7 @@ const statusLabel = (item?: AttendanceItem) => {
   if (!item.isCheckInConfirmed) return item.status === "Absent" ? "Vắng" : "Có mặt";
   if (item.status === "Absent") return "Vắng";
   if (item.checkOutAt && !item.isCheckOutConfirmed) {
-    return item.isDropoffConfirmationRequired || item.hasApprovedShuttle
+    return item.isDropoffConfirmationRequired
       ? "Đã lên xe"
       : "Đã checkout";
   }
@@ -35,6 +36,7 @@ const statusLabel = (item?: AttendanceItem) => {
 };
 
 const AttendanceView: React.FC = () => {
+  const [pickupPerson, setPickupPerson] = useState<ElderlyInGroup | null>(null);
   const [tab, setTab] = useState<TabKey>("checkin");
   const [attendance, setAttendance] = useState<AttendanceItem[]>([]);
   const [assigned, setAssigned] = useState<ElderlyInGroup[]>([]);
@@ -417,25 +419,19 @@ const AttendanceView: React.FC = () => {
                             </button>
                           )}
 
-                          {tab === "checkout" && canCheckout && !showShuttleCheckout && (
+                          {tab === "checkout" && canCheckout && (
                             <button
                               disabled={busy}
-                              onClick={() =>
-                                void runRow(
-                                  person.elderlyId,
-                                  () => attendanceService.checkOut(person.elderlyId, false),
-                                  `Đã checkout ${person.fullName}`,
-                                )
-                              }
-                              className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                              onClick={() => setPickupPerson(person)}
+                              className="rounded-md border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
                             >
-                              Checkout
+                              Xem người đón
                             </button>
                           )}
 
                           {tab === "checkout" && item?.checkOutAt && !item.isCheckOutConfirmed && (
                             <span className="rounded-md bg-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                              {item.isDropoffConfirmationRequired || item.hasApprovedShuttle ? "Đã lên xe" : "Đã checkout"}
+                              {item.isDropoffConfirmationRequired ? "Đã lên xe" : "Đã checkout"}
                             </span>
                           )}
 
@@ -477,6 +473,8 @@ const AttendanceView: React.FC = () => {
         )}
       </section>
 
+      {pickupPerson && <CheckoutDialog key={pickupPerson.elderlyId} person={pickupPerson} onClose={() => setPickupPerson(null)} onDone={() => void reload()} />}
+
       {detail && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
@@ -498,6 +496,10 @@ const AttendanceView: React.FC = () => {
               <dd>{time(detail.checkInAt)}</dd>
               <dt>Check-out</dt>
               <dd>{time(detail.checkOutAt)}</dd>
+              {detail.pickupVerificationNote && <>
+                <dt className="text-slate-500">Xác minh người đón</dt>
+                <dd className="break-words">{detail.pickupVerificationNote}</dd>
+              </>}
               <dt>Trạng thái</dt>
               <dd>{statusLabel(detail)}</dd>
             </dl>

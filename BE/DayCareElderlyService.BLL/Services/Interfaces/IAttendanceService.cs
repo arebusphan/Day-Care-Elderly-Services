@@ -16,6 +16,7 @@ public interface IAttendanceService
     Task<AttendanceActionResult<BatchConfirmResultDto>> ReopenCheckInAsync(int userId);
 
     Task<AttendanceActionResult<CheckOutResponseDto>> CheckOutAsync(int userId, CheckOutRequestDto request);
+    Task<bool> CanViewPickupIdentityAsync(int userId, int elderlyId);
 
     /// <summary>
     /// Gia đình checkout NCT đi xe đưa đón (SHUTTLE) khi cụ đã về nhà — staff không checkout các case này.

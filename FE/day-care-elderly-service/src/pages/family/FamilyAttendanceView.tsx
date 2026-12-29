@@ -64,7 +64,7 @@ const FamilyAttendanceView: React.FC = () => {
           r.hasApprovedShuttle &&
           r.isCheckInConfirmed &&
           r.status !== "Absent" &&
-          (r.isDropoffConfirmationRequired || !!r.checkOutAt || r.status === "Present"),
+          (r.isDropoffConfirmationRequired || (!r.checkOutAt && r.status === "Present")),
       ),
     [records],
   );
