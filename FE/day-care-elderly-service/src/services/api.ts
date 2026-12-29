@@ -1,6 +1,5 @@
 import axios, { type AxiosRequestConfig } from "axios";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5075";
+import { API_BASE_URL } from "./apiConfig";
 
 /** Khóa lưu phiên đăng nhập trong localStorage */
 export const AUTH_KEYS = {

@@ -1,6 +1,7 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type { ChatMessage } from "./messageService";
 import { getFreshToken } from "./api";
+import { API_BASE_URL } from "./apiConfig";
 
 /**
  * Kết nối SignalR dùng chung cho chat thời gian thực (BE: /hubs/chat).
@@ -14,7 +15,6 @@ export interface MessageEvent {
 
 type Listener = (e: MessageEvent) => void;
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5075";
 const listeners = new Set<Listener>();
 const notificationListeners = new Set<() => void>();
 export type DataTopic = "incidents" | "attendance" | "health";
